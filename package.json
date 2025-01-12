@@ -1,0 +1,24 @@
+{
+  "name": "triolingo",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json && tsc -p packages/shared && tsc -p apps/server",
+    "check": "bun run typecheck && oxlint --deny-warnings && oxfmt --check && bun scripts/check-comments.ts && bun test ./packages ./apps/server",
+    "format": "oxfmt",
+    "dev": "bun run --parallel --filter '*' dev",
+    "start": "bun run --filter @triolingo/server start"
+  },
+  "devDependencies": {
+    "@types/bun": "^1.4.2",
+    "oxc-parser": "^0.153.0",
+    "oxfmt": "0.72.0",
+    "oxlint": "1.87.0",
+    "oxlint-tsgolint": "^7.0.2003",
+    "typescript": "7.0.2"
+  }
+}

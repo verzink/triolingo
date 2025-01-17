@@ -1,0 +1,44 @@
+import { $ } from "bun";
+import { existsSync, readFileSync } from "node:fs";
+import { extname } from "node:path";
+import { parseSync } from "oxc-parser";
+
+const parsedExtensions = new Set([".ts", ".tsx", ".js", ".mjs", ".cjs"]);
+const commentMarkers = new Map([
+  [".css", "/*"],
+  [".html", "<!--"],
+]);
+
+async function listFiles(): Promise<string[]> {
+  const output = await $`git ls-files -z --cached --others --exclude-standard`.text();
+  return output.split("\0").filter((path) => path !== "" && existsSync(path));
+}
+
+function shouldCheck(path: string): boolean {
+  const extension = extname(path);
+  const supported = parsedExtensions.has(extension) || commentMarkers.has(extension);
+  return supported && !path.endsWith(".gen.ts");
+}
+
+function lineNumberAt(source: string, offset: number): number {
+  return source.slice(0, offset).split("\n").length;
+}
+
+function commentLines(path: string, source: string): number[] {
+  const marker = commentMarkers.get(extname(path));
+  if (marker === undefined) {
+    return parseSync(path, source).comments.map((comment) => lineNumberAt(source, comment.start));
+  }
+  return source.split("\n").flatMap((line, index) => (line.includes(marker) ? [index + 1] : []));
+}
+
+function commentLocations(path: string): string[] {
+  return commentLines(path, readFileSync(path, "utf8")).map((line) => `${path}:${line}`);
+}
+
+const findings = (await listFiles()).filter(shouldCheck).flatMap(commentLocations);
+
+if (findings.length > 0) {
+  console.log(findings.join("\n"));
+  process.exitCode = 1;
+}

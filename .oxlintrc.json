@@ -13,7 +13,6 @@
     "typescript/no-non-null-assertion": "error",
     "typescript/consistent-type-assertions": ["error", { "assertionStyle": "never" }],
     "eqeqeq": "error",
-    "prefer-const": "error",
-    "no-unused-vars": "error"
+    "prefer-const": "error"
   }
 }

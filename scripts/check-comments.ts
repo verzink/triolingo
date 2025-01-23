@@ -16,8 +16,7 @@ async function listFiles(): Promise<string[]> {
 
 function shouldCheck(path: string): boolean {
   const extension = extname(path);
-  const supported = parsedExtensions.has(extension) || commentMarkers.has(extension);
-  return supported && !path.endsWith(".gen.ts");
+  return extension === ".json" || parsedExtensions.has(extension) || commentMarkers.has(extension);
 }
 
 function lineNumberAt(source: string, offset: number): number {
@@ -32,8 +31,21 @@ function commentLines(path: string, source: string): number[] {
   return source.split("\n").flatMap((line, index) => (line.includes(marker) ? [index + 1] : []));
 }
 
+function isStrictJson(source: string): boolean {
+  try {
+    JSON.parse(source);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 function commentLocations(path: string): string[] {
-  return commentLines(path, readFileSync(path, "utf8")).map((line) => `${path}:${line}`);
+  const source = readFileSync(path, "utf8");
+  if (extname(path) === ".json") {
+    return isStrictJson(source) ? [] : [path];
+  }
+  return commentLines(path, source).map((line) => `${path}:${line}`);
 }
 
 const findings = (await listFiles()).filter(shouldCheck).flatMap(commentLocations);

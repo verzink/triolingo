@@ -2,6 +2,7 @@ import { createRootRoute, Link, Outlet } from "@tanstack/react-router";
 
 export const Route = createRootRoute({
   component: RootLayout,
+  notFoundComponent: NotFoundPage,
 });
 
 const navLinks = [
@@ -46,5 +47,21 @@ function MainNav() {
         ))}
       </ul>
     </nav>
+  );
+}
+
+function NotFoundPage() {
+  return (
+    <>
+      <h1 className="text-2xl font-semibold tracking-tight">Page not found</h1>
+      <p className="mt-4">
+        <Link
+          to="/"
+          className="text-stone-600 underline underline-offset-4 transition-colors hover:text-stone-900"
+        >
+          Back to Home
+        </Link>
+      </p>
+    </>
   );
 }

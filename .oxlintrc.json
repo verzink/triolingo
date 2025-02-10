@@ -3,7 +3,7 @@
   "options": {
     "typeAware": true
   },
-  "plugins": ["typescript", "unicorn", "oxc", "import"],
+  "plugins": ["typescript", "unicorn", "oxc", "import", "react", "jsx-a11y"],
   "categories": {
     "correctness": "error",
     "suspicious": "error"
@@ -12,7 +12,10 @@
     "typescript/no-explicit-any": "error",
     "typescript/no-non-null-assertion": "error",
     "typescript/consistent-type-assertions": ["error", { "assertionStyle": "never" }],
+    "import/no-unassigned-import": ["error", { "allow": ["**/*.css"] }],
+    "react/react-in-jsx-scope": "off",
     "eqeqeq": "error",
     "prefer-const": "error"
-  }
+  },
+  "ignorePatterns": ["*.gen.ts"]
 }

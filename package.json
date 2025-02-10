@@ -7,10 +7,12 @@
     "packages/*"
   ],
   "scripts": {
-    "typecheck": "tsc -p tsconfig.json && tsc -p packages/shared && tsc -p apps/server",
-    "check": "bun run typecheck && oxlint --deny-warnings && oxfmt --check && bun scripts/check-comments.ts && bun test ./packages ./apps/server",
+    "typecheck": "tsc -p tsconfig.json && tsc -p packages/shared && tsc -p apps/server && tsc -p apps/web && tsc -p apps/web/tsconfig.node.json",
+    "check": "bun run typecheck && oxlint --deny-warnings && oxfmt --check && bun scripts/check-comments.ts && bun test ./packages ./apps/server && bun run --filter @triolingo/web test",
     "format": "oxfmt",
     "dev": "bun run --parallel --filter '*' dev",
+    "build": "bun run --filter @triolingo/web build",
+    "e2e": "bun run --filter @triolingo/web e2e",
     "start": "bun run --filter @triolingo/server start"
   },
   "devDependencies": {

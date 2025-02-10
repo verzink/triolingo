@@ -15,6 +15,9 @@ async function listFiles(): Promise<string[]> {
 }
 
 function shouldCheck(path: string): boolean {
+  if (path.endsWith(".gen.ts")) {
+    return false;
+  }
   const extension = extname(path);
   return extension === ".json" || parsedExtensions.has(extension) || commentMarkers.has(extension);
 }

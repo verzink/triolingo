@@ -7,7 +7,7 @@ export const metricKeys = [
   "errors",
   "mtld",
   "wordsPerTurn",
-  "soundsOk",
+  "correctSounds",
   "unreducedVowels",
 ] as const;
 
@@ -18,7 +18,7 @@ export type MetricDefinition = {
   unit: string;
   better: "higher" | "lower";
   group: "fluency" | "accuracy" | "vocabulary" | "pronunciation";
-  englishOnly: boolean;
+  requires: "fillerWords" | "pronunciation" | null;
   hint: string;
 };
 
@@ -28,7 +28,7 @@ export const metrics: Record<MetricKey, MetricDefinition> = {
     unit: "words/min",
     better: "higher",
     group: "fluency",
-    englishOnly: false,
+    requires: null,
     hint: "How many words per minute you say in your turns, pauses included.",
   },
   mlr: {
@@ -36,7 +36,7 @@ export const metrics: Record<MetricKey, MetricDefinition> = {
     unit: "words",
     better: "higher",
     group: "fluency",
-    englishOnly: false,
+    requires: null,
     hint: "The average number of words you say in a row before pausing, one of the most reliable signs of fluency.",
   },
   midClausePauses: {
@@ -44,7 +44,7 @@ export const metrics: Record<MetricKey, MetricDefinition> = {
     unit: "per 100 words",
     better: "lower",
     group: "fluency",
-    englishOnly: false,
+    requires: null,
     hint: "Pauses of 0.25 s or more inside a sentence, usually while you look for a word or build the phrase.",
   },
   longPauses: {
@@ -52,7 +52,7 @@ export const metrics: Record<MetricKey, MetricDefinition> = {
     unit: "per 100 words",
     better: "lower",
     group: "fluency",
-    englishOnly: false,
+    requires: null,
     hint: "Pauses longer than one second, wherever they happen.",
   },
   fillers: {
@@ -60,7 +60,7 @@ export const metrics: Record<MetricKey, MetricDefinition> = {
     unit: "per 100 words",
     better: "lower",
     group: "fluency",
-    englishOnly: true,
+    requires: "fillerWords",
     hint: "Fillers like um and uh, which are fine in small amounts because native speakers use them too.",
   },
   errors: {
@@ -68,7 +68,7 @@ export const metrics: Record<MetricKey, MetricDefinition> = {
     unit: "per 100 words",
     better: "lower",
     group: "accuracy",
-    englishOnly: false,
+    requires: null,
     hint: "Noticeable mistakes in grammar and word choice, not counting small slips.",
   },
   mtld: {
@@ -76,7 +76,7 @@ export const metrics: Record<MetricKey, MetricDefinition> = {
     unit: "MTLD",
     better: "higher",
     group: "vocabulary",
-    englishOnly: false,
+    requires: null,
     hint: "How varied your words are, measured in a way that does not depend on how long you talked.",
   },
   wordsPerTurn: {
@@ -84,33 +84,26 @@ export const metrics: Record<MetricKey, MetricDefinition> = {
     unit: "words per turn",
     better: "higher",
     group: "vocabulary",
-    englishOnly: false,
+    requires: null,
     hint: "How fully you answer: short replies give less practice, and longer ones show growing confidence.",
   },
-  soundsOk: {
+  correctSounds: {
     label: "Correct sounds",
     unit: "%",
     better: "higher",
     group: "pronunciation",
-    englishOnly: true,
+    requires: "pronunciation",
     hint: "The share of checked sounds that came out the way a native speaker would say them.",
   },
   unreducedVowels: {
-    label: "Too-clear unstressed syllables",
+    label: "Full vowels in weak syllables",
     unit: "per 100 words",
     better: "lower",
     group: "pronunciation",
-    englishOnly: true,
+    requires: "pronunciation",
     hint: "Words where an unstressed syllable kept a full vowel, a sign of misplaced stress or of rhythm carried over from your native language.",
   },
 };
-
-function relativeChange(now: number, before: number): number {
-  if (before === 0) {
-    return now === 0 ? 0 : 1;
-  }
-  return (now - before) / Math.abs(before);
-}
 
 export function trendOf(
   metric: MetricDefinition,
@@ -120,7 +113,7 @@ export function trendOf(
   if (now === null || before === null) {
     return null;
   }
-  const change = relativeChange(now, before);
+  const change = before === 0 ? Math.sign(now) : (now - before) / before;
   if (Math.abs(change) < 0.05) {
     return "same";
   }

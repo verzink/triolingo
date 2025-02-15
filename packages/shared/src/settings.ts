@@ -44,12 +44,12 @@ export const settingsSchema = z.object({
     .array(z.enum(["everyday", "work", "interviews", "travel", "exams"]))
     .refine((goals) => new Set(goals).size === goals.length, "Each goal can be picked only once")
     .default([]),
-  language: languageCodeSchema.default("en"),
+  practiceLanguage: languageCodeSchema.default("en"),
   context: z.string().max(1000).default(""),
   sessionMinutes: z.literal([5, 10, 15, 20]).default(10),
   firstSpeaker: z.enum(["partner", "learner"]).default("partner"),
-  partnerName: z.string().min(1).max(40).default("Alex"),
-  voices: z.record(languageCodeSchema, z.string()).default({
+  partnerName: z.string().trim().min(1).max(40).default("Alex"),
+  voices: z.record(languageCodeSchema, z.string().trim().min(1)).default({
     en: "aura-2-thalia-en",
     es: "aura-2-diana-es",
     fr: "aura-2-agathe-fr",
@@ -76,9 +76,10 @@ export type Settings = z.infer<typeof settingsSchema>;
 
 export const defaultSettings = settingsSchema.parse({});
 
-export type Patience = Settings["patience"];
-
-export const patienceTurnEnd: Record<Patience, { eotThreshold: number; eotTimeoutMs: number }> = {
+export const patienceTurnEnd: Record<
+  Settings["patience"],
+  { eotThreshold: number; eotTimeoutMs: number }
+> = {
   normal: { eotThreshold: 0.7, eotTimeoutMs: 4000 },
   patient: { eotThreshold: 0.8, eotTimeoutMs: 7000 },
   veryPatient: { eotThreshold: 0.9, eotTimeoutMs: 12000 },

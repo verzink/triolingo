@@ -1,0 +1,27 @@
+import { join } from "node:path";
+import * as z from "zod";
+
+const port = 8787;
+
+const apiKeySchema = z
+  .string()
+  .optional()
+  .transform((key) => key || null);
+
+export const configSchema = z.object({
+  anthropicApiKey: apiKeySchema,
+  deepgramApiKey: apiKeySchema,
+  dataDir: z.string(),
+  port: z.literal(port),
+});
+
+export type Config = z.infer<typeof configSchema>;
+
+export function loadConfig(env: Record<string, string | undefined>, home: string): Config {
+  return configSchema.parse({
+    anthropicApiKey: env.ANTHROPIC_API_KEY,
+    deepgramApiKey: env.DEEPGRAM_API_KEY,
+    dataDir: env.TRIOLINGO_DATA_DIR || join(home, "Library", "Application Support", "Triolingo"),
+    port,
+  });
+}

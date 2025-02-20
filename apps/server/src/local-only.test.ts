@@ -1,0 +1,37 @@
+import { expect, test } from "bun:test";
+import { Hono } from "hono";
+import { localOnly } from "./local-only";
+
+const app = new Hono().use(localOnly(8787)).get("/", (context) => context.text("ok"));
+
+async function statusFor(headers: Record<string, string>): Promise<number> {
+  const response = await app.request("/", { headers });
+  return response.status;
+}
+
+test("localOnly allows the server host without an Origin", async () => {
+  expect(await statusFor({ Host: "127.0.0.1:8787" })).toBe(200);
+});
+
+test("localOnly allows the server origin", async () => {
+  expect(await statusFor({ Host: "localhost:8787", Origin: "http://localhost:8787" })).toBe(200);
+});
+
+test("localOnly allows the Vite dev server origin", async () => {
+  expect(await statusFor({ Host: "localhost:5173", Origin: "http://localhost:5173" })).toBe(200);
+});
+
+test("localOnly rejects a foreign Host with a JSON 403", async () => {
+  const response = await app.request("/", { headers: { Host: "attacker.example:8787" } });
+
+  expect(response.status).toBe(403);
+  expect(await response.json()).toEqual({ error: "Forbidden" });
+});
+
+test("localOnly rejects a request without a Host", async () => {
+  expect(await statusFor({})).toBe(403);
+});
+
+test("localOnly rejects a foreign Origin", async () => {
+  expect(await statusFor({ Host: "127.0.0.1:8787", Origin: "https://attacker.example" })).toBe(403);
+});

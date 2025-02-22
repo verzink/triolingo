@@ -21,7 +21,7 @@ export function createApp(deps: AppDeps) {
     .use(localOnly(deps.config.port))
     .onError((error, context) => {
       if (error instanceof HTTPException) {
-        return error.getResponse();
+        return context.json({ error: error.message }, error.status);
       }
       console.error(error);
       return context.json({ error: "Something went wrong" }, 500);

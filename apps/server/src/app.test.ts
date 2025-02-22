@@ -57,7 +57,7 @@ test("a route that throws responds with a JSON 500 and logs the error", async ()
   expect(consoleError).toHaveBeenCalledWith(failure);
 });
 
-test("an HTTPException keeps its own response", async () => {
+test("an HTTPException responds with its status and message as JSON", async () => {
   const app = createApp({ config });
   app.get("/api/locked", () => {
     throw new HTTPException(401, { message: "Missing key" });
@@ -66,5 +66,5 @@ test("an HTTPException keeps its own response", async () => {
   const response = await app.request("/api/locked", { headers: localHeaders });
 
   expect(response.status).toBe(401);
-  expect(await response.text()).toBe("Missing key");
+  expect(await response.json()).toEqual({ error: "Missing key" });
 });

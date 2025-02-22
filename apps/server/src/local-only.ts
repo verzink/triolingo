@@ -1,5 +1,4 @@
 import { createMiddleware } from "hono/factory";
-import { HTTPException } from "hono/http-exception";
 
 const viteDevPort = 5173;
 
@@ -17,12 +16,14 @@ export function localOnly(port: number) {
   const origins = new Set([...hosts].map((host) => `http://${host}`));
 
   return createMiddleware(async (context, next) => {
-    const host = context.req.header("host") ?? "";
     const origin = context.req.header("origin");
-    if (!hosts.has(host) || (origin !== undefined && !origins.has(origin))) {
-      const res = Response.json({ error: "Forbidden" }, { status: 403 });
-      throw new HTTPException(403, { res });
+    const allowed =
+      hosts.has(context.req.header("host") ?? "") &&
+      (origin === undefined || origins.has(origin)) &&
+      context.req.header("sec-fetch-site") !== "cross-site";
+    if (!allowed) {
+      return context.json({ error: "Forbidden" }, 403);
     }
-    await next();
+    return next();
   });
 }

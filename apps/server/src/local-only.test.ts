@@ -35,3 +35,16 @@ test("localOnly rejects a request without a Host", async () => {
 test("localOnly rejects a foreign Origin", async () => {
   expect(await statusFor({ Host: "127.0.0.1:8787", Origin: "https://attacker.example" })).toBe(403);
 });
+
+test("localOnly rejects a null Origin", async () => {
+  expect(await statusFor({ Host: "127.0.0.1:8787", Origin: "null" })).toBe(403);
+});
+
+test("localOnly rejects an allowed hostname on another port", async () => {
+  expect(await statusFor({ Host: "127.0.0.1:9999" })).toBe(403);
+  expect(await statusFor({ Host: "127.0.0.1:8787", Origin: "http://127.0.0.1:9999" })).toBe(403);
+});
+
+test("localOnly rejects a cross-site request that has no Origin", async () => {
+  expect(await statusFor({ Host: "127.0.0.1:8787", "Sec-Fetch-Site": "cross-site" })).toBe(403);
+});

@@ -1,4 +1,4 @@
-import { join } from "node:path";
+import { isAbsolute, join } from "node:path";
 import * as z from "zod";
 
 const port = 8787;
@@ -8,10 +8,10 @@ const apiKeySchema = z
   .optional()
   .transform((key) => key || null);
 
-export const configSchema = z.object({
+const configSchema = z.object({
   anthropicApiKey: apiKeySchema,
   deepgramApiKey: apiKeySchema,
-  dataDir: z.string(),
+  dataDir: z.string().refine(isAbsolute, "TRIOLINGO_DATA_DIR must be an absolute path"),
   port: z.literal(port),
 });
 

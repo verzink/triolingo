@@ -31,3 +31,9 @@ test("loadConfig reads keys and the data dir override from the environment", () 
     port: 8787,
   });
 });
+
+test("loadConfig rejects a relative data dir", () => {
+  expect(() => loadConfig({ TRIOLINGO_DATA_DIR: "data" }, "/Users/test")).toThrow(
+    "TRIOLINGO_DATA_DIR must be an absolute path",
+  );
+});

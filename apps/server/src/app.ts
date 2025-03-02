@@ -2,9 +2,10 @@ import type { Health } from "@triolingo/shared/health";
 import { Hono } from "hono";
 import { HTTPException } from "hono/http-exception";
 import type { Config } from "./config";
+import type { Database } from "./db/client";
 import { localOnly } from "./local-only";
 
-export type AppDeps = { config: Config };
+export type AppDeps = { config: Config; db: Database };
 
 function health(config: Config): Health {
   return {

@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "2b9c3ca2-03b4-4c22-840b-2e980a602f11",
+  "id": "726518ff-593e-4340-8231-e22557505fc1",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "memories": {
@@ -12,7 +12,7 @@
           "type": "integer",
           "primaryKey": true,
           "notNull": true,
-          "autoincrement": true
+          "autoincrement": false
         },
         "session_id": {
           "name": "session_id",
@@ -50,7 +50,15 @@
           "autoincrement": false
         }
       },
-      "indexes": {},
+      "indexes": {
+        "memories_session_id_idx": {
+          "name": "memories_session_id_idx",
+          "columns": [
+            "session_id"
+          ],
+          "isUnique": false
+        }
+      },
       "foreignKeys": {
         "memories_session_id_sessions_id_fk": {
           "name": "memories_session_id_sessions_id_fk",
@@ -163,7 +171,7 @@
       "checkConstraints": {
         "settings_single_row": {
           "name": "settings_single_row",
-          "value": "\"settings\".\"id\" = 1"
+          "value": "id = 1"
         }
       }
     },

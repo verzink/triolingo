@@ -1,5 +1,5 @@
 CREATE TABLE `memories` (
-	`id` integer PRIMARY KEY AUTOINCREMENT NOT NULL,
+	`id` integer PRIMARY KEY NOT NULL,
 	`session_id` text,
 	`language` text NOT NULL,
 	`kind` text NOT NULL,
@@ -8,6 +8,7 @@ CREATE TABLE `memories` (
 	FOREIGN KEY (`session_id`) REFERENCES `sessions`(`id`) ON UPDATE no action ON DELETE set null
 );
 --> statement-breakpoint
+CREATE INDEX `memories_session_id_idx` ON `memories` (`session_id`);--> statement-breakpoint
 CREATE TABLE `sessions` (
 	`id` text PRIMARY KEY NOT NULL,
 	`language` text NOT NULL,
@@ -22,7 +23,7 @@ CREATE TABLE `settings` (
 	`id` integer PRIMARY KEY NOT NULL,
 	`data` text NOT NULL,
 	`updated_at` integer NOT NULL,
-	CONSTRAINT "settings_single_row" CHECK("settings"."id" = 1)
+	CONSTRAINT "settings_single_row" CHECK(id = 1)
 );
 --> statement-breakpoint
 CREATE TABLE `turns` (

@@ -10,7 +10,7 @@ export const settings = sqliteTable(
     data: text({ mode: "json" }).$type<Settings>().notNull(),
     updatedAt: integer({ mode: "timestamp_ms" }).notNull(),
   },
-  (table) => [check("settings_single_row", sql`${table.id} = 1`)],
+  () => [check("settings_single_row", sql`id = 1`)],
 );
 
 export const sessions = sqliteTable(
@@ -44,11 +44,15 @@ export const turns = sqliteTable(
   (table) => [index("turns_session_id_idx").on(table.sessionId)],
 );
 
-export const memories = sqliteTable("memories", {
-  id: integer().primaryKey({ autoIncrement: true }),
-  sessionId: text().references(() => sessions.id, { onDelete: "set null" }),
-  language: text().$type<LanguageCode>().notNull(),
-  kind: text({ enum: ["fact", "gist"] }).notNull(),
-  text: text().notNull(),
-  createdAt: integer({ mode: "timestamp_ms" }).notNull(),
-});
+export const memories = sqliteTable(
+  "memories",
+  {
+    id: integer().primaryKey(),
+    sessionId: text().references(() => sessions.id, { onDelete: "set null" }),
+    language: text().$type<LanguageCode>().notNull(),
+    kind: text({ enum: ["fact", "gist"] }).notNull(),
+    text: text().notNull(),
+    createdAt: integer({ mode: "timestamp_ms" }).notNull(),
+  },
+  (table) => [index("memories_session_id_idx").on(table.sessionId)],
+);

@@ -1,6 +1,9 @@
 import { defaultSettings, type Settings } from "@triolingo/shared/settings";
 import { expect, test } from "bun:test";
-import { asc, eq, sql } from "drizzle-orm";
+import { asc, eq } from "drizzle-orm";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { type Database, openDatabase } from "./client";
 import { memories, sessions, settings, turns } from "./schema";
 
@@ -14,14 +17,24 @@ function startSession(db: Database) {
   return id;
 }
 
-test("migrations create every table on a fresh database", () => {
-  const db = openDatabase(":memory:");
+test("a file database uses WAL and keeps its rows after reopening", () => {
+  const dir = mkdtempSync(join(tmpdir(), "triolingo-db-"));
+  const path = join(dir, "triolingo.db");
+  try {
+    const db = openDatabase(path);
+    const sessionId = startSession(db);
+    db.$client.close();
 
-  const tables = db.all<{ name: string }>(sql`select name from sqlite_master where type = 'table'`);
+    const reopened = openDatabase(path);
+    const journal = reopened.$client.query("PRAGMA journal_mode").get();
+    const rows = reopened.select({ id: sessions.id }).from(sessions).all();
+    reopened.$client.close();
 
-  expect(tables.map((table) => table.name)).toEqual(
-    expect.arrayContaining(["settings", "sessions", "turns", "memories"]),
-  );
+    expect(journal).toEqual({ journal_mode: "wal" });
+    expect(rows).toEqual([{ id: sessionId }]);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });
 
 test("settings data reads back exactly as it was written", () => {

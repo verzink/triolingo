@@ -4,7 +4,8 @@
   "type": "module",
   "scripts": {
     "dev": "bun --env-file=../../.env --watch src/main.ts",
-    "start": "bun --env-file=../../.env src/main.ts"
+    "start": "bun --env-file=../../.env src/main.ts",
+    "db:generate": "drizzle-kit generate"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.131.0",

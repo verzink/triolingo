@@ -1,28 +1,17 @@
 import { expect, test } from "bun:test";
 import { defaultSettings } from "@triolingo/shared/settings";
-import { createApp } from "./app";
-import type { Config } from "./config";
+import { sql } from "drizzle-orm";
 import { type Database, openDatabase } from "./db/client";
-import { readSettings } from "./settings";
-import type { VoiceCatalog } from "./voices";
-
-const config: Config = {
-  anthropicApiKey: null,
-  deepgramApiKey: null,
-  dataDir: "/tmp/triolingo-test",
-  port: 8787,
-};
-
-const voices: VoiceCatalog = { list: () => Promise.resolve([]) };
-
-const localHeaders = { Host: "127.0.0.1:8787" };
+import * as schema from "./db/schema";
+import { readSettings, writeSettings } from "./settings";
+import { localHeaders, testApp } from "./test-app";
 
 function getSettings(db: Database) {
-  return createApp({ config, db, voices }).request("/api/settings", { headers: localHeaders });
+  return testApp({ db }).request("/api/settings", { headers: localHeaders });
 }
 
 function patchSettings(db: Database, body: unknown) {
-  return createApp({ config, db, voices }).request("/api/settings", {
+  return testApp({ db }).request("/api/settings", {
     method: "PATCH",
     headers: { ...localHeaders, "Content-Type": "application/json" },
     body: JSON.stringify(body),
@@ -67,4 +56,30 @@ test("an invalid PATCH responds with 400 naming the field and saves nothing", as
   expect(response.status).toBe(400);
   expect(await response.json()).toEqual({ error: "speed: Too big: expected number to be <=1.2" });
   expect(readSettings(db)).toEqual(defaultSettings);
+});
+
+test("a PATCH with no fields or no JSON body responds with 400", async () => {
+  const db = openDatabase(":memory:");
+
+  const empty = await patchSettings(db, {});
+  const notJson = await testApp({ db }).request("/api/settings", {
+    method: "PATCH",
+    headers: localHeaders,
+    body: "partnerName=Sam",
+  });
+
+  expect(empty.status).toBe(400);
+  expect(await empty.json()).toEqual({ error: "Nothing to update" });
+  expect(notJson.status).toBe(400);
+  expect(await notJson.json()).toEqual({ error: "Nothing to update" });
+});
+
+test("a stored row missing a field reads back with that field's default", () => {
+  const db = openDatabase(":memory:");
+  writeSettings(db, { ...defaultSettings, theme: "dark", partnerName: "Sam" });
+  db.update(schema.settings)
+    .set({ data: sql`json_remove(${schema.settings.data}, '$.partnerName')` })
+    .run();
+
+  expect(readSettings(db)).toEqual({ ...defaultSettings, theme: "dark" });
 });

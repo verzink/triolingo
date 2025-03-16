@@ -8,10 +8,14 @@ import * as z from "zod";
 import type { Config } from "./config";
 import type { Database } from "./db/client";
 import { localOnly } from "./local-only";
-import { readSettings, settingsPatchSchema, writeSettings } from "./settings";
+import { readSettings, writeSettings } from "./settings";
 import type { VoiceCatalog } from "./voices";
 
 export type AppDeps = { config: Config; db: Database; voices: VoiceCatalog };
+
+const patchBodySchema = z
+  .looseObject({})
+  .refine((body) => Object.keys(body).length > 0, "Nothing to update");
 
 const voicesQuerySchema = z.object({ language: languageCodeSchema });
 
@@ -53,7 +57,7 @@ export function createApp(deps: AppDeps) {
     .get("/api/settings", (context) => context.json(readSettings(deps.db)))
     .patch(
       "/api/settings",
-      validator("json", (body) => validate(settingsPatchSchema, body)),
+      validator("json", (body) => validate(patchBodySchema, body)),
       (context) => {
         const settings = validate(settingsSchema, {
           ...readSettings(deps.db),

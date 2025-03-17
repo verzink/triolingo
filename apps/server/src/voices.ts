@@ -4,9 +4,12 @@ import * as z from "zod";
 
 export type VoiceCatalog = { list(language: LanguageCode): Promise<Voice[]> };
 
+const modelsUrl = "https://api.deepgram.com/v1/models";
+
 const catalogSchema = z.object({
   tts: z.array(
     z.object({
+      name: z.string(),
       canonical_name: z.string(),
       architecture: z.string(),
       languages: z.array(z.string()),
@@ -23,15 +26,22 @@ type Catalog = z.infer<typeof catalogSchema>;
 
 type CatalogVoice = Catalog["tts"][number];
 
-function nameFromCanonicalName(canonicalName: string): string {
-  const name = canonicalName.replace(/^aura-2-/, "").replace(/-[^-]+$/, "");
-  return name.charAt(0).toUpperCase() + name.slice(1);
+export async function fetchDeepgramModels(): Promise<unknown> {
+  const response = await fetch(modelsUrl, { signal: AbortSignal.timeout(5_000) });
+  if (!response.ok) {
+    throw new Error(`Deepgram models request failed with status ${response.status}`);
+  }
+  return response.json();
+}
+
+function capitalise(word: string): string {
+  return word.charAt(0).toUpperCase() + word.slice(1);
 }
 
 function toVoice(voice: CatalogVoice): Voice {
   return {
     id: voice.canonical_name,
-    name: voice.metadata.display_name ?? nameFromCanonicalName(voice.canonical_name),
+    name: voice.metadata.display_name ?? capitalise(voice.name),
     accent: voice.metadata.accent,
     sampleUrl: voice.metadata.sample,
   };

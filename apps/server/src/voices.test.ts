@@ -1,21 +1,8 @@
 import { afterEach, expect, mock, spyOn, test } from "bun:test";
 import type { LanguageCode } from "@triolingo/shared/languages";
-import { createApp } from "./app";
-import type { Config } from "./config";
-import { openDatabase } from "./db/client";
+import { localHeaders, testApp } from "./test-app";
 import { type VoiceCatalog, createVoiceCatalog } from "./voices";
 import fixture from "./voices.fixture.json";
-
-const config: Config = {
-  anthropicApiKey: null,
-  deepgramApiKey: null,
-  dataDir: "/tmp/triolingo-test",
-  port: 8787,
-};
-
-const db = openDatabase(":memory:");
-
-const localHeaders = { Host: "127.0.0.1:8787" };
 
 afterEach(() => {
   mock.restore();
@@ -30,7 +17,7 @@ async function voiceNames(catalog: VoiceCatalog, language: LanguageCode) {
   return voices.map((voice) => voice.name);
 }
 
-test("the catalog lists the aura-2 voices of each language sorted by name, falling back to the canonical name", async () => {
+test("the catalog lists the aura-2 voices of each language sorted by name, falling back to the capitalised voice name", async () => {
   const catalog = createVoiceCatalog(fetchFixture);
 
   expect(await voiceNames(catalog, "en")).toEqual(["Draco", "Hyperion", "Thalia"]);
@@ -50,7 +37,7 @@ test("the catalog is fetched once across calls", async () => {
 });
 
 test("GET /api/voices responds with the voices of the requested language", async () => {
-  const app = createApp({ config, db, voices: createVoiceCatalog(fetchFixture) });
+  const app = testApp({ voices: createVoiceCatalog(fetchFixture) });
 
   const response = await app.request("/api/voices?language=es", { headers: localHeaders });
 
@@ -75,7 +62,7 @@ test("GET /api/voices responds with the voices of the requested language", async
 
 test("GET /api/voices rejects a missing or unsupported language", async () => {
   const fetchCatalog = mock(fetchFixture);
-  const app = createApp({ config, db, voices: createVoiceCatalog(fetchCatalog) });
+  const app = testApp({ voices: createVoiceCatalog(fetchCatalog) });
 
   const missing = await app.request("/api/voices", { headers: localHeaders });
   const unsupported = await app.request("/api/voices?language=pt", { headers: localHeaders });
@@ -92,7 +79,7 @@ test("a failed catalog fetch responds with 502 and the next request fetches agai
   const consoleError = spyOn(console, "error").mockImplementation(() => undefined);
   const failure = new Error("Network is down");
   const fetchCatalog = mock(fetchFixture).mockRejectedValueOnce(failure);
-  const app = createApp({ config, db, voices: createVoiceCatalog(fetchCatalog) });
+  const app = testApp({ voices: createVoiceCatalog(fetchCatalog) });
 
   const failed = await app.request("/api/voices?language=fr", { headers: localHeaders });
   const retried = await app.request("/api/voices?language=fr", { headers: localHeaders });

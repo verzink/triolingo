@@ -7,11 +7,12 @@ import { validator } from "hono/validator";
 import * as z from "zod";
 import type { Config } from "./config";
 import type { Database } from "./db/client";
+import { createDeepgramRelay } from "./deepgram-relay";
 import { localOnly } from "./local-only";
 import { readSettings, writeSettings } from "./settings";
 import type { VoiceCatalog } from "./voices";
 
-export type AppDeps = { config: Config; db: Database; voices: VoiceCatalog };
+export type AppDeps = { config: Config; db: Database; voices: VoiceCatalog; deepgramUrl: string };
 
 const patchBodySchema = z
   .looseObject({})
@@ -43,6 +44,7 @@ function validate<Schema extends z.ZodType>(schema: Schema, value: unknown): z.o
 }
 
 export function createApp(deps: AppDeps) {
+  const deepgramRelay = createDeepgramRelay(deps.config.deepgramApiKey, deps.deepgramUrl);
   return new Hono()
     .use(localOnly(deps.config.port))
     .onError((error, context) => {
@@ -78,5 +80,7 @@ export function createApp(deps: AppDeps) {
         });
         return context.json(voices);
       },
-    );
+    )
+    .get("/api/deepgram/listen", deepgramRelay("listen"))
+    .get("/api/deepgram/speak", deepgramRelay("speak"));
 }

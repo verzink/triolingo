@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { createApp } from "./app";
 import { loadConfig } from "./config";
 import { openDatabase } from "./db/client";
+import { deepgramUrl, relaySockets } from "./deepgram-relay";
 import { createVoiceCatalog, fetchDeepgramModels } from "./voices";
 
 const config = loadConfig(Bun.env, homedir());
@@ -14,7 +15,8 @@ const voices = createVoiceCatalog(fetchDeepgramModels);
 const server = Bun.serve({
   hostname: "127.0.0.1",
   port: config.port,
-  fetch: createApp({ config, db, voices }).fetch,
+  fetch: createApp({ config, db, voices, deepgramUrl }).fetch,
+  websocket: relaySockets,
 });
 
 console.log(`Server listening on ${server.url.href}`);

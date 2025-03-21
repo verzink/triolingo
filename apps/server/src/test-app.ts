@@ -1,6 +1,7 @@
 import { createApp } from "./app";
 import type { Config } from "./config";
 import { type Database, openDatabase } from "./db/client";
+import { deepgramUrl } from "./deepgram-relay";
 import type { VoiceCatalog } from "./voices";
 
 const config: Config = {
@@ -17,6 +18,12 @@ export const localHeaders = { Host: `127.0.0.1:${config.port}` };
 export function testApp({
   db = openDatabase(":memory:"),
   voices = emptyCatalog,
-}: { db?: Database; voices?: VoiceCatalog } = {}) {
-  return createApp({ config, db, voices });
+  deepgram,
+}: { db?: Database; voices?: VoiceCatalog; deepgram?: { apiKey: string; url: string } } = {}) {
+  return createApp({
+    config: { ...config, deepgramApiKey: deepgram?.apiKey ?? null },
+    db,
+    voices,
+    deepgramUrl: deepgram?.url ?? deepgramUrl,
+  });
 }

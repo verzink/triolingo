@@ -25,6 +25,7 @@ const endpoints = {
 const replacementCodes = new Map([
   [1005, 1000],
   [1006, 1014],
+  [1015, 1014],
 ]);
 
 type Close = { code: number; reason: string };
@@ -51,15 +52,22 @@ export const relaySockets: WebSocketHandler<RelayConnection> = {
   open(browser) {
     const { url, apiKey, pending } = browser.data;
     const upstream = new WebSocket(url, { headers: { Authorization: `Token ${apiKey}` } });
+    const connectTimer = setTimeout(() => browser.close(1014, "upstream timeout"), 10_000);
     upstream.binaryType = "arraybuffer";
     upstream.addEventListener("open", () => {
+      clearTimeout(connectTimer);
       for (const frame of pending.splice(0)) {
         upstream.send(frame);
       }
     });
-    upstream.addEventListener("message", (event) => browser.send(event.data));
+    upstream.addEventListener("message", ({ data }) => {
+      if (typeof data === "string" || data instanceof ArrayBuffer) {
+        browser.send(data);
+      }
+    });
     upstream.addEventListener("error", () => browser.close(1014, "upstream error"));
     upstream.addEventListener("close", (event) => {
+      clearTimeout(connectTimer);
       const { code, reason } = browserClose(event);
       browser.close(code, reason);
     });
@@ -88,7 +96,9 @@ export function createDeepgramRelay(apiKey: string | null, baseUrl: string) {
       const url = new URL(path, baseUrl);
       url.search = allowedQuery(new URL(context.req.url).searchParams, params).toString();
       if (!context.env.upgrade(context.req.raw, { data: { url, apiKey, pending: [] } })) {
-        throw new HTTPException(426, { message: "Expected a WebSocket upgrade" });
+        return context.json({ error: "Expected a WebSocket upgrade" }, 426, {
+          Upgrade: "websocket",
+        });
       }
       return context.body(null);
     };

@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, expect, test } from "bun:test";
+import { afterEach, beforeEach, expect, jest, test } from "bun:test";
 import type { ServerWebSocket } from "bun";
 import { allowedQuery, browserClose, relaySockets } from "./deepgram-relay";
 import { localHeaders, testApp } from "./test-app";
@@ -58,6 +58,7 @@ beforeEach(() => {
 });
 
 afterEach(async () => {
+  jest.useRealTimers();
   await Promise.all([relay.stop(true), deepgram.stop()]);
 });
 
@@ -103,6 +104,7 @@ test("close codes that can't be sent become 1000 and 1014 with the upstream code
     code: 1014,
     reason: "upstream 1006",
   });
+  expect(browserClose({ code: 1015, reason: "" })).toEqual({ code: 1014, reason: "upstream 1015" });
 });
 
 test("other close codes pass through with their reason", () => {
@@ -173,6 +175,18 @@ test("Deepgram closing without a status closes the browser with 1000", async () 
   expect(await browser.closed).toEqual({ code: 1000, reason: "upstream 1005" });
 });
 
+test("a browser closing before Deepgram accepts aborts the handshake", async () => {
+  const browser = connectBrowser("/api/deepgram/listen");
+  await browser.opened;
+  const request = await deepgram.handshake;
+  const aborted = new Promise((resolve) => request.signal.addEventListener("abort", resolve));
+
+  browser.socket.close();
+
+  await aborted;
+  expect(request.signal.aborted).toBe(true);
+});
+
 test("closing the browser closes the Deepgram socket", async () => {
   deepgram.accept();
   const browser = connectBrowser("/api/deepgram/speak");
@@ -184,6 +198,17 @@ test("closing the browser closes the Deepgram socket", async () => {
   browser.socket.close();
 
   expect(await deepgram.closed).toBe(1000);
+});
+
+test("the browser closes with 1014 when Deepgram doesn't accept within 10 seconds", async () => {
+  jest.useFakeTimers();
+  const browser = connectBrowser("/api/deepgram/speak");
+  await browser.opened;
+  await deepgram.handshake;
+
+  jest.advanceTimersByTime(10_000);
+
+  expect(await browser.closed).toEqual({ code: 1014, reason: "upstream timeout" });
 });
 
 test("the browser closes with 1014 when Deepgram can't be reached", async () => {
@@ -218,5 +243,6 @@ test("a relay request without a WebSocket upgrade gets 426", async () => {
   });
 
   expect(response.status).toBe(426);
+  expect(response.headers.get("upgrade")).toBe("websocket");
   expect(await response.json()).toEqual({ error: "Expected a WebSocket upgrade" });
 });

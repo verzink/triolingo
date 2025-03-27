@@ -9,6 +9,13 @@ import type { Config } from "./config";
 import type { Database } from "./db/client";
 import { createDeepgramRelay } from "./deepgram-relay";
 import { localOnly } from "./local-only";
+import {
+  createSession,
+  deleteSession,
+  findSession,
+  listSessions,
+  sessionsQuerySchema,
+} from "./sessions";
 import { readSettings, writeSettings } from "./settings";
 import type { VoiceCatalog } from "./voices";
 
@@ -80,6 +87,21 @@ export function createApp(deps: AppDeps) {
         });
         return context.json(voices);
       },
+    )
+    .post("/api/sessions", (context) => context.json(createSession(deps.db), 201))
+    .get(
+      "/api/sessions",
+      validator("query", (query) => validate(sessionsQuerySchema, query)),
+      (context) => context.json(listSessions(deps.db, context.req.valid("query"))),
+    )
+    .get("/api/sessions/:id", (context) => {
+      const session = findSession(deps.db, context.req.param("id"));
+      return session === undefined ? context.notFound() : context.json(session);
+    })
+    .delete("/api/sessions/:id", (context) =>
+      deleteSession(deps.db, context.req.param("id"))
+        ? context.body(null, 204)
+        : context.notFound(),
     )
     .get("/api/deepgram/listen", deepgramRelay("listen"))
     .get("/api/deepgram/speak", deepgramRelay("speak"));

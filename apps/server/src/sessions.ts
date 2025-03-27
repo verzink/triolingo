@@ -1,0 +1,136 @@
+import { languageCodeSchema, languages } from "@triolingo/shared/languages";
+import type { SessionDetail, SessionStart, SessionSummary } from "@triolingo/shared/session";
+import { type Settings, patienceTurnEnd } from "@triolingo/shared/settings";
+import { and, asc, desc, eq, lt } from "drizzle-orm";
+import * as z from "zod";
+import type { Database } from "./db/client";
+import * as schema from "./db/schema";
+import { readSettings } from "./settings";
+
+export const sessionsQuerySchema = z.object({
+  language: languageCodeSchema.optional(),
+  before: z.coerce.number().int().positive().optional(),
+  limit: z.coerce.number().int().min(1).max(100).default(20),
+});
+
+type SessionsQuery = z.output<typeof sessionsQuerySchema>;
+
+type SummaryRow = Omit<typeof schema.sessions.$inferSelect, "settings">;
+
+const summaryColumns = {
+  id: schema.sessions.id,
+  language: schema.sessions.language,
+  status: schema.sessions.status,
+  startedAt: schema.sessions.startedAt,
+  endedAt: schema.sessions.endedAt,
+};
+
+const turnColumns = {
+  id: schema.turns.id,
+  speaker: schema.turns.speaker,
+  text: schema.turns.text,
+  atMs: schema.turns.atMs,
+  startMs: schema.turns.startMs,
+  endMs: schema.turns.endMs,
+  trigger: schema.turns.trigger,
+  interrupted: schema.turns.interrupted,
+};
+
+export function sessionStart(id: string, settings: Settings): SessionStart {
+  const language = settings.practiceLanguage;
+  const { fluxModel, speedControl } = languages[language];
+  return {
+    id,
+    practiceLanguage: language,
+    flux: {
+      model: fluxModel,
+      languageHint: fluxModel === "flux-general-en" ? null : language,
+      ...patienceTurnEnd[settings.patience],
+    },
+    tts: {
+      voice: settings.voices[language],
+      speed: speedControl ? settings.speed : null,
+    },
+    sessionMinutes: settings.sessionMinutes,
+    firstSpeaker: settings.firstSpeaker,
+    partnerName: settings.partnerName,
+  };
+}
+
+function toSummary(row: SummaryRow): SessionSummary {
+  return {
+    id: row.id,
+    practiceLanguage: row.language,
+    status: row.status,
+    startedAt: row.startedAt.getTime(),
+    endedAt: row.endedAt?.getTime() ?? null,
+  };
+}
+
+export function createSession(db: Database): SessionStart {
+  const settings = readSettings(db);
+  const id = crypto.randomUUID();
+  db.insert(schema.sessions)
+    .values({
+      id,
+      language: settings.practiceLanguage,
+      status: "live",
+      startedAt: new Date(),
+      settings,
+    })
+    .run();
+  return sessionStart(id, settings);
+}
+
+export function listSessions(
+  db: Database,
+  { language, before, limit }: SessionsQuery,
+): SessionSummary[] {
+  return db
+    .select(summaryColumns)
+    .from(schema.sessions)
+    .where(
+      and(
+        language === undefined ? undefined : eq(schema.sessions.language, language),
+        before === undefined ? undefined : lt(schema.sessions.startedAt, new Date(before)),
+      ),
+    )
+    .orderBy(desc(schema.sessions.startedAt))
+    .limit(limit)
+    .all()
+    .map(toSummary);
+}
+
+export function findSession(db: Database, id: string): SessionDetail | undefined {
+  const session = db
+    .select(summaryColumns)
+    .from(schema.sessions)
+    .where(eq(schema.sessions.id, id))
+    .get();
+  if (session === undefined) {
+    return undefined;
+  }
+  const turns = db
+    .select(turnColumns)
+    .from(schema.turns)
+    .where(eq(schema.turns.sessionId, id))
+    .orderBy(asc(schema.turns.atMs), asc(schema.turns.id))
+    .all();
+  return { ...toSummary(session), turns };
+}
+
+export function deleteSession(db: Database, id: string): boolean {
+  const deleted = db
+    .delete(schema.sessions)
+    .where(eq(schema.sessions.id, id))
+    .returning({ id: schema.sessions.id })
+    .get();
+  return deleted !== undefined;
+}
+
+export function abandonLiveSessions(db: Database): void {
+  db.update(schema.sessions)
+    .set({ status: "abandoned" })
+    .where(eq(schema.sessions.status, "live"))
+    .run();
+}

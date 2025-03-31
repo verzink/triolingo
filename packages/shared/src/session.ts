@@ -1,14 +1,23 @@
 import * as z from "zod";
-import { languageCodeSchema } from "./languages";
+import { fluxModelSchema, languageCodeSchema } from "./languages";
 import { settingsSchema } from "./settings";
 
 const { sessionMinutes, firstSpeaker, partnerName, speed } = settingsSchema.shape;
+
+export const sessionStatuses = ["live", "ended", "abandoned"] as const;
+export const sessionStatusSchema = z.enum(sessionStatuses);
+
+export const speakers = ["learner", "partner", "system"] as const;
+export const speakerSchema = z.enum(speakers);
+
+export const turnTriggers = ["model", "manual", "timeout"] as const;
+export const turnTriggerSchema = z.enum(turnTriggers);
 
 export const sessionStartSchema = z.object({
   id: z.uuid(),
   practiceLanguage: languageCodeSchema,
   flux: z.object({
-    model: z.enum(["flux-general-en", "flux-general-multi"]),
+    model: fluxModelSchema,
     languageHint: languageCodeSchema.nullable(),
     eotThreshold: z.number().min(0).max(1),
     eotTimeoutMs: z.number().int().positive(),
@@ -24,19 +33,19 @@ export const sessionStartSchema = z.object({
 
 export const turnSchema = z.object({
   id: z.number().int(),
-  speaker: z.enum(["learner", "partner", "system"]),
+  speaker: speakerSchema,
   text: z.string(),
   atMs: z.number().int(),
   startMs: z.number().int().nullable(),
   endMs: z.number().int().nullable(),
-  trigger: z.enum(["model", "manual", "timeout"]).nullable(),
+  trigger: turnTriggerSchema.nullable(),
   interrupted: z.boolean(),
 });
 
 export const sessionSummarySchema = z.object({
   id: z.uuid(),
   practiceLanguage: languageCodeSchema,
-  status: z.enum(["live", "ended", "abandoned"]),
+  status: sessionStatusSchema,
   startedAt: z.number().int(),
   endedAt: z.number().int().nullable(),
 });

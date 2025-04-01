@@ -95,7 +95,7 @@ export function listSessions(
         before === undefined ? undefined : lt(schema.sessions.startedAt, new Date(before)),
       ),
     )
-    .orderBy(desc(schema.sessions.startedAt))
+    .orderBy(desc(schema.sessions.startedAt), desc(schema.sessions.id))
     .limit(limit)
     .all()
     .map(toSummary);

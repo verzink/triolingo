@@ -1,6 +1,10 @@
 import { expect, test } from "bun:test";
 import type { LanguageCode } from "@triolingo/shared/languages";
-import { sessionStartSchema, sessionSummarySchema } from "@triolingo/shared/session";
+import {
+  sessionDetailSchema,
+  sessionStartSchema,
+  sessionSummarySchema,
+} from "@triolingo/shared/session";
 import { type Settings, defaultSettings, patienceTurnEnd } from "@triolingo/shared/settings";
 import { eq } from "drizzle-orm";
 import * as z from "zod";
@@ -200,7 +204,7 @@ test("GET /api/sessions/:id returns the session with its turns in order", async 
   const response = await request(db, `/api/sessions/${id}`);
 
   expect(response.status).toBe(200);
-  expect(await response.json()).toEqual({
+  expect(sessionDetailSchema.parse(await response.json())).toEqual({
     id,
     practiceLanguage: "fr",
     status: "ended",

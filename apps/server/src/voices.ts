@@ -1,8 +1,10 @@
-import type { LanguageCode } from "@triolingo/shared/languages";
+import { type LanguageCode, languageCodeSchema } from "@triolingo/shared/languages";
 import type { Voice } from "@triolingo/shared/voices";
 import * as z from "zod";
 
 export type VoiceCatalog = { list(language: LanguageCode): Promise<Voice[]> };
+
+export const voicesQuerySchema = z.object({ language: languageCodeSchema });
 
 const modelsUrl = "https://api.deepgram.com/v1/models";
 

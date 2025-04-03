@@ -1,5 +1,4 @@
 import type { Health } from "@triolingo/shared/health";
-import { languageCodeSchema } from "@triolingo/shared/languages";
 import { settingsSchema } from "@triolingo/shared/settings";
 import { Hono } from "hono";
 import { HTTPException } from "hono/http-exception";
@@ -17,15 +16,13 @@ import {
   sessionsQuerySchema,
 } from "./sessions";
 import { readSettings, writeSettings } from "./settings";
-import type { VoiceCatalog } from "./voices";
+import { type VoiceCatalog, voicesQuerySchema } from "./voices";
 
 export type AppDeps = { config: Config; db: Database; voices: VoiceCatalog; deepgramUrl: string };
 
 const patchBodySchema = z
   .looseObject({})
   .refine((body) => Object.keys(body).length > 0, "Nothing to update");
-
-const voicesQuerySchema = z.object({ language: languageCodeSchema });
 
 function health(config: Config): Health {
   return {

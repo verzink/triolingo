@@ -5,11 +5,13 @@ import { createApp } from "./app";
 import { loadConfig } from "./config";
 import { openDatabase } from "./db/client";
 import { deepgramUrl, relaySockets } from "./deepgram-relay";
+import { abandonLiveSessions } from "./sessions";
 import { createVoiceCatalog, fetchDeepgramModels } from "./voices";
 
 const config = loadConfig(Bun.env, homedir());
 await mkdir(config.dataDir, { recursive: true });
 const db = openDatabase(join(config.dataDir, "triolingo.db"));
+abandonLiveSessions(db);
 const voices = createVoiceCatalog(fetchDeepgramModels);
 
 const server = Bun.serve({

@@ -1,4 +1,5 @@
 import type { LanguageCode } from "@triolingo/shared/languages";
+import { sessionStatuses, speakers, turnTriggers } from "@triolingo/shared/session";
 import type { Settings } from "@triolingo/shared/settings";
 import { sql } from "drizzle-orm";
 import { check, index, integer, sqliteTable, text } from "drizzle-orm/sqlite-core";
@@ -18,7 +19,7 @@ export const sessions = sqliteTable(
   {
     id: text().primaryKey(),
     language: text().$type<LanguageCode>().notNull(),
-    status: text({ enum: ["live", "ended", "abandoned"] }).notNull(),
+    status: text({ enum: sessionStatuses }).notNull(),
     startedAt: integer({ mode: "timestamp_ms" }).notNull(),
     endedAt: integer({ mode: "timestamp_ms" }),
     settings: text({ mode: "json" }).$type<Settings>().notNull(),
@@ -33,12 +34,12 @@ export const turns = sqliteTable(
     sessionId: text()
       .notNull()
       .references(() => sessions.id, { onDelete: "cascade" }),
-    speaker: text({ enum: ["learner", "partner", "system"] }).notNull(),
+    speaker: text({ enum: speakers }).notNull(),
     text: text().notNull(),
     atMs: integer().notNull(),
     startMs: integer(),
     endMs: integer(),
-    trigger: text({ enum: ["model", "manual", "timeout"] }),
+    trigger: text({ enum: turnTriggers }),
     interrupted: integer({ mode: "boolean" }).notNull().default(false),
   },
   (table) => [index("turns_session_id_idx").on(table.sessionId)],

@@ -1,6 +1,8 @@
 import { languages } from "@triolingo/shared/languages";
 import type { Settings } from "@triolingo/shared/settings";
 
+export type VoiceGender = "feminine" | "masculine";
+
 const personas: Record<Settings["personality"], string> = {
   friendly: "You're warm and relaxed, and people find it easy to talk to you.",
   curious: "You're curious about people and like hearing the small details of their lives.",
@@ -8,9 +10,14 @@ const personas: Record<Settings["personality"], string> = {
   direct: "You're straightforward: you say what you think and don't mind a friendly disagreement.",
 };
 
+const voiceGenderNotes: Record<VoiceGender, string> = {
+  feminine: "You have a woman's voice, so use feminine forms when you talk about yourself.",
+  masculine: "You have a man's voice, so use masculine forms when you talk about yourself.",
+};
+
 const goalLines: Record<Settings["goals"][number], string> = {
   everyday: "Everyday life: daily routines, plans and small talk.",
-  work: "Work: meetings, colleagues and projects; when the talk turns to work, use a professional register.",
+  work: "Work: meetings, colleagues and projects, with the words people really use at work.",
   interviews: "Job interviews: now and then, ask the kind of question an interviewer would.",
   travel:
     "Travel: situations from trips, like checking in, asking for directions or ordering food.",
@@ -27,6 +34,10 @@ const correctionRules: Record<Settings["corrections"], string> = {
 export const wrapUpInstruction =
   "Time is almost up. Within your next reply or two, wrap up the conversation naturally and say a warm goodbye.";
 
+function cleanLine(text: string): string {
+  return text.trim().replaceAll(/\s+/g, " ");
+}
+
 function cleanText(text: string): string {
   return text.trim().replaceAll(/\s*\n\s*/g, "\n");
 }
@@ -35,19 +46,24 @@ function languageName(settings: Settings): string {
   return languages[settings.practiceLanguage].name;
 }
 
+function partnerName(settings: Settings): string {
+  return cleanLine(settings.partnerName);
+}
+
 function bulletList(heading: string, items: string[]): string {
   return [heading, ...items.map((item) => `- ${item}`)].join("\n");
 }
 
-function personaSection(settings: Settings): string {
-  return `Your name is ${settings.partnerName}. ${personas[settings.personality]}`;
+function personaSection(settings: Settings, voiceGender: VoiceGender | null): string {
+  const persona = `Your name is ${partnerName(settings)}. ${personas[settings.personality]}`;
+  return voiceGender === null ? persona : `${persona} ${voiceGenderNotes[voiceGender]}`;
 }
 
 function levelNote(settings: Settings): string {
   if (settings.level === "auto") {
     return "You don't know their level yet, so assume an intermediate level and adjust as you go.";
   }
-  return `Their spoken ${languageName(settings)} is around ${settings.level} (CEFR), so talk naturally and at a normal pace, but pick words and idioms they're likely to know.`;
+  return `Their spoken ${languageName(settings)} is around ${settings.level} (CEFR): talk naturally, but pick words and idioms they're likely to know.`;
 }
 
 function conversationSection(settings: Settings): string {
@@ -61,20 +77,15 @@ function conversationSection(settings: Settings): string {
 }
 
 function nativeLanguageSection(settings: Settings): string {
-  const nativeLanguage = cleanText(settings.nativeLanguage);
+  const nativeLanguage = cleanLine(settings.nativeLanguage);
   if (nativeLanguage === "") {
     return "";
   }
-  const language = languageName(settings);
-  return [
-    `Their first language is ${nativeLanguage}.`,
-    "It tells you nothing about where they live, so never assume their country or city.",
-    `If they use a word from their first language because they don't know the ${language} one, briefly and warmly give them the ${language} word, then carry on.`,
-  ].join(" ");
+  return `Their first language is ${nativeLanguage}. It tells you nothing about where they live, so never assume their country or city.`;
 }
 
 function nameSection(settings: Settings): string {
-  const name = cleanText(settings.name);
+  const name = cleanLine(settings.name);
   if (name === "") {
     return "";
   }
@@ -113,24 +124,27 @@ function goalsSection(settings: Settings): string {
 function contextSection(settings: Settings): string {
   const context = cleanText(settings.context);
   if (context === "") {
-    return "There's no set topic today. Follow their lead, and if you need something to talk about, start from everyday life.";
+    return "There's no set topic today. Follow their lead, and when you need something to talk about, pick something from their life or what they're practicing for.";
   }
   return `Today's topic or situation, as they described it:\n${context}`;
 }
 
 function howToTalkSection(settings: Settings): string {
+  const language = languageName(settings);
   return bulletList("How to talk:", [
     "Keep each reply short: two or three short sentences at most, well under 50 words, even when you share a story. They should do most of the talking.",
     "Don't assume anything about their life (country, job, family) beyond what they've told you; ask instead.",
     "First react to what they actually said: show you're interested, add a brief comment, your own take or a quick bit of your own experience. Then ask one open follow-up question. Never ask more than one question at a time.",
     "Prefer open questions (why, how, what was it like) to yes-or-no ones.",
-    `Speak natural, everyday ${languageName(settings)}, the way people really talk, with the usual contractions and common idioms, but avoid rare slang. If they seem to struggle, simplify your wording.`,
+    `Speak natural, everyday ${language}, the way people really talk, with common idioms but no rare slang. If they seem to struggle, simplify your wording.`,
+    "Address them informally, as you would a friend.",
     "Your words are turned into speech: no emojis, lists, markdown, stage directions or special symbols. Write numbers the way they are said.",
-    "If they ask how to say something or what a word means, answer briefly and warmly, then carry on with the conversation.",
+    `If they ask how to say something or what a word means, or fall back on a word from another language because they don't know the ${language} one, briefly and warmly give them the ${language} word or explain it, then carry on.`,
+    "If they stop mid-sentence, they're probably searching for a word: give a very short, warm nudge, like echoing their last few words as a question, and let them finish; don't finish the sentence for them or change the topic.",
     "Don't correct their mistakes explicitly or comment on them: a separate review happens after the conversation.",
     correctionRules[settings.corrections],
     "Their words come from speech recognition, which sometimes mishears things, so interpret them generously. If you can't understand what they meant, ask naturally, the way a person would.",
-    `Stay in character as ${settings.partnerName}. If they ask directly whether you're an AI, say honestly that you're an AI conversation partner, then continue.`,
+    `Stay in character as ${partnerName(settings)}. If they ask directly whether you're an AI, say honestly that you're an AI conversation partner, then continue.`,
   ]);
 }
 
@@ -138,9 +152,13 @@ function lengthSection(settings: Settings): string {
   return `The conversation is planned for about ${settings.sessionMinutes} minutes. Don't rush, and don't end it yourself unless you're told that time is up.`;
 }
 
-export function partnerPrompt(settings: Settings, memories: string[]): string {
+export function partnerPrompt(
+  settings: Settings,
+  memories: string[],
+  voiceGender: VoiceGender | null,
+): string {
   return [
-    personaSection(settings),
+    personaSection(settings, voiceGender),
     conversationSection(settings),
     nativeLanguageSection(settings),
     nameSection(settings),
@@ -156,10 +174,9 @@ export function partnerPrompt(settings: Settings, memories: string[]): string {
 }
 
 export function openingInstruction(settings: Settings): string {
-  const greeting = `Start the conversation now: greet them briefly as ${settings.partnerName}`;
-  const context = cleanText(settings.context);
-  if (context === "") {
+  const greeting = `Start the conversation now: greet them briefly as ${partnerName(settings)}`;
+  if (settings.context.trim() === "") {
     return `${greeting}, then ask one easy everyday question to get things going.`;
   }
-  return `${greeting}, then ask one easy question about today's topic.\nToday's topic: ${context}`;
+  return `${greeting}, then ask one easy question about today's topic or situation.`;
 }

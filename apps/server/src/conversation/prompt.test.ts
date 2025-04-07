@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { languageCodeSchema, languages } from "@triolingo/shared/languages";
 import { type Settings, defaultSettings, settingsSchema } from "@triolingo/shared/settings";
-import { openingInstruction, partnerPrompt } from "./prompt";
+import { type VoiceGender, openingInstruction, partnerPrompt } from "./prompt";
 
 const personalities = settingsSchema.shape.personality.unwrap().options;
 const levels = settingsSchema.shape.level.unwrap().options;
@@ -9,8 +9,12 @@ const goals = settingsSchema.shape.goals.unwrap().element.options;
 const correctionLevels = settingsSchema.shape.corrections.unwrap().options;
 const sessionLengths = [...settingsSchema.shape.sessionMinutes.unwrap().values];
 
-function prompt(changes: Partial<Settings> = {}, memories: string[] = []): string {
-  return partnerPrompt({ ...defaultSettings, ...changes }, memories);
+function prompt(
+  changes: Partial<Settings> = {},
+  memories: string[] = [],
+  voiceGender: VoiceGender | null = null,
+): string {
+  return partnerPrompt({ ...defaultSettings, ...changes }, memories, voiceGender);
 }
 
 function sections(text: string): string[] {
@@ -36,6 +40,7 @@ test("the prompt has no gaps or empty sections, with defaults and with everythin
       corrections: "often",
     },
     ["They have a cat called Miso"],
+    "feminine",
   );
 
   for (const text of [prompt(), filled]) {
@@ -69,6 +74,19 @@ test("each personality gives its own persona line and changes nothing else", () 
   expect(new Set(prompts).size).toBe(personalities.length);
   for (const text of prompts) {
     expect(linesOnlyIn(text, prompt()).length).toBeLessThanOrEqual(1);
+  }
+});
+
+test("a voice gender extends the persona line, and no gender leaves it as it is", () => {
+  const neutral = prompt();
+  const personaLine = neutral.slice(0, neutral.indexOf("\n"));
+  const feminine = prompt({}, [], "feminine");
+  const masculine = prompt({}, [], "masculine");
+
+  expect(feminine).not.toBe(masculine);
+  for (const gendered of [feminine, masculine]) {
+    expect(linesOnlyIn(neutral, gendered)).toEqual([personaLine]);
+    expect(linesOnlyIn(gendered, neutral)).toEqual([expect.stringContaining(personaLine)]);
   }
 });
 
@@ -173,15 +191,32 @@ test("blank lines and stray spaces in free text don't reach the prompt", () => {
   );
 });
 
-test("the opening greets as the partner and brings in the context when there is one", () => {
-  const context = "Planning a weekend trip to the coast";
-  const withContext = openingInstruction({ ...defaultSettings, partnerName: "Marta", context });
-  const without = openingInstruction({ ...defaultSettings, partnerName: "Marta" });
+test("single-line fields collapse their whitespace to single spaces", () => {
+  expect(
+    prompt({
+      name: " Dima \n K ",
+      nativeLanguage: "Brazilian\n  Portuguese",
+      partnerName: "Marta  Lu",
+    }),
+  ).toBe(
+    prompt({ name: "Dima K", nativeLanguage: "Brazilian Portuguese", partnerName: "Marta Lu" }),
+  );
+  expect(openingInstruction({ ...defaultSettings, partnerName: "Marta \n Lu" })).toBe(
+    openingInstruction({ ...defaultSettings, partnerName: "Marta Lu" }),
+  );
+});
 
-  expect(withContext).toContain("Marta");
-  expect(withContext).toContain(context);
+test("the opening greets as the partner and changes when there is a context", () => {
+  const without = openingInstruction({ ...defaultSettings, partnerName: "Marta" });
+  const withContext = openingInstruction({
+    ...defaultSettings,
+    partnerName: "Marta",
+    context: "Planning a weekend trip to the coast",
+  });
+
   expect(without).toContain("Marta");
-  expect(without).not.toContain("undefined");
+  expect(withContext).toContain("Marta");
+  expect(withContext).not.toBe(without);
   expect(openingInstruction({ ...defaultSettings, partnerName: "Marta", context: "  " })).toBe(
     without,
   );

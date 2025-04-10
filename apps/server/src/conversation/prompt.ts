@@ -1,7 +1,6 @@
 import { languages } from "@triolingo/shared/languages";
 import type { Settings } from "@triolingo/shared/settings";
-
-export type VoiceGender = "feminine" | "masculine";
+import type { VoiceGender } from "@triolingo/shared/voices";
 
 const personas: Record<Settings["personality"], string> = {
   friendly: "You're warm and relaxed, and people find it easy to talk to you.",

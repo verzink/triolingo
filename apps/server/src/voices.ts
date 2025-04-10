@@ -1,5 +1,5 @@
 import { type LanguageCode, languageCodeSchema } from "@triolingo/shared/languages";
-import type { Voice } from "@triolingo/shared/voices";
+import { type Voice, type VoiceGender, voiceGenderSchema } from "@triolingo/shared/voices";
 import * as z from "zod";
 
 export type VoiceCatalog = { list(language: LanguageCode): Promise<Voice[]> };
@@ -19,6 +19,7 @@ const catalogSchema = z.object({
         display_name: z.string().nullable(),
         accent: z.string().nullable(),
         sample: z.string().nullable(),
+        tags: z.array(z.string()),
       }),
     }),
   ),
@@ -40,12 +41,17 @@ function capitalise(word: string): string {
   return word.charAt(0).toUpperCase() + word.slice(1);
 }
 
+function genderOf(tags: string[]): VoiceGender | null {
+  return voiceGenderSchema.options.find((gender) => tags.includes(gender)) ?? null;
+}
+
 function toVoice(voice: CatalogVoice): Voice {
   return {
     id: voice.canonical_name,
     name: voice.metadata.display_name ?? capitalise(voice.name),
     accent: voice.metadata.accent,
     sampleUrl: voice.metadata.sample,
+    gender: genderOf(voice.metadata.tags),
   };
 }
 

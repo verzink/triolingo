@@ -1,0 +1,458 @@
+import { afterEach, expect, mock, spyOn, test } from "bun:test";
+import type { LanguageCode } from "@triolingo/shared/languages";
+import { type ReplyEvent, type ReplyRequest, replyEventSchema } from "@triolingo/shared/reply";
+import { sessionDetailSchema } from "@triolingo/shared/session";
+import { type Settings, defaultSettings } from "@triolingo/shared/settings";
+import { eq } from "drizzle-orm";
+import { type Database, openDatabase } from "../db/client";
+import * as schema from "../db/schema";
+import { createSession } from "../sessions";
+import { writeSettings } from "../settings";
+import { localHeaders, testApp } from "../test-app";
+import { type VoiceCatalog, createVoiceCatalog } from "../voices";
+import fixture from "../voices.fixture.json";
+import type { ConversationModel, ConversationRequest } from "./claude";
+import { openingInstruction, partnerPrompt, wrapUpInstruction } from "./prompt";
+
+type TestApp = ReturnType<typeof testApp>;
+
+afterEach(() => {
+  mock.restore();
+});
+
+const learnerFirst: Settings = {
+  ...defaultSettings,
+  firstSpeaker: "learner",
+  partnerName: "Marta",
+};
+
+const hiking = {
+  text: "I went hiking last weekend.",
+  atMs: 5200,
+  startMs: 3100,
+  endMs: 4900,
+  trigger: "model",
+} satisfies ReplyRequest["learnerTurns"][number];
+
+const leaving = {
+  text: "Thanks, I have to go now.",
+  atMs: 9800,
+  startMs: 8200,
+  endMs: 9500,
+  trigger: "manual",
+} satisfies ReplyRequest["learnerTurns"][number];
+
+function liveSession(db: Database, settings: Settings): string {
+  writeSettings(db, settings);
+  return createSession(db).id;
+}
+
+function fakeModel(deltas: string[]) {
+  const requests: ConversationRequest[] = [];
+  const model: ConversationModel = {
+    async *reply(request) {
+      requests.push(request);
+      yield* deltas;
+    },
+  };
+  return { model, requests };
+}
+
+function bunServer() {
+  return { timeout: mock() };
+}
+
+function postReply(app: TestApp, sessionId: string, body: unknown, server = bunServer()) {
+  return app.request(
+    `/api/sessions/${sessionId}/reply`,
+    {
+      method: "POST",
+      headers: { ...localHeaders, "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    },
+    server,
+  );
+}
+
+async function replyEvents(response: Response): Promise<ReplyEvent[]> {
+  const body = await response.text();
+  return body
+    .split("\n\n")
+    .filter((message) => message !== "")
+    .map((message) => replyEventSchema.parse(JSON.parse(message.replace(/^data: /, ""))));
+}
+
+async function transcript(app: TestApp, sessionId: string) {
+  const response = await app.request(`/api/sessions/${sessionId}`, { headers: localHeaders });
+  return sessionDetailSchema.parse(await response.json()).turns;
+}
+
+async function speakers(app: TestApp, sessionId: string) {
+  const turns = await transcript(app, sessionId);
+  return turns.map(({ speaker }) => speaker);
+}
+
+function whenAborted(signal: AbortSignal): Promise<void> {
+  return new Promise((resolve) => {
+    if (signal.aborted) {
+      resolve();
+    }
+    signal.addEventListener("abort", () => resolve());
+  });
+}
+
+function bodyReader(response: Response) {
+  if (response.body === null) {
+    throw new Error("The response has no body");
+  }
+  return response.body.getReader();
+}
+
+function insertMemories(db: Database, language: LanguageCode, texts: string[], fromMs = 0) {
+  db.insert(schema.memories)
+    .values(
+      texts.map((text, index) => ({
+        language,
+        kind: "fact" as const,
+        text,
+        createdAt: new Date(fromMs + index * 1000),
+      })),
+    )
+    .run();
+}
+
+test("a reply streams each delta and then the stored partner turn", async () => {
+  const db = openDatabase(":memory:");
+  const sessionId = liveSession(db, learnerFirst);
+  const { model } = fakeModel(["That sounds ", "lovely! ", "Where did you go?"]);
+  const server = bunServer();
+
+  const response = await postReply(
+    testApp({ db, conversation: model }),
+    sessionId,
+    { learnerTurns: [hiking] },
+    server,
+  );
+
+  expect(response.status).toBe(200);
+  expect(response.headers.get("content-type")).toBe("text/event-stream");
+  expect(await replyEvents(response)).toEqual([
+    { type: "delta", text: "That sounds " },
+    { type: "delta", text: "lovely! " },
+    { type: "delta", text: "Where did you go?" },
+    { type: "done", turnId: 2, text: "That sounds lovely! Where did you go?" },
+  ]);
+  expect(server.timeout).toHaveBeenCalledWith(expect.any(Request), 0);
+});
+
+test("the learner turns, a wrap-up note and the partner turn are stored in order", async () => {
+  const db = openDatabase(":memory:");
+  const sessionId = liveSession(db, learnerFirst);
+  const { model } = fakeModel([" Okay, talk soon! "]);
+  const app = testApp({ db, conversation: model });
+
+  const response = await postReply(app, sessionId, {
+    learnerTurns: [hiking, { ...leaving, text: `  ${leaving.text} ` }],
+    wrapUp: true,
+  });
+
+  expect((await replyEvents(response)).at(-1)).toEqual({
+    type: "done",
+    turnId: 4,
+    text: "Okay, talk soon!",
+  });
+  const serverTurn = { atMs: leaving.atMs, startMs: null, endMs: null, trigger: null };
+  expect(await transcript(app, sessionId)).toEqual([
+    { id: 1, speaker: "learner", ...hiking, interrupted: false },
+    { id: 2, speaker: "learner", ...leaving, interrupted: false },
+    { id: 3, speaker: "system", text: wrapUpInstruction, ...serverTurn, interrupted: false },
+    { id: 4, speaker: "partner", text: "Okay, talk soon!", ...serverTurn, interrupted: false },
+  ]);
+});
+
+test("a wrap-up note reaches the model after the learner's turns", async () => {
+  const db = openDatabase(":memory:");
+  const sessionId = liveSession(db, learnerFirst);
+  const { model, requests } = fakeModel(["Okay, talk soon!"]);
+
+  await replyEvents(
+    await postReply(testApp({ db, conversation: model }), sessionId, {
+      learnerTurns: [hiking, leaving],
+      wrapUp: true,
+    }),
+  );
+
+  expect(requests[0]?.messages).toEqual([
+    { role: "user", content: hiking.text },
+    { role: "user", content: leaving.text },
+    { role: "system", content: wrapUpInstruction },
+  ]);
+});
+
+test("the model gets the earlier turns and a prompt from the session's settings snapshot", async () => {
+  const db = openDatabase(":memory:");
+  const sessionId = liveSession(db, learnerFirst);
+  writeSettings(db, { ...learnerFirst, partnerName: "Sam" });
+  const first = fakeModel(["Where did you go?"]);
+  const second = fakeModel(["Nice, I love the coast."]);
+
+  await replyEvents(
+    await postReply(testApp({ db, conversation: first.model }), sessionId, {
+      learnerTurns: [hiking],
+    }),
+  );
+  await replyEvents(
+    await postReply(testApp({ db, conversation: second.model }), sessionId, {
+      learnerTurns: [{ ...leaving, text: "Along the coast." }],
+    }),
+  );
+
+  expect(second.requests).toEqual([
+    {
+      system: partnerPrompt(learnerFirst, [], null),
+      messages: [
+        { role: "user", content: hiking.text },
+        { role: "assistant", content: "Where did you go?" },
+        { role: "user", content: "Along the coast." },
+      ],
+      signal: expect.any(AbortSignal),
+    },
+  ]);
+});
+
+test("the partner opens the conversation from the opening instruction", async () => {
+  const db = openDatabase(":memory:");
+  const settings: Settings = { ...defaultSettings, partnerName: "Marta" };
+  const sessionId = liveSession(db, settings);
+  const { model, requests } = fakeModel(["Hi! How was your day?"]);
+  const app = testApp({ db, conversation: model });
+
+  const events = await replyEvents(await postReply(app, sessionId, { learnerTurns: [] }));
+
+  expect(requests[0]?.messages).toEqual([{ role: "user", content: openingInstruction(settings) }]);
+  expect(events.at(-1)).toEqual({ type: "done", turnId: 1, text: "Hi! How was your day?" });
+  expect(await transcript(app, sessionId)).toEqual([
+    {
+      id: 1,
+      speaker: "partner",
+      text: "Hi! How was your day?",
+      atMs: 0,
+      startMs: null,
+      endMs: null,
+      trigger: null,
+      interrupted: false,
+    },
+  ]);
+});
+
+test("the 20 latest memories in the session language reach the prompt only with memory on", async () => {
+  const db = openDatabase(":memory:");
+  const facts = Array.from({ length: 21 }, (_, index) => `Fact ${index + 1}`);
+  insertMemories(db, "en", facts);
+  insertMemories(db, "fr", ["Un fait récent"], 60_000);
+  const withMemory = liveSession(db, learnerFirst);
+  const withoutMemory = liveSession(db, { ...learnerFirst, memory: false });
+  const { model, requests } = fakeModel(["Where did you go?"]);
+  const app = testApp({ db, conversation: model });
+
+  await replyEvents(await postReply(app, withMemory, { learnerTurns: [hiking] }));
+  await replyEvents(await postReply(app, withoutMemory, { learnerTurns: [hiking] }));
+
+  expect(requests.map(({ system }) => system)).toEqual([
+    partnerPrompt(learnerFirst, facts.slice(1).toReversed(), null),
+    partnerPrompt({ ...learnerFirst, memory: false }, [], null),
+  ]);
+});
+
+test("the prompt carries the gender of the session's voice", async () => {
+  const db = openDatabase(":memory:");
+  const settings: Settings = {
+    ...learnerFirst,
+    voices: { ...learnerFirst.voices, en: "aura-2-draco-en" },
+  };
+  const sessionId = liveSession(db, settings);
+  const { model, requests } = fakeModel(["Where did you go?"]);
+  const voices = createVoiceCatalog(() => Promise.resolve(fixture));
+
+  await replyEvents(
+    await postReply(testApp({ db, conversation: model, voices }), sessionId, {
+      learnerTurns: [hiking],
+    }),
+  );
+
+  expect(requests[0]?.system).toBe(partnerPrompt(settings, [], "masculine"));
+});
+
+test("a failed voice catalog leaves the gender out and the partner still replies", async () => {
+  const consoleError = spyOn(console, "error").mockImplementation(() => undefined);
+  const failure = new Error("Network is down");
+  const voices: VoiceCatalog = { list: () => Promise.reject(failure) };
+  const db = openDatabase(":memory:");
+  const sessionId = liveSession(db, learnerFirst);
+  const { model, requests } = fakeModel(["Where did you go?"]);
+
+  const events = await replyEvents(
+    await postReply(testApp({ db, conversation: model, voices }), sessionId, {
+      learnerTurns: [hiking],
+    }),
+  );
+
+  expect(requests[0]?.system).toBe(partnerPrompt(learnerFirst, [], null));
+  expect(events.at(-1)).toEqual({ type: "done", turnId: 2, text: "Where did you go?" });
+  expect(consoleError).toHaveBeenCalledWith(failure);
+});
+
+test("a client that disconnects mid-reply aborts the model and no partner turn is stored", async () => {
+  const db = openDatabase(":memory:");
+  const sessionId = liveSession(db, learnerFirst);
+  const stopped = Promise.withResolvers<void>();
+  const model: ConversationModel = {
+    async *reply({ signal }) {
+      yield "That sounds";
+      await whenAborted(signal);
+      stopped.resolve();
+    },
+  };
+  const app = testApp({ db, conversation: model });
+  const reader = bodyReader(await postReply(app, sessionId, { learnerTurns: [hiking] }));
+
+  await reader.read();
+  await reader.cancel();
+  await stopped.promise;
+  await Bun.sleep(0);
+
+  expect(await speakers(app, sessionId)).toEqual(["learner"]);
+});
+
+test("a model error ends the reply with an error event and no partner turn", async () => {
+  const consoleError = spyOn(console, "error").mockImplementation(() => undefined);
+  const failure = new Error("Overloaded");
+  const model: ConversationModel = {
+    async *reply() {
+      yield "That sounds";
+      throw failure;
+    },
+  };
+  const db = openDatabase(":memory:");
+  const sessionId = liveSession(db, learnerFirst);
+  const app = testApp({ db, conversation: model });
+
+  const events = await replyEvents(await postReply(app, sessionId, { learnerTurns: [hiking] }));
+
+  expect(events).toEqual([
+    { type: "delta", text: "That sounds" },
+    { type: "error", message: "The partner could not reply" },
+  ]);
+  expect(consoleError).toHaveBeenCalledWith(failure);
+  expect(await speakers(app, sessionId)).toEqual(["learner"]);
+});
+
+test("a reply without text ends with an error event and no partner turn", async () => {
+  spyOn(console, "error").mockImplementation(() => undefined);
+  const db = openDatabase(":memory:");
+  const sessionId = liveSession(db, learnerFirst);
+  const { model } = fakeModel([" ", "\n"]);
+  const app = testApp({ db, conversation: model });
+
+  const events = await replyEvents(await postReply(app, sessionId, { learnerTurns: [hiking] }));
+
+  expect(events.at(-1)).toEqual({ type: "error", message: "The partner could not reply" });
+  expect(await speakers(app, sessionId)).toEqual(["learner"]);
+});
+
+test("a reply for an unknown session responds with 404", async () => {
+  const { model, requests } = fakeModel(["Hi!"]);
+
+  const response = await postReply(testApp({ conversation: model }), crypto.randomUUID(), {
+    learnerTurns: [hiking],
+  });
+
+  expect(response.status).toBe(404);
+  expect(await response.json()).toEqual({ error: "Not found" });
+  expect(requests).toEqual([]);
+});
+
+test("a reply for a session that is no longer live responds with 409", async () => {
+  const db = openDatabase(":memory:");
+  const sessionId = liveSession(db, learnerFirst);
+  db.update(schema.sessions)
+    .set({ status: "ended" })
+    .where(eq(schema.sessions.id, sessionId))
+    .run();
+  const { model, requests } = fakeModel(["Hi!"]);
+  const app = testApp({ db, conversation: model });
+
+  const response = await postReply(app, sessionId, { learnerTurns: [hiking] });
+
+  expect(response.status).toBe(409);
+  expect(await response.json()).toEqual({ error: "Session is not live" });
+  expect(requests).toEqual([]);
+  expect(await transcript(app, sessionId)).toEqual([]);
+});
+
+test("a reply without an Anthropic key responds with 503 and stores nothing", async () => {
+  const db = openDatabase(":memory:");
+  const sessionId = liveSession(db, learnerFirst);
+  const { model, requests } = fakeModel(["Hi!"]);
+  const app = testApp({ db, conversation: model, anthropicApiKey: null });
+
+  const response = await postReply(app, sessionId, { learnerTurns: [hiking], wrapUp: true });
+
+  expect(response.status).toBe(503);
+  expect(await response.json()).toEqual({ error: "Anthropic key is not configured" });
+  expect(requests).toEqual([]);
+  expect(await transcript(app, sessionId)).toEqual([]);
+});
+
+test.each([
+  [{}, "learnerTurns: Invalid input: expected array, received undefined"],
+  [
+    { learnerTurns: [{ ...hiking, text: "  " }] },
+    "learnerTurns.0.text: Too small: expected string to have >=1 characters",
+  ],
+  [
+    { learnerTurns: [{ ...hiking, trigger: "silence" }] },
+    'learnerTurns.0.trigger: Invalid option: expected one of "model"|"manual"|"timeout"',
+  ],
+  [
+    { learnerTurns: [{ ...hiking, atMs: 1.5 }] },
+    "learnerTurns.0.atMs: Invalid input: expected int, received number",
+  ],
+  [
+    { learnerTurns: [hiking], wrapUp: "yes" },
+    "wrapUp: Invalid input: expected boolean, received string",
+  ],
+])("a reply with an invalid body %j responds with 400", async (body, error) => {
+  const db = openDatabase(":memory:");
+  const sessionId = liveSession(db, learnerFirst);
+  const { model, requests } = fakeModel(["Hi!"]);
+  const app = testApp({ db, conversation: model });
+
+  const response = await postReply(app, sessionId, body);
+
+  expect(response.status).toBe(400);
+  expect(await response.json()).toEqual({ error });
+  expect(requests).toEqual([]);
+  expect(await transcript(app, sessionId)).toEqual([]);
+});
+
+test("a reply without learner turns responds with 400 unless the partner opens", async () => {
+  const db = openDatabase(":memory:");
+  const learnerOpens = liveSession(db, learnerFirst);
+  const partnerOpened = liveSession(db, defaultSettings);
+  const { model, requests } = fakeModel(["Hi!"]);
+  const app = testApp({ db, conversation: model });
+  await replyEvents(await postReply(app, partnerOpened, { learnerTurns: [] }));
+
+  for (const sessionId of [learnerOpens, partnerOpened]) {
+    const response = await postReply(app, sessionId, { learnerTurns: [], wrapUp: true });
+
+    expect(response.status).toBe(400);
+    expect(await response.json()).toEqual({
+      error: "learnerTurns: Must not be empty unless the partner speaks first",
+    });
+  }
+  expect(requests).toHaveLength(1);
+  expect(await speakers(app, learnerOpens)).toEqual([]);
+  expect(await speakers(app, partnerOpened)).toEqual(["partner"]);
+});

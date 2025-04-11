@@ -1,8 +1,10 @@
+import Anthropic from "@anthropic-ai/sdk";
 import { mkdir } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { createApp } from "./app";
 import { loadConfig } from "./config";
+import { createClaudeConversation } from "./conversation/claude";
 import { openDatabase } from "./db/client";
 import { deepgramUrl, relaySockets } from "./deepgram-relay";
 import { abandonLiveSessions } from "./sessions";
@@ -13,11 +15,12 @@ await mkdir(config.dataDir, { recursive: true });
 const db = openDatabase(join(config.dataDir, "triolingo.db"));
 abandonLiveSessions(db);
 const voices = createVoiceCatalog(fetchDeepgramModels);
+const conversation = createClaudeConversation(new Anthropic({ apiKey: config.anthropicApiKey }));
 
 const server = Bun.serve({
   hostname: "127.0.0.1",
   port: config.port,
-  fetch: createApp({ config, db, voices, deepgramUrl }).fetch,
+  fetch: createApp({ config, db, voices, conversation, deepgramUrl }).fetch,
   websocket: relaySockets,
 });
 

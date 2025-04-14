@@ -10,6 +10,8 @@ export type ConversationRequest = {
 
 export type ConversationModel = { reply(request: ConversationRequest): AsyncIterable<string> };
 
+type StopDelta = Anthropic.Beta.BetaRawMessageDeltaEvent["delta"];
+
 function partnerParams(system: string, messages: ConversationMessage[]) {
   return {
     model: "claude-sonnet-5-5",
@@ -24,6 +26,15 @@ function partnerParams(system: string, messages: ConversationMessage[]) {
   } satisfies Anthropic.Beta.MessageCreateParams;
 }
 
+function checkStop({ stop_reason, stop_details }: StopDelta): void {
+  if (stop_reason === "refusal") {
+    throw new Error(`Claude refused to reply (category: ${stop_details?.category ?? "none"})`);
+  }
+  if (stop_reason === "max_tokens") {
+    throw new Error("The reply was cut off at the token limit");
+  }
+}
+
 export function createClaudeConversation(client: Anthropic): ConversationModel {
   return {
     async *reply({ system, messages, signal }) {
@@ -31,8 +42,8 @@ export function createClaudeConversation(client: Anthropic): ConversationModel {
       for await (const event of stream) {
         if (event.type === "content_block_delta" && event.delta.type === "text_delta") {
           yield event.delta.text;
-        } else if (event.type === "message_delta" && event.delta.stop_reason === "refusal") {
-          throw new Error("Claude refused to reply");
+        } else if (event.type === "message_delta") {
+          checkStop(event.delta);
         }
       }
     },

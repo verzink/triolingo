@@ -4,6 +4,8 @@ import { type ConversationMessage, createClaudeConversation } from "./claude";
 
 const recordedStream = await Bun.file(new URL("./claude.fixture.sse", import.meta.url)).text();
 
+const recordedStop = '"stop_reason":"end_turn","stop_sequence":null,"stop_details":null';
+
 const system = "Your name is Marta. Speak only Spanish.";
 const messages: ConversationMessage[] = [{ role: "user", content: "¿Y si vamos a Valencia?" }];
 
@@ -30,6 +32,17 @@ function replyTo(client: Anthropic) {
   );
 }
 
+function replyError(client: Anthropic): Promise<unknown> {
+  return replyTo(client).then(
+    () => undefined,
+    (error: unknown) => error,
+  );
+}
+
+function streamStoppedBy(stop: string): string {
+  return recordedStream.replace(recordedStop, stop);
+}
+
 test("a reply yields the text deltas of the stream", async () => {
   const { client } = replayingClient(recordedStream);
 
@@ -54,4 +67,22 @@ test("a reply asks for the partner model with cached, low-effort, fallback-enabl
     messages,
     stream: true,
   });
+});
+
+test("a refusal fails the reply and names its category", async () => {
+  const { client } = replayingClient(
+    streamStoppedBy(
+      '"stop_reason":"refusal","stop_sequence":null,"stop_details":{"type":"refusal","category":"cyber","explanation":null}',
+    ),
+  );
+
+  expect(await replyError(client)).toEqual(new Error("Claude refused to reply (category: cyber)"));
+});
+
+test("a reply cut off at the token limit fails", async () => {
+  const { client } = replayingClient(
+    streamStoppedBy('"stop_reason":"max_tokens","stop_sequence":null,"stop_details":null'),
+  );
+
+  expect(await replyError(client)).toEqual(new Error("The reply was cut off at the token limit"));
 });

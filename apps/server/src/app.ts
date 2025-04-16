@@ -18,7 +18,7 @@ export type AppDeps = {
   config: Config;
   db: Database;
   voices: VoiceCatalog;
-  conversation: ConversationModel;
+  conversation: ConversationModel | null;
   deepgramUrl: string;
 };
 

@@ -11,7 +11,7 @@ import type { AppDeps } from "../app";
 import type { Database } from "../db/client";
 import * as schema from "../db/schema";
 import type { VoiceCatalog } from "../voices";
-import type { ConversationRequest } from "./claude";
+import type { ConversationModel, ConversationRequest } from "./claude";
 import { toClaudeMessages } from "./messages";
 import { partnerPrompt, wrapUpInstruction } from "./prompt";
 
@@ -19,7 +19,12 @@ export type BunServerEnv = { Bindings: Pick<Server<unknown>, "timeout"> };
 
 type NewTurn = typeof schema.turns.$inferInsert;
 
-type PendingReply = { sessionId: string; settings: Settings; atMs: number };
+type PendingReply = {
+  sessionId: string;
+  settings: Settings;
+  conversation: ConversationModel;
+  atMs: number;
+};
 
 const memoryLimit = 20;
 
@@ -130,7 +135,7 @@ async function streamReply(stream: SSEStreamingApi, deps: AppDeps, pending: Pend
   stream.onAbort(() => controller.abort());
   try {
     const request = await conversationRequest(deps, pending, controller.signal);
-    const text = await relayReply(stream, deps.conversation.reply(request));
+    const text = await relayReply(stream, pending.conversation.reply(request));
     if (!controller.signal.aborted) {
       const turnId = insertPartnerTurn(deps.db, pending, text);
       await sendEvent(stream, { type: "done", turnId, text });
@@ -164,13 +169,14 @@ export function partnerReply(
       message: "learnerTurns: Must not be empty unless the partner speaks first",
     });
   }
-  if (deps.config.anthropicApiKey === null) {
+  const { conversation } = deps;
+  if (conversation === null) {
     throw new HTTPException(503, { message: "Anthropic key is not configured" });
   }
   const atMs = replyAtMs(request);
   insertTurns(deps.db, requestTurns(sessionId, request, atMs));
   context.env.timeout(context.req.raw, 0);
   return streamSSE(context, (stream) =>
-    streamReply(stream, deps, { sessionId, settings: session.settings, atMs }),
+    streamReply(stream, deps, { sessionId, settings: session.settings, conversation, atMs }),
   );
 }

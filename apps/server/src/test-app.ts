@@ -14,29 +14,21 @@ const config: Config = {
 
 const emptyCatalog: VoiceCatalog = { list: () => Promise.resolve([]) };
 
-const noConversation: ConversationModel = {
-  reply() {
-    throw new Error("This test app has no conversation model");
-  },
-};
-
 export const localHeaders = { Host: `127.0.0.1:${config.port}` };
 
 export function testApp({
   db = openDatabase(":memory:"),
   voices = emptyCatalog,
-  conversation = noConversation,
-  anthropicApiKey = config.anthropicApiKey,
+  conversation = null,
   deepgram,
 }: {
   db?: Database;
   voices?: VoiceCatalog;
-  conversation?: ConversationModel;
-  anthropicApiKey?: string | null;
+  conversation?: ConversationModel | null;
   deepgram?: { apiKey: string; url: string };
 } = {}) {
   return createApp({
-    config: { ...config, anthropicApiKey, deepgramApiKey: deepgram?.apiKey ?? null },
+    config: { ...config, deepgramApiKey: deepgram?.apiKey ?? null },
     db,
     voices,
     conversation,

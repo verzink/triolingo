@@ -393,14 +393,12 @@ test("a reply for a session that is no longer live responds with 409", async () 
 test("a reply without an Anthropic key responds with 503 and stores nothing", async () => {
   const db = openDatabase(":memory:");
   const sessionId = liveSession(db, learnerFirst);
-  const { model, requests } = fakeModel(["Hi!"]);
-  const app = testApp({ db, conversation: model, anthropicApiKey: null });
+  const app = testApp({ db, conversation: null });
 
   const response = await postReply(app, sessionId, { learnerTurns: [hiking], wrapUp: true });
 
   expect(response.status).toBe(503);
   expect(await response.json()).toEqual({ error: "Anthropic key is not configured" });
-  expect(requests).toEqual([]);
   expect(await transcript(app, sessionId)).toEqual([]);
 });
 

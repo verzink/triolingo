@@ -15,7 +15,10 @@ await mkdir(config.dataDir, { recursive: true });
 const db = openDatabase(join(config.dataDir, "triolingo.db"));
 abandonLiveSessions(db);
 const voices = createVoiceCatalog(fetchDeepgramModels);
-const conversation = createClaudeConversation(new Anthropic({ apiKey: config.anthropicApiKey }));
+const conversation =
+  config.anthropicApiKey === null
+    ? null
+    : createClaudeConversation(new Anthropic({ apiKey: config.anthropicApiKey }));
 
 const server = Bun.serve({
   hostname: "127.0.0.1",

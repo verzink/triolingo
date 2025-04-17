@@ -1,8 +1,10 @@
 import { replyRequestSchema } from "@triolingo/shared/reply";
+import type { Server } from "bun";
 import { Hono } from "hono";
+import { streamSSE } from "hono/streaming";
 import { validator } from "hono/validator";
 import type { AppDeps } from "./app";
-import { type BunServerEnv, partnerReply } from "./conversation/reply";
+import { acceptReply, storeRequestTurns, streamReply } from "./conversation/reply";
 import {
   createSession,
   deleteSession,
@@ -11,6 +13,8 @@ import {
   sessionsQuerySchema,
 } from "./sessions";
 import { validate } from "./validate";
+
+type BunServerEnv = { Bindings: Pick<Server<unknown>, "timeout"> };
 
 export function sessionRoutes(deps: AppDeps) {
   return new Hono<BunServerEnv>()
@@ -32,6 +36,18 @@ export function sessionRoutes(deps: AppDeps) {
     .post(
       "/:id/reply",
       validator("json", (body) => validate(replyRequestSchema, body)),
-      (context) => partnerReply(context, deps, context.req.param("id"), context.req.valid("json")),
+      (context) => {
+        const reply = acceptReply(deps, context.req.param("id"), context.req.valid("json"));
+        if (reply === undefined) {
+          return context.notFound();
+        }
+        storeRequestTurns(deps.db, reply);
+        context.env.timeout(context.req.raw, 0);
+        return streamSSE(context, async (stream) => {
+          const controller = new AbortController();
+          stream.onAbort(() => controller.abort());
+          await streamReply(stream, deps, { ...reply, signal: controller.signal });
+        });
+      },
     );
 }

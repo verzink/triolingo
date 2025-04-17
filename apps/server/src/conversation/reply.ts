@@ -2,11 +2,9 @@ import type { ReplyEvent, ReplyRequest } from "@triolingo/shared/reply";
 import type { Turn } from "@triolingo/shared/session";
 import type { Settings } from "@triolingo/shared/settings";
 import type { Voice, VoiceGender } from "@triolingo/shared/voices";
-import type { Server } from "bun";
 import { asc, desc, eq } from "drizzle-orm";
-import type { Context } from "hono";
 import { HTTPException } from "hono/http-exception";
-import { type SSEStreamingApi, streamSSE } from "hono/streaming";
+import type { SSEStreamingApi } from "hono/streaming";
 import type { AppDeps } from "../app";
 import type { Database } from "../db/client";
 import * as schema from "../db/schema";
@@ -15,16 +13,17 @@ import type { ConversationModel, ConversationRequest } from "./claude";
 import { toClaudeMessages } from "./messages";
 import { partnerPrompt, wrapUpInstruction } from "./prompt";
 
-export type BunServerEnv = { Bindings: Pick<Server<unknown>, "timeout"> };
-
-type NewTurn = typeof schema.turns.$inferInsert;
-
-type PendingReply = {
+export type AcceptedReply = {
   sessionId: string;
   settings: Settings;
   conversation: ConversationModel;
+  request: ReplyRequest;
   atMs: number;
 };
+
+type ReplyRun = AcceptedReply & { signal: AbortSignal };
+
+type NewTurn = typeof schema.turns.$inferInsert;
 
 const memoryLimit = 20;
 
@@ -76,7 +75,7 @@ function replyAtMs(request: ReplyRequest): number {
   return Math.max(0, ...request.learnerTurns.map((turn) => turn.atMs));
 }
 
-function requestTurns(sessionId: string, request: ReplyRequest, atMs: number): NewTurn[] {
+function requestTurns({ sessionId, request, atMs }: AcceptedReply): NewTurn[] {
   const learnerTurns = request.learnerTurns.map((turn): NewTurn => ({
     ...turn,
     sessionId,
@@ -88,13 +87,7 @@ function requestTurns(sessionId: string, request: ReplyRequest, atMs: number): N
   return [...learnerTurns, { sessionId, speaker: "system", text: wrapUpInstruction, atMs }];
 }
 
-function insertTurns(db: Database, turns: NewTurn[]): void {
-  if (turns.length > 0) {
-    db.insert(schema.turns).values(turns).run();
-  }
-}
-
-function insertPartnerTurn(db: Database, { sessionId, atMs }: PendingReply, text: string): number {
+function insertPartnerTurn(db: Database, { sessionId, atMs }: AcceptedReply, text: string): number {
   return db
     .insert(schema.turns)
     .values({ sessionId, speaker: "partner", text, atMs })
@@ -108,8 +101,7 @@ function sendEvent(stream: SSEStreamingApi, event: ReplyEvent): Promise<void> {
 
 async function conversationRequest(
   deps: AppDeps,
-  { sessionId, settings }: PendingReply,
-  signal: AbortSignal,
+  { sessionId, settings, signal }: ReplyRun,
 ): Promise<ConversationRequest> {
   const messages = toClaudeMessages(conversationTurns(deps.db, sessionId), settings);
   const memories = recentMemories(deps.db, settings);
@@ -130,33 +122,14 @@ async function relayReply(stream: SSEStreamingApi, deltas: AsyncIterable<string>
   return reply;
 }
 
-async function streamReply(stream: SSEStreamingApi, deps: AppDeps, pending: PendingReply) {
-  const controller = new AbortController();
-  stream.onAbort(() => controller.abort());
-  try {
-    const request = await conversationRequest(deps, pending, controller.signal);
-    const text = await relayReply(stream, pending.conversation.reply(request));
-    if (!controller.signal.aborted) {
-      const turnId = insertPartnerTurn(deps.db, pending, text);
-      await sendEvent(stream, { type: "done", turnId, text });
-    }
-  } catch (error) {
-    if (!controller.signal.aborted) {
-      console.error(error);
-      await sendEvent(stream, { type: "error", message: "The partner could not reply" });
-    }
-  }
-}
-
-export function partnerReply(
-  context: Context<BunServerEnv>,
+export function acceptReply(
   deps: AppDeps,
   sessionId: string,
   request: ReplyRequest,
-) {
+): AcceptedReply | undefined {
   const session = findSessionState(deps.db, sessionId);
   if (session === undefined) {
-    return context.notFound();
+    return undefined;
   }
   if (session.status !== "live") {
     throw new HTTPException(409, { message: "Session is not live" });
@@ -169,14 +142,42 @@ export function partnerReply(
       message: "learnerTurns: Must not be empty unless the partner speaks first",
     });
   }
-  const { conversation } = deps;
-  if (conversation === null) {
+  if (deps.conversation === null) {
     throw new HTTPException(503, { message: "Anthropic key is not configured" });
   }
-  const atMs = replyAtMs(request);
-  insertTurns(deps.db, requestTurns(sessionId, request, atMs));
-  context.env.timeout(context.req.raw, 0);
-  return streamSSE(context, (stream) =>
-    streamReply(stream, deps, { sessionId, settings: session.settings, conversation, atMs }),
-  );
+  return {
+    sessionId,
+    settings: session.settings,
+    conversation: deps.conversation,
+    request,
+    atMs: replyAtMs(request),
+  };
+}
+
+export function storeRequestTurns(db: Database, reply: AcceptedReply): void {
+  const turns = requestTurns(reply);
+  if (turns.length > 0) {
+    db.insert(schema.turns).values(turns).run();
+  }
+}
+
+export async function streamReply(
+  stream: SSEStreamingApi,
+  deps: AppDeps,
+  run: ReplyRun,
+): Promise<void> {
+  const { conversation, signal } = run;
+  try {
+    const request = await conversationRequest(deps, run);
+    const text = await relayReply(stream, conversation.reply(request));
+    if (!signal.aborted) {
+      const turnId = insertPartnerTurn(deps.db, run, text);
+      await sendEvent(stream, { type: "done", turnId, text });
+    }
+  } catch (error) {
+    if (!signal.aborted) {
+      console.error(error);
+      await sendEvent(stream, { type: "error", message: "The partner could not reply" });
+    }
+  }
 }

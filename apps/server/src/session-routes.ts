@@ -17,6 +17,21 @@ import { validate } from "./validate";
 type BunServerEnv = { Bindings: Pick<Server<unknown>, "timeout"> };
 
 export function sessionRoutes(deps: AppDeps) {
+  const inFlightReplies = new Map<string, AbortController>();
+
+  function takeOverReply(sessionId: string): AbortController {
+    inFlightReplies.get(sessionId)?.abort();
+    const controller = new AbortController();
+    inFlightReplies.set(sessionId, controller);
+    return controller;
+  }
+
+  function releaseReply(sessionId: string, controller: AbortController): void {
+    if (inFlightReplies.get(sessionId) === controller) {
+      inFlightReplies.delete(sessionId);
+    }
+  }
+
   return new Hono<BunServerEnv>()
     .post("/", (context) => context.json(createSession(deps.db), 201))
     .get(
@@ -41,12 +56,16 @@ export function sessionRoutes(deps: AppDeps) {
         if (reply === undefined) {
           return context.notFound();
         }
+        const controller = takeOverReply(reply.sessionId);
         storeRequestTurns(deps.db, reply);
         context.env.timeout(context.req.raw, 0);
         return streamSSE(context, async (stream) => {
-          const controller = new AbortController();
           stream.onAbort(() => controller.abort());
-          await streamReply(stream, deps, { ...reply, signal: controller.signal });
+          try {
+            await streamReply(stream, deps, { ...reply, signal: controller.signal });
+          } finally {
+            releaseReply(reply.sessionId, controller);
+          }
         });
       },
     );

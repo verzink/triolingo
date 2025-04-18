@@ -454,3 +454,39 @@ test("a reply without learner turns responds with 400 unless the partner opens",
   expect(await speakers(app, learnerOpens)).toEqual([]);
   expect(await speakers(app, partnerOpened)).toEqual(["partner"]);
 });
+
+test("a new request aborts the reply in flight and only the new partner turn is stored", async () => {
+  const db = openDatabase(":memory:");
+  const sessionId = liveSession(db, learnerFirst);
+  const firstWaiting = Promise.withResolvers<void>();
+  const requests: ConversationRequest[] = [];
+  const model: ConversationModel = {
+    async *reply(request) {
+      requests.push(request);
+      if (requests.length === 1) {
+        yield "Oh, where";
+        firstWaiting.resolve();
+        await whenAborted(request.signal);
+      } else {
+        yield "Sorry, go on!";
+      }
+    },
+  };
+  const app = testApp({ db, conversation: model });
+
+  const firstEvents = replyEvents(await postReply(app, sessionId, { learnerTurns: [hiking] }));
+  await firstWaiting.promise;
+  const secondEvents = replyEvents(await postReply(app, sessionId, { learnerTurns: [leaving] }));
+
+  expect(await firstEvents).toEqual([{ type: "delta", text: "Oh, where" }]);
+  expect(await secondEvents).toEqual([
+    { type: "delta", text: "Sorry, go on!" },
+    { type: "done", turnId: 3, text: "Sorry, go on!" },
+  ]);
+  expect(requests[0]?.signal.aborted).toBe(true);
+  expect(requests[1]?.messages).toEqual([
+    { role: "user", content: hiking.text },
+    { role: "user", content: leaving.text },
+  ]);
+  expect(await speakers(app, sessionId)).toEqual(["learner", "learner", "partner"]);
+});

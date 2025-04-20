@@ -434,25 +434,54 @@ test.each([
   expect(await transcript(app, sessionId)).toEqual([]);
 });
 
-test("a reply without learner turns responds with 400 unless the partner opens", async () => {
+test("an empty request responds with 400 when the partner has nothing to reply to", async () => {
   const db = openDatabase(":memory:");
   const learnerOpens = liveSession(db, learnerFirst);
-  const partnerOpened = liveSession(db, defaultSettings);
-  const { model, requests } = fakeModel(["Hi!"]);
+  const answered = liveSession(db, learnerFirst);
+  const { model, requests } = fakeModel(["Where did you go?"]);
   const app = testApp({ db, conversation: model });
-  await replyEvents(await postReply(app, partnerOpened, { learnerTurns: [] }));
+  await replyEvents(await postReply(app, answered, { learnerTurns: [hiking] }));
 
-  for (const sessionId of [learnerOpens, partnerOpened]) {
+  for (const sessionId of [learnerOpens, answered]) {
     const response = await postReply(app, sessionId, { learnerTurns: [], wrapUp: true });
 
     expect(response.status).toBe(400);
     expect(await response.json()).toEqual({
-      error: "learnerTurns: Must not be empty unless the partner speaks first",
+      error: "learnerTurns: Must not be empty when the partner has nothing to reply to",
     });
   }
   expect(requests).toHaveLength(1);
   expect(await speakers(app, learnerOpens)).toEqual([]);
-  expect(await speakers(app, partnerOpened)).toEqual(["partner"]);
+  expect(await speakers(app, answered)).toEqual(["learner", "partner"]);
+});
+
+test("an empty request after an error asks again for a reply to the stored turns", async () => {
+  const consoleError = spyOn(console, "error").mockImplementation(() => undefined);
+  const db = openDatabase(":memory:");
+  const sessionId = liveSession(db, learnerFirst);
+  const requests: ConversationRequest[] = [];
+  const model: ConversationModel = {
+    async *reply(request) {
+      requests.push(request);
+      if (requests.length === 1) {
+        throw new Error("Overloaded");
+      }
+      yield "Where did you go?";
+    },
+  };
+  const app = testApp({ db, conversation: model });
+
+  const failed = await replyEvents(await postReply(app, sessionId, { learnerTurns: [hiking] }));
+  const retried = await replyEvents(await postReply(app, sessionId, { learnerTurns: [] }));
+
+  expect(failed).toEqual([{ type: "error", message: "The partner could not reply" }]);
+  expect(retried).toEqual([
+    { type: "delta", text: "Where did you go?" },
+    { type: "done", turnId: 2, text: "Where did you go?" },
+  ]);
+  expect(requests[1]?.messages).toEqual([{ role: "user", content: hiking.text }]);
+  expect(await speakers(app, sessionId)).toEqual(["learner", "partner"]);
+  expect(consoleError).toHaveBeenCalledTimes(1);
 });
 
 test("a new request aborts the reply in flight and only the new partner turn is stored", async () => {

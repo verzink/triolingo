@@ -37,7 +37,7 @@ function findSessionState(db: Database, id: string) {
 
 function conversationTurns(db: Database, sessionId: string) {
   return db
-    .select({ speaker: schema.turns.speaker, text: schema.turns.text })
+    .select({ speaker: schema.turns.speaker, text: schema.turns.text, atMs: schema.turns.atMs })
     .from(schema.turns)
     .where(eq(schema.turns.sessionId, sessionId))
     .orderBy(asc(schema.turns.atMs), asc(schema.turns.id))
@@ -67,12 +67,16 @@ async function voiceGender(voices: VoiceCatalog, settings: Settings): Promise<Vo
   return catalog.find((voice) => voice.id === settings.voices[language])?.gender ?? null;
 }
 
-function partnerSpeaksFirst(settings: Settings, turns: Pick<Turn, "speaker">[]): boolean {
-  return settings.firstSpeaker === "partner" && turns.every((turn) => turn.speaker === "system");
+function partnerOwesReply(settings: Settings, turns: Pick<Turn, "speaker">[]): boolean {
+  const lastSpoken = turns.findLast((turn) => turn.speaker !== "system");
+  if (lastSpoken === undefined) {
+    return settings.firstSpeaker === "partner";
+  }
+  return lastSpoken.speaker === "learner";
 }
 
-function replyAtMs(request: ReplyRequest): number {
-  return Math.max(0, ...request.learnerTurns.map((turn) => turn.atMs));
+function replyAtMs(storedTurns: Pick<Turn, "atMs">[], request: ReplyRequest): number {
+  return Math.max(0, ...[...storedTurns, ...request.learnerTurns].map((turn) => turn.atMs));
 }
 
 function requestTurns({ sessionId, request, atMs }: AcceptedReply): NewTurn[] {
@@ -134,12 +138,10 @@ export function acceptReply(
   if (session.status !== "live") {
     throw new HTTPException(409, { message: "Session is not live" });
   }
-  if (
-    request.learnerTurns.length === 0 &&
-    !partnerSpeaksFirst(session.settings, conversationTurns(deps.db, sessionId))
-  ) {
+  const storedTurns = conversationTurns(deps.db, sessionId);
+  if (request.learnerTurns.length === 0 && !partnerOwesReply(session.settings, storedTurns)) {
     throw new HTTPException(400, {
-      message: "learnerTurns: Must not be empty unless the partner speaks first",
+      message: "learnerTurns: Must not be empty when the partner has nothing to reply to",
     });
   }
   if (deps.conversation === null) {
@@ -150,7 +152,7 @@ export function acceptReply(
     settings: session.settings,
     conversation: deps.conversation,
     request,
-    atMs: replyAtMs(request),
+    atMs: replyAtMs(storedTurns, request),
   };
 }
 

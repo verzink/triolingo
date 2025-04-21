@@ -9,7 +9,7 @@ import type { AppDeps } from "../app";
 import type { Database } from "../db/client";
 import * as schema from "../db/schema";
 import type { VoiceCatalog } from "../voices";
-import type { ConversationModel, ConversationRequest } from "./claude";
+import type { ConversationModel } from "./claude";
 import { toClaudeMessages } from "./messages";
 import { partnerPrompt, wrapUpInstruction } from "./prompt";
 
@@ -21,7 +21,7 @@ export type AcceptedReply = {
   atMs: number;
 };
 
-type ReplyRun = AcceptedReply & { signal: AbortSignal };
+type ReplyRun = AcceptedReply & { system: Promise<string>; signal: AbortSignal };
 
 type NewTurn = typeof schema.turns.$inferInsert;
 
@@ -103,16 +103,6 @@ function sendEvent(stream: SSEStreamingApi, event: ReplyEvent): Promise<void> {
   return stream.writeSSE({ data: JSON.stringify(event) });
 }
 
-async function conversationRequest(
-  deps: AppDeps,
-  { sessionId, settings, signal }: ReplyRun,
-): Promise<ConversationRequest> {
-  const messages = toClaudeMessages(conversationTurns(deps.db, sessionId), settings);
-  const memories = recentMemories(deps.db, settings);
-  const gender = await voiceGender(deps.voices, settings);
-  return { system: partnerPrompt(settings, memories, gender), messages, signal };
-}
-
 async function relayReply(stream: SSEStreamingApi, deltas: AsyncIterable<string>): Promise<string> {
   let text = "";
   for await (const delta of deltas) {
@@ -163,17 +153,28 @@ export function storeRequestTurns(db: Database, reply: AcceptedReply): void {
   }
 }
 
+export async function systemPrompt(
+  db: Database,
+  voices: VoiceCatalog,
+  settings: Settings,
+): Promise<string> {
+  const memories = recentMemories(db, settings);
+  const gender = await voiceGender(voices, settings);
+  return partnerPrompt(settings, memories, gender);
+}
+
 export async function streamReply(
   stream: SSEStreamingApi,
-  deps: AppDeps,
+  db: Database,
   run: ReplyRun,
 ): Promise<void> {
   const { conversation, signal } = run;
   try {
-    const request = await conversationRequest(deps, run);
-    const text = await relayReply(stream, conversation.reply(request));
+    const messages = toClaudeMessages(conversationTurns(db, run.sessionId), run.settings);
+    const deltas = conversation.reply({ system: await run.system, messages, signal });
+    const text = await relayReply(stream, deltas);
     if (!signal.aborted) {
-      const turnId = insertPartnerTurn(deps.db, run, text);
+      const turnId = insertPartnerTurn(db, run, text);
       await sendEvent(stream, { type: "done", turnId, text });
     }
   } catch (error) {

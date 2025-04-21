@@ -519,3 +519,31 @@ test("a new request aborts the reply in flight and only the new partner turn is 
   ]);
   expect(await speakers(app, sessionId)).toEqual(["learner", "learner", "partner"]);
 });
+
+test("the system prompt is built once per session", async () => {
+  spyOn(console, "error").mockImplementation(() => undefined);
+  const db = openDatabase(":memory:");
+  const settings: Settings = {
+    ...learnerFirst,
+    voices: { ...learnerFirst.voices, en: "aura-2-draco-en" },
+  };
+  const sessionId = liveSession(db, settings);
+  const nextSessionId = liveSession(db, settings);
+  insertMemories(db, "en", ["Fact 1"]);
+  const fetchCatalog = mock(() => Promise.resolve(fixture)).mockRejectedValueOnce(
+    new Error("Network is down"),
+  );
+  const { model, requests } = fakeModel(["Where did you go?"]);
+  const app = testApp({ db, conversation: model, voices: createVoiceCatalog(fetchCatalog) });
+
+  await replyEvents(await postReply(app, sessionId, { learnerTurns: [hiking] }));
+  insertMemories(db, "en", ["Fact 2"], 60_000);
+  await replyEvents(await postReply(app, sessionId, { learnerTurns: [leaving] }));
+  await replyEvents(await postReply(app, nextSessionId, { learnerTurns: [hiking] }));
+
+  expect(requests.map(({ system }) => system)).toEqual([
+    partnerPrompt(settings, ["Fact 1"], null),
+    partnerPrompt(settings, ["Fact 1"], null),
+    partnerPrompt(settings, ["Fact 2", "Fact 1"], "masculine"),
+  ]);
+});

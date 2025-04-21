@@ -4,7 +4,13 @@ import { Hono } from "hono";
 import { streamSSE } from "hono/streaming";
 import { validator } from "hono/validator";
 import type { AppDeps } from "./app";
-import { acceptReply, storeRequestTurns, streamReply } from "./conversation/reply";
+import {
+  type AcceptedReply,
+  acceptReply,
+  storeRequestTurns,
+  streamReply,
+  systemPrompt,
+} from "./conversation/reply";
 import {
   createSession,
   deleteSession,
@@ -18,6 +24,7 @@ type BunServerEnv = { Bindings: Pick<Server<unknown>, "timeout"> };
 
 export function sessionRoutes(deps: AppDeps) {
   const inFlightReplies = new Map<string, AbortController>();
+  let latestPrompt: { sessionId: string; system: Promise<string> } | undefined;
 
   function takeOverReply(sessionId: string): AbortController {
     inFlightReplies.get(sessionId)?.abort();
@@ -30,6 +37,13 @@ export function sessionRoutes(deps: AppDeps) {
     if (inFlightReplies.get(sessionId) === controller) {
       inFlightReplies.delete(sessionId);
     }
+  }
+
+  function sessionPrompt({ sessionId, settings }: AcceptedReply): Promise<string> {
+    if (latestPrompt?.sessionId !== sessionId) {
+      latestPrompt = { sessionId, system: systemPrompt(deps.db, deps.voices, settings) };
+    }
+    return latestPrompt.system;
   }
 
   return new Hono<BunServerEnv>()
@@ -56,13 +70,14 @@ export function sessionRoutes(deps: AppDeps) {
         if (reply === undefined) {
           return context.notFound();
         }
+        const system = sessionPrompt(reply);
         const controller = takeOverReply(reply.sessionId);
         storeRequestTurns(deps.db, reply);
         context.env.timeout(context.req.raw, 0);
         return streamSSE(context, async (stream) => {
           stream.onAbort(() => controller.abort());
           try {
-            await streamReply(stream, deps, { ...reply, signal: controller.signal });
+            await streamReply(stream, deps.db, { ...reply, system, signal: controller.signal });
           } finally {
             releaseReply(reply.sessionId, controller);
           }

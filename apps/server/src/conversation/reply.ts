@@ -13,7 +13,7 @@ import type { ConversationModel } from "./claude";
 import { toClaudeMessages } from "./messages";
 import { partnerPrompt, wrapUpInstruction } from "./prompt";
 
-export type AcceptedReply = {
+type AcceptedReply = {
   sessionId: string;
   settings: Settings;
   conversation: ConversationModel;
@@ -116,7 +116,7 @@ async function relayReply(stream: SSEStreamingApi, deltas: AsyncIterable<string>
   return reply;
 }
 
-export function acceptReply(
+function acceptReply(
   deps: AppDeps,
   sessionId: string,
   request: ReplyRequest,
@@ -146,14 +146,14 @@ export function acceptReply(
   };
 }
 
-export function storeRequestTurns(db: Database, reply: AcceptedReply): void {
+function storeRequestTurns(db: Database, reply: AcceptedReply): void {
   const turns = requestTurns(reply);
   if (turns.length > 0) {
     db.insert(schema.turns).values(turns).run();
   }
 }
 
-export async function systemPrompt(
+async function loadPartnerPrompt(
   db: Database,
   voices: VoiceCatalog,
   settings: Settings,
@@ -163,11 +163,7 @@ export async function systemPrompt(
   return partnerPrompt(settings, memories, gender);
 }
 
-export async function streamReply(
-  stream: SSEStreamingApi,
-  db: Database,
-  run: ReplyRun,
-): Promise<void> {
+async function streamReply(stream: SSEStreamingApi, db: Database, run: ReplyRun): Promise<void> {
   const { conversation, signal } = run;
   try {
     const messages = toClaudeMessages(conversationTurns(db, run.sessionId), run.settings);
@@ -183,4 +179,49 @@ export async function streamReply(
       await sendEvent(stream, { type: "error", message: "The partner could not reply" });
     }
   }
+}
+
+export function createReplies(deps: AppDeps) {
+  const inFlightReplies = new Map<string, AbortController>();
+  let latestPrompt: { sessionId: string; system: Promise<string> } | undefined;
+
+  function sessionPrompt({ sessionId, settings }: AcceptedReply): Promise<string> {
+    if (latestPrompt?.sessionId !== sessionId) {
+      latestPrompt = { sessionId, system: loadPartnerPrompt(deps.db, deps.voices, settings) };
+    }
+    return latestPrompt.system;
+  }
+
+  function takeOverReply(sessionId: string): AbortController {
+    inFlightReplies.get(sessionId)?.abort();
+    const controller = new AbortController();
+    inFlightReplies.set(sessionId, controller);
+    return controller;
+  }
+
+  function releaseReply(sessionId: string, controller: AbortController): void {
+    if (inFlightReplies.get(sessionId) === controller) {
+      inFlightReplies.delete(sessionId);
+    }
+  }
+
+  return {
+    start(sessionId: string, request: ReplyRequest) {
+      const reply = acceptReply(deps, sessionId, request);
+      if (reply === undefined) {
+        return undefined;
+      }
+      const system = sessionPrompt(reply);
+      const controller = takeOverReply(sessionId);
+      storeRequestTurns(deps.db, reply);
+      return async (stream: SSEStreamingApi) => {
+        stream.onAbort(() => controller.abort());
+        try {
+          await streamReply(stream, deps.db, { ...reply, system, signal: controller.signal });
+        } finally {
+          releaseReply(sessionId, controller);
+        }
+      };
+    },
+  };
 }

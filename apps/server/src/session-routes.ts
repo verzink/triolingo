@@ -4,13 +4,7 @@ import { Hono } from "hono";
 import { streamSSE } from "hono/streaming";
 import { validator } from "hono/validator";
 import type { AppDeps } from "./app";
-import {
-  type AcceptedReply,
-  acceptReply,
-  storeRequestTurns,
-  streamReply,
-  systemPrompt,
-} from "./conversation/reply";
+import { createReplies } from "./conversation/reply";
 import {
   createSession,
   deleteSession,
@@ -23,28 +17,7 @@ import { validate } from "./validate";
 type BunServerEnv = { Bindings: Pick<Server<unknown>, "timeout"> };
 
 export function sessionRoutes(deps: AppDeps) {
-  const inFlightReplies = new Map<string, AbortController>();
-  let latestPrompt: { sessionId: string; system: Promise<string> } | undefined;
-
-  function takeOverReply(sessionId: string): AbortController {
-    inFlightReplies.get(sessionId)?.abort();
-    const controller = new AbortController();
-    inFlightReplies.set(sessionId, controller);
-    return controller;
-  }
-
-  function releaseReply(sessionId: string, controller: AbortController): void {
-    if (inFlightReplies.get(sessionId) === controller) {
-      inFlightReplies.delete(sessionId);
-    }
-  }
-
-  function sessionPrompt({ sessionId, settings }: AcceptedReply): Promise<string> {
-    if (latestPrompt?.sessionId !== sessionId) {
-      latestPrompt = { sessionId, system: systemPrompt(deps.db, deps.voices, settings) };
-    }
-    return latestPrompt.system;
-  }
+  const replies = createReplies(deps);
 
   return new Hono<BunServerEnv>()
     .post("/", (context) => context.json(createSession(deps.db), 201))
@@ -66,22 +39,12 @@ export function sessionRoutes(deps: AppDeps) {
       "/:id/reply",
       validator("json", (body) => validate(replyRequestSchema, body)),
       (context) => {
-        const reply = acceptReply(deps, context.req.param("id"), context.req.valid("json"));
-        if (reply === undefined) {
+        const run = replies.start(context.req.param("id"), context.req.valid("json"));
+        if (run === undefined) {
           return context.notFound();
         }
-        const system = sessionPrompt(reply);
-        const controller = takeOverReply(reply.sessionId);
-        storeRequestTurns(deps.db, reply);
         context.env.timeout(context.req.raw, 0);
-        return streamSSE(context, async (stream) => {
-          stream.onAbort(() => controller.abort());
-          try {
-            await streamReply(stream, deps.db, { ...reply, system, signal: controller.signal });
-          } finally {
-            releaseReply(reply.sessionId, controller);
-          }
-        });
+        return streamSSE(context, run);
       },
     );
 }

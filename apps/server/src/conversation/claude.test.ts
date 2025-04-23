@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import Anthropic from "@anthropic-ai/sdk";
+import Anthropic, { APIUserAbortError } from "@anthropic-ai/sdk";
 import { type ConversationMessage, createClaudeConversation } from "./claude";
 
 const recordedStream = await Bun.file(new URL("./claude.fixture.sse", import.meta.url)).text();
@@ -25,18 +25,9 @@ function replayingClient(stream: string) {
   return { client, requests };
 }
 
-function replyTo(client: Anthropic) {
+function replyTo(client: Anthropic, signal = new AbortController().signal) {
   const conversation = createClaudeConversation(client);
-  return Array.fromAsync(
-    conversation.reply({ system, messages, signal: new AbortController().signal }),
-  );
-}
-
-function replyError(client: Anthropic): Promise<unknown> {
-  return replyTo(client).then(
-    () => undefined,
-    (error: unknown) => error,
-  );
+  return Array.fromAsync(conversation.reply({ system, messages, signal }));
 }
 
 function streamStoppedBy(stop: string): string {
@@ -69,20 +60,27 @@ test("a reply asks for the partner model with cached, low-effort, fallback-enabl
   });
 });
 
-test("a refusal fails the reply and names its category", async () => {
+test("a refusal fails the reply and names its category", () => {
   const { client } = replayingClient(
     streamStoppedBy(
       '"stop_reason":"refusal","stop_sequence":null,"stop_details":{"type":"refusal","category":"cyber","explanation":null}',
     ),
   );
 
-  expect(await replyError(client)).toEqual(new Error("Claude refused to reply (category: cyber)"));
+  expect(replyTo(client)).rejects.toEqual(new Error("Claude refused to reply (category: cyber)"));
 });
 
-test("a reply cut off at the token limit fails", async () => {
+test("a reply cut off at the token limit fails", () => {
   const { client } = replayingClient(
     streamStoppedBy('"stop_reason":"max_tokens","stop_sequence":null,"stop_details":null'),
   );
 
-  expect(await replyError(client)).toEqual(new Error("The reply was cut off at the token limit"));
+  expect(replyTo(client)).rejects.toEqual(new Error("The reply was cut off at the token limit"));
+});
+
+test("a reply with an aborted signal fails without sending a request", () => {
+  const { client, requests } = replayingClient(recordedStream);
+
+  expect(replyTo(client, AbortSignal.abort())).rejects.toThrow(APIUserAbortError);
+  expect(requests).toEqual([]);
 });

@@ -496,6 +496,7 @@ test("a new request aborts the reply in flight and only the new partner turn is 
         yield "Oh, where";
         firstWaiting.resolve();
         await whenAborted(request.signal);
+        throw new Error("Request was aborted.");
       } else {
         yield "Sorry, go on!";
       }

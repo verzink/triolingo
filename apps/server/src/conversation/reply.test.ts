@@ -521,6 +521,51 @@ test("a new request aborts the reply in flight and only the new partner turn is 
   expect(await speakers(app, sessionId)).toEqual(["learner", "learner", "partner"]);
 });
 
+test("a replaced reply that ends late leaves the newer one cancellable", async () => {
+  const db = openDatabase(":memory:");
+  const sessionId = liveSession(db, learnerFirst);
+  const firstWaiting = Promise.withResolvers<void>();
+  const secondWaiting = Promise.withResolvers<void>();
+  const waiting = [firstWaiting, secondWaiting];
+  const requests: ConversationRequest[] = [];
+  const model: ConversationModel = {
+    async *reply(request) {
+      requests.push(request);
+      const pending = waiting[requests.length - 1];
+      if (pending === undefined) {
+        yield "Sure, take your time.";
+        return;
+      }
+      yield "Oh, where";
+      pending.resolve();
+      await whenAborted(request.signal);
+      throw new Error("Request was aborted.");
+    },
+  };
+  const app = testApp({ db, conversation: model });
+  const pause = {
+    text: "Wait, let me think.",
+    atMs: 12_400,
+    startMs: 11_000,
+    endMs: 12_100,
+    trigger: "model",
+  } satisfies ReplyRequest["learnerTurns"][number];
+
+  const firstEvents = replyEvents(await postReply(app, sessionId, { learnerTurns: [hiking] }));
+  await firstWaiting.promise;
+  const secondEvents = replyEvents(await postReply(app, sessionId, { learnerTurns: [leaving] }));
+  await firstEvents;
+  await secondWaiting.promise;
+  const thirdEvents = replyEvents(await postReply(app, sessionId, { learnerTurns: [pause] }));
+
+  expect(await secondEvents).toEqual([{ type: "delta", text: "Oh, where" }]);
+  expect(await thirdEvents).toEqual([
+    { type: "delta", text: "Sure, take your time." },
+    { type: "done", turnId: 4, text: "Sure, take your time." },
+  ]);
+  expect(await speakers(app, sessionId)).toEqual(["learner", "learner", "learner", "partner"]);
+});
+
 test("the system prompt is built once per session", async () => {
   spyOn(console, "error").mockImplementation(() => undefined);
   const db = openDatabase(":memory:");

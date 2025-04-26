@@ -40,9 +40,6 @@ export function sessionRoutes(deps: AppDeps) {
       validator("json", (body) => validate(replyRequestSchema, body)),
       (context) => {
         const run = replies.start(context.req.param("id"), context.req.valid("json"));
-        if (run === undefined) {
-          return context.notFound();
-        }
         context.env.timeout(context.req.raw, 0);
         return streamSSE(context, run);
       },

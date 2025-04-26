@@ -116,14 +116,10 @@ async function relayReply(stream: SSEStreamingApi, deltas: AsyncIterable<string>
   return reply;
 }
 
-function acceptReply(
-  deps: AppDeps,
-  sessionId: string,
-  request: ReplyRequest,
-): AcceptedReply | undefined {
+function acceptReply(deps: AppDeps, sessionId: string, request: ReplyRequest): AcceptedReply {
   const session = findSessionState(deps.db, sessionId);
   if (session === undefined) {
-    return undefined;
+    throw new HTTPException(404, { message: "Not found" });
   }
   if (session.status !== "live") {
     throw new HTTPException(409, { message: "Session is not live" });
@@ -208,9 +204,6 @@ export function createReplies(deps: AppDeps) {
   return {
     start(sessionId: string, request: ReplyRequest) {
       const reply = acceptReply(deps, sessionId, request);
-      if (reply === undefined) {
-        return undefined;
-      }
       const system = sessionPrompt(reply);
       const controller = takeOverReply(sessionId);
       storeRequestTurns(deps.db, reply);

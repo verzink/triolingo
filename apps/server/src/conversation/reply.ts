@@ -1,0 +1,220 @@
+import type { ReplyEvent, ReplyRequest } from "@triolingo/shared/reply";
+import type { Turn } from "@triolingo/shared/session";
+import type { Settings } from "@triolingo/shared/settings";
+import type { Voice, VoiceGender } from "@triolingo/shared/voices";
+import { asc, desc, eq } from "drizzle-orm";
+import { HTTPException } from "hono/http-exception";
+import type { SSEStreamingApi } from "hono/streaming";
+import type { AppDeps } from "../app";
+import type { Database } from "../db/client";
+import * as schema from "../db/schema";
+import type { VoiceCatalog } from "../voices";
+import type { ConversationModel } from "./claude";
+import { toClaudeMessages } from "./messages";
+import { partnerPrompt, wrapUpInstruction } from "./prompt";
+
+type AcceptedReply = {
+  sessionId: string;
+  settings: Settings;
+  conversation: ConversationModel;
+  request: ReplyRequest;
+  atMs: number;
+};
+
+type ReplyRun = AcceptedReply & { system: Promise<string>; signal: AbortSignal };
+
+type NewTurn = typeof schema.turns.$inferInsert;
+
+const memoryLimit = 20;
+
+function findSessionState(db: Database, id: string) {
+  return db
+    .select({ status: schema.sessions.status, settings: schema.sessions.settings })
+    .from(schema.sessions)
+    .where(eq(schema.sessions.id, id))
+    .get();
+}
+
+function conversationTurns(db: Database, sessionId: string) {
+  return db
+    .select({ speaker: schema.turns.speaker, text: schema.turns.text, atMs: schema.turns.atMs })
+    .from(schema.turns)
+    .where(eq(schema.turns.sessionId, sessionId))
+    .orderBy(asc(schema.turns.atMs), asc(schema.turns.id))
+    .all();
+}
+
+function recentMemories(db: Database, settings: Settings): string[] {
+  if (!settings.memory) {
+    return [];
+  }
+  return db
+    .select({ text: schema.memories.text })
+    .from(schema.memories)
+    .where(eq(schema.memories.language, settings.practiceLanguage))
+    .orderBy(desc(schema.memories.createdAt), desc(schema.memories.id))
+    .limit(memoryLimit)
+    .all()
+    .map(({ text }) => text);
+}
+
+async function voiceGender(voices: VoiceCatalog, settings: Settings): Promise<VoiceGender | null> {
+  const language = settings.practiceLanguage;
+  const catalog = await voices.list(language).catch((cause: unknown): Voice[] => {
+    console.error(cause);
+    return [];
+  });
+  return catalog.find((voice) => voice.id === settings.voices[language])?.gender ?? null;
+}
+
+function partnerOwesReply(settings: Settings, turns: Pick<Turn, "speaker">[]): boolean {
+  const lastSpoken = turns.findLast((turn) => turn.speaker !== "system");
+  if (lastSpoken === undefined) {
+    return settings.firstSpeaker === "partner";
+  }
+  return lastSpoken.speaker === "learner";
+}
+
+function replyAtMs(storedTurns: Pick<Turn, "atMs">[], request: ReplyRequest): number {
+  return Math.max(0, ...[...storedTurns, ...request.learnerTurns].map((turn) => turn.atMs));
+}
+
+function requestTurns({ sessionId, request, atMs }: AcceptedReply): NewTurn[] {
+  const learnerTurns = request.learnerTurns.map((turn): NewTurn => ({
+    ...turn,
+    sessionId,
+    speaker: "learner",
+  }));
+  if (!request.wrapUp) {
+    return learnerTurns;
+  }
+  return [...learnerTurns, { sessionId, speaker: "system", text: wrapUpInstruction, atMs }];
+}
+
+function insertPartnerTurn(db: Database, { sessionId, atMs }: AcceptedReply, text: string): number {
+  return db
+    .insert(schema.turns)
+    .values({ sessionId, speaker: "partner", text, atMs })
+    .returning({ id: schema.turns.id })
+    .get().id;
+}
+
+function sendEvent(stream: SSEStreamingApi, event: ReplyEvent): Promise<void> {
+  return stream.writeSSE({ data: JSON.stringify(event) });
+}
+
+async function relayReply(stream: SSEStreamingApi, deltas: AsyncIterable<string>): Promise<string> {
+  let text = "";
+  for await (const delta of deltas) {
+    text += delta;
+    await sendEvent(stream, { type: "delta", text: delta });
+  }
+  const reply = text.trim();
+  if (reply === "") {
+    throw new Error("The reply has no text");
+  }
+  return reply;
+}
+
+function acceptReply(deps: AppDeps, sessionId: string, request: ReplyRequest): AcceptedReply {
+  const session = findSessionState(deps.db, sessionId);
+  if (session === undefined) {
+    throw new HTTPException(404, { message: "Not found" });
+  }
+  if (session.status !== "live") {
+    throw new HTTPException(409, { message: "Session is not live" });
+  }
+  const storedTurns = conversationTurns(deps.db, sessionId);
+  if (request.learnerTurns.length === 0 && !partnerOwesReply(session.settings, storedTurns)) {
+    throw new HTTPException(400, {
+      message: "learnerTurns: Must not be empty when the partner has nothing to reply to",
+    });
+  }
+  if (deps.conversation === null) {
+    throw new HTTPException(503, { message: "Anthropic key is not configured" });
+  }
+  return {
+    sessionId,
+    settings: session.settings,
+    conversation: deps.conversation,
+    request,
+    atMs: replyAtMs(storedTurns, request),
+  };
+}
+
+function storeRequestTurns(db: Database, reply: AcceptedReply): void {
+  const turns = requestTurns(reply);
+  if (turns.length > 0) {
+    db.insert(schema.turns).values(turns).run();
+  }
+}
+
+async function loadPartnerPrompt(
+  db: Database,
+  voices: VoiceCatalog,
+  settings: Settings,
+): Promise<string> {
+  const memories = recentMemories(db, settings);
+  const gender = await voiceGender(voices, settings);
+  return partnerPrompt(settings, memories, gender);
+}
+
+async function streamReply(stream: SSEStreamingApi, db: Database, run: ReplyRun): Promise<void> {
+  const { conversation, signal } = run;
+  try {
+    const messages = toClaudeMessages(conversationTurns(db, run.sessionId), run.settings);
+    const deltas = conversation.reply({ system: await run.system, messages, signal });
+    const text = await relayReply(stream, deltas);
+    if (!signal.aborted) {
+      const turnId = insertPartnerTurn(db, run, text);
+      await sendEvent(stream, { type: "done", turnId, text });
+    }
+  } catch (error) {
+    if (!signal.aborted) {
+      console.error(error);
+      await sendEvent(stream, { type: "error", message: "The partner could not reply" });
+    }
+  }
+}
+
+export function createReplies(deps: AppDeps) {
+  const inFlightReplies = new Map<string, AbortController>();
+  let latestPrompt: { sessionId: string; system: Promise<string> } | undefined;
+
+  function sessionPrompt({ sessionId, settings }: AcceptedReply): Promise<string> {
+    if (latestPrompt?.sessionId !== sessionId) {
+      latestPrompt = { sessionId, system: loadPartnerPrompt(deps.db, deps.voices, settings) };
+    }
+    return latestPrompt.system;
+  }
+
+  function takeOverReply(sessionId: string): AbortController {
+    inFlightReplies.get(sessionId)?.abort();
+    const controller = new AbortController();
+    inFlightReplies.set(sessionId, controller);
+    return controller;
+  }
+
+  function releaseReply(sessionId: string, controller: AbortController): void {
+    if (inFlightReplies.get(sessionId) === controller) {
+      inFlightReplies.delete(sessionId);
+    }
+  }
+
+  return {
+    start(sessionId: string, request: ReplyRequest) {
+      const reply = acceptReply(deps, sessionId, request);
+      const system = sessionPrompt(reply);
+      const controller = takeOverReply(sessionId);
+      storeRequestTurns(deps.db, reply);
+      return async (stream: SSEStreamingApi) => {
+        stream.onAbort(() => controller.abort());
+        try {
+          await streamReply(stream, deps.db, { ...reply, system, signal: controller.signal });
+        } finally {
+          releaseReply(sessionId, controller);
+        }
+      };
+    },
+  };
+}

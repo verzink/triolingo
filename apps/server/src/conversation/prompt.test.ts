@@ -1,7 +1,8 @@
 import { expect, test } from "bun:test";
 import { languageCodeSchema, languages } from "@triolingo/shared/languages";
 import { type Settings, defaultSettings, settingsSchema } from "@triolingo/shared/settings";
-import { type VoiceGender, openingInstruction, partnerPrompt } from "./prompt";
+import type { VoiceGender } from "@triolingo/shared/voices";
+import { openingInstruction, partnerPrompt } from "./prompt";
 
 const personalities = settingsSchema.shape.personality.unwrap().options;
 const levels = settingsSchema.shape.level.unwrap().options;

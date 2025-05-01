@@ -39,7 +39,7 @@ function MainNav() {
           <li key={to}>
             <Link
               to={to}
-              className="text-stone-600 transition-colors hover:text-stone-900 aria-[current=page]:font-medium aria-[current=page]:text-stone-900"
+              className="rounded-sm text-muted transition-colors hover:text-ink aria-[current=page]:font-medium aria-[current=page]:text-ink"
             >
               {label}
             </Link>
@@ -57,7 +57,7 @@ function NotFoundPage() {
       <p className="mt-4">
         <Link
           to="/"
-          className="text-stone-600 underline underline-offset-4 transition-colors hover:text-stone-900"
+          className="rounded-sm text-muted underline underline-offset-4 transition-colors hover:text-ink"
         >
           Back to Home
         </Link>

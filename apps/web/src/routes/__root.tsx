@@ -1,4 +1,7 @@
+import { useQuery } from "@tanstack/react-query";
 import { createRootRoute, Link, Outlet } from "@tanstack/react-router";
+import { settingsQuery } from "../api/queries";
+import { useDocumentSettings } from "../document-settings";
 
 export const Route = createRootRoute({
   component: RootLayout,
@@ -12,6 +15,9 @@ const navLinks = [
 ] as const;
 
 function RootLayout() {
+  const { data: settings } = useQuery(settingsQuery);
+  useDocumentSettings(settings);
+
   return (
     <div className="mx-auto flex max-w-3xl flex-col gap-12 px-6 py-8">
       <Header />

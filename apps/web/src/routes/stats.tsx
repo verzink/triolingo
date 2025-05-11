@@ -5,5 +5,10 @@ export const Route = createFileRoute("/stats")({
 });
 
 function StatsPage() {
-  return <h1 className="text-2xl font-semibold tracking-tight">Stats</h1>;
+  return (
+    <>
+      <title>Stats · triolingo</title>
+      <h1 className="text-2xl font-semibold tracking-tight">Stats</h1>
+    </>
+  );
 }

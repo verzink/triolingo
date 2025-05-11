@@ -5,5 +5,10 @@ export const Route = createFileRoute("/settings")({
 });
 
 function SettingsPage() {
-  return <h1 className="text-2xl font-semibold tracking-tight">Settings</h1>;
+  return (
+    <>
+      <title>Settings · triolingo</title>
+      <h1 className="text-2xl font-semibold tracking-tight">Settings</h1>
+    </>
+  );
 }

@@ -59,6 +59,7 @@ function MainNav() {
 function NotFoundPage() {
   return (
     <>
+      <title>Page not found · triolingo</title>
       <h1 className="text-2xl font-semibold tracking-tight">Page not found</h1>
       <p className="mt-4">
         <Link

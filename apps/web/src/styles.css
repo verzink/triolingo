@@ -29,4 +29,18 @@
   :is(a, button):focus-visible {
     @apply outline-2 outline-offset-4 outline-accent;
   }
+
+  ::view-transition-group(root) {
+    animation-duration: 180ms;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    ::view-transition-group(root) {
+      animation: none;
+    }
+  }
+
+  :root[data-motion="reduce"]::view-transition-group(root) {
+    animation: none;
+  }
 }

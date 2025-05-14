@@ -29,3 +29,16 @@ test("shows the not-found page for an unknown path", async ({ page }) => {
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Page not found");
   await expect(page).toHaveTitle("Page not found · triolingo");
 });
+
+test("applies the saved theme and motion settings over the system ones", async ({ page }) => {
+  await page.emulateMedia({ colorScheme: "light" });
+  await page.route("**/api/settings", (route) =>
+    route.fulfill({ json: { theme: "dark", reduceMotion: true } }),
+  );
+  await page.goto("/");
+
+  const html = page.locator("html");
+  await expect(html).toHaveAttribute("data-theme", "dark");
+  await expect(html).toHaveAttribute("data-motion", "reduce");
+  await expect(page.locator("body")).toHaveCSS("background-color", "oklch(0.185 0.009 260)");
+});

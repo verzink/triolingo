@@ -8,15 +8,18 @@ function htmlAttributes() {
 }
 
 test("applies the theme and reduced motion to the html element once the settings load", () => {
-  const { rerender } = renderHook(useDocumentSettings);
+  const { rerender, unmount } = renderHook(useDocumentSettings);
   expect(htmlAttributes()).toEqual({ theme: null, motion: null });
 
   rerender({ theme: "dark", reduceMotion: true });
   expect(htmlAttributes()).toEqual({ theme: "dark", motion: "reduce" });
 
+  rerender({ theme: "system", reduceMotion: false });
+  expect(htmlAttributes()).toEqual({ theme: null, motion: null });
+
   rerender({ theme: "light", reduceMotion: true });
   expect(htmlAttributes()).toEqual({ theme: "light", motion: "reduce" });
 
-  rerender({ theme: "system", reduceMotion: false });
+  unmount();
   expect(htmlAttributes()).toEqual({ theme: null, motion: null });
 });

@@ -11,10 +11,9 @@ export function useDocumentSettings(
 
 function useHtmlAttribute(name: string, value: string | undefined) {
   useEffect(() => {
-    if (value === undefined) {
-      document.documentElement.removeAttribute(name);
-    } else {
+    if (value !== undefined) {
       document.documentElement.setAttribute(name, value);
     }
+    return () => document.documentElement.removeAttribute(name);
   }, [name, value]);
 }

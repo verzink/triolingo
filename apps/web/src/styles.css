@@ -1,6 +1,7 @@
 @import "tailwindcss";
 
 @theme {
+  --color-*: initial;
   --color-canvas: light-dark(oklch(98.2% 0.003 260), oklch(18.5% 0.009 260));
   --color-surface: light-dark(oklch(100% 0 0), oklch(22.5% 0.01 260));
   --color-ink: light-dark(oklch(25% 0.015 260), oklch(93% 0.006 260));

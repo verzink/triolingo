@@ -1,4 +1,7 @@
+import { useQuery } from "@tanstack/react-query";
 import { createRootRoute, Link, Outlet } from "@tanstack/react-router";
+import { settingsQuery } from "../api/queries";
+import { useDocumentSettings } from "../document-settings";
 
 export const Route = createRootRoute({
   component: RootLayout,
@@ -12,6 +15,9 @@ const navLinks = [
 ] as const;
 
 function RootLayout() {
+  const { data: settings } = useQuery(settingsQuery);
+  useDocumentSettings(settings);
+
   return (
     <div className="mx-auto flex max-w-3xl flex-col gap-12 px-6 py-8">
       <Header />
@@ -39,7 +45,7 @@ function MainNav() {
           <li key={to}>
             <Link
               to={to}
-              className="text-stone-600 transition-colors hover:text-stone-900 aria-[current=page]:font-medium aria-[current=page]:text-stone-900"
+              className="rounded-sm text-muted transition-colors hover:text-ink aria-[current=page]:font-medium aria-[current=page]:text-ink"
             >
               {label}
             </Link>
@@ -53,11 +59,12 @@ function MainNav() {
 function NotFoundPage() {
   return (
     <>
+      <title>Page not found · triolingo</title>
       <h1 className="text-2xl font-semibold tracking-tight">Page not found</h1>
       <p className="mt-4">
         <Link
           to="/"
-          className="text-stone-600 underline underline-offset-4 transition-colors hover:text-stone-900"
+          className="rounded-sm text-muted underline underline-offset-4 transition-colors hover:text-ink"
         >
           Back to Home
         </Link>

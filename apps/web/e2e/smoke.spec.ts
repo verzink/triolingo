@@ -1,22 +1,44 @@
 import { expect, test } from "@playwright/test";
 
 const routes = [
-  { path: "/", heading: "Home" },
-  { path: "/stats", heading: "Stats" },
-  { path: "/settings", heading: "Settings" },
+  { path: "/", heading: "Home", title: "triolingo" },
+  { path: "/stats", heading: "Stats", title: "Stats · triolingo" },
+  { path: "/settings", heading: "Settings", title: "Settings · triolingo" },
 ];
 
 test("moves between pages through the main nav", async ({ page }) => {
   await page.goto("/settings");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Settings");
+  await expect(page).toHaveTitle("Settings · triolingo");
 
   const nav = page.getByRole("navigation", { name: "Main" });
 
-  for (const { path, heading } of routes) {
+  for (const { path, heading, title } of routes) {
     await nav.getByRole("link", { name: heading }).click();
 
     await expect(page).toHaveURL(path);
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(heading);
+    await expect(page).toHaveTitle(title);
     await expect(nav.getByRole("link", { name: heading })).toHaveAttribute("aria-current", "page");
   }
+});
+
+test("shows the not-found page for an unknown path", async ({ page }) => {
+  await page.goto("/missing");
+
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Page not found");
+  await expect(page).toHaveTitle("Page not found · triolingo");
+});
+
+test("applies the saved theme and motion settings over the system ones", async ({ page }) => {
+  await page.emulateMedia({ colorScheme: "light" });
+  await page.route("**/api/settings", (route) =>
+    route.fulfill({ json: { theme: "dark", reduceMotion: true } }),
+  );
+  await page.goto("/");
+
+  const html = page.locator("html");
+  await expect(html).toHaveAttribute("data-theme", "dark");
+  await expect(html).toHaveAttribute("data-motion", "reduce");
+  await expect(page.locator("body")).toHaveCSS("background-color", "oklch(0.185 0.009 260)");
 });

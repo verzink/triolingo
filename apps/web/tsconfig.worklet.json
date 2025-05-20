@@ -1,0 +1,7 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "types": ["audioworklet"]
+  },
+  "include": ["src/audio/capture-worklet.ts"]
+}

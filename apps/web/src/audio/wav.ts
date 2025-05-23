@@ -4,18 +4,11 @@ const pcmFormat = 1;
 const channelCount = 1;
 const bytesPerSample = 2;
 
-export function encodeWav(chunks: readonly Int16Array[], sampleRate: number): Blob {
-  const dataSize = chunks.reduce((size, chunk) => size + chunk.length * bytesPerSample, 0);
-  const view = new DataView(new ArrayBuffer(headerSize + dataSize));
-  writeHeader(view, sampleRate, dataSize);
-  let offset = headerSize;
-  for (const chunk of chunks) {
-    for (const sample of chunk) {
-      view.setInt16(offset, sample, true);
-      offset += bytesPerSample;
-    }
-  }
-  return new Blob([view], { type: "audio/wav" });
+export function encodeWav(chunks: readonly Int16Array<ArrayBuffer>[], sampleRate: number): Blob {
+  const dataSize = chunks.reduce((size, chunk) => size + chunk.byteLength, 0);
+  const header = new DataView(new ArrayBuffer(headerSize));
+  writeHeader(header, sampleRate, dataSize);
+  return new Blob([header, ...chunks], { type: "audio/wav" });
 }
 
 function writeHeader(view: DataView, sampleRate: number, dataSize: number) {

@@ -13,7 +13,13 @@ export type Player = {
 
 type ScheduledChunk = { source: AudioBufferSourceNode; start: number; end: number };
 
-export function createPlayer(callbacks: { onPlaying(): void; onIdle(): void }): Player {
+export function createPlayer({
+  onPlaying,
+  onIdle,
+}: {
+  onPlaying: () => void;
+  onIdle: () => void;
+}): Player {
   const context = new AudioContext({ sampleRate });
   const analyser = new AnalyserNode(context);
   analyser.connect(context.destination);
@@ -28,13 +34,13 @@ export function createPlayer(callbacks: { onPlaying(): void; onIdle(): void }): 
     source.addEventListener("ended", () => {
       if (scheduled.at(-1)?.source === source) {
         scheduled = [];
-        callbacks.onIdle();
+        onIdle();
       }
     });
     source.start(start);
     scheduled.push({ source, start, end: start + buffer.duration });
     if (scheduled.length === 1) {
-      callbacks.onPlaying();
+      onPlaying();
     }
   }
 

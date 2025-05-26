@@ -17,5 +17,11 @@
     "eqeqeq": "error",
     "prefer-const": "error"
   },
+  "overrides": [
+    {
+      "files": ["apps/web/src/audio/microphone.ts"],
+      "rules": { "import/default": "off" }
+    }
+  ],
   "ignorePatterns": ["*.gen.ts"]
 }

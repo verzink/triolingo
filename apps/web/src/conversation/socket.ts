@@ -1,3 +1,5 @@
+import type * as z from "zod";
+
 export type PageLocation = Pick<Location, "protocol" | "host">;
 
 export type SocketClose = { code: number; reason: string };
@@ -61,4 +63,20 @@ export function openSocket(
       socket.close(1000);
     },
   };
+}
+
+export function parseMessage<Schema extends z.ZodType>(
+  schema: Schema,
+  text: string,
+): z.output<Schema> | null {
+  const parsed = schema.safeParse(parseJson(text));
+  return parsed.success ? parsed.data : null;
+}
+
+function parseJson(text: string): unknown {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return undefined;
+  }
 }

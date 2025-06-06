@@ -10,7 +10,7 @@ export const fluxMessageSchema = z.discriminatedUnion("type", [
     event: z.enum(["StartOfTurn", "Update", "EndOfTurn"]),
     transcript: z.string(),
     words: z.array(z.object({ word: z.string(), start: z.number(), end: z.number() })),
-    trigger: turnTriggerSchema.optional(),
+    trigger: turnTriggerSchema.optional().catch(undefined),
   }),
   z.object({ type: z.literal("Error"), description: z.string() }),
 ]);

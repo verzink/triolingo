@@ -80,6 +80,18 @@ test("an EndOfTurn keeps its transcript, word timings and trigger and drops the 
   });
 });
 
+test("an EndOfTurn whose trigger is new to us still ends the turn", () => {
+  const endOfTurn =
+    '{"type":"TurnInfo","event":"EndOfTurn","turn_index":1,"audio_window_start":3.2,"audio_window_end":4.4,"transcript":"Yes.","words":[{"word":"Yes.","confidence":0.98,"start":3.6,"end":3.92}],"end_of_turn_confidence":0.9,"trigger":"vad"}';
+
+  expect(parseFluxMessage(endOfTurn)).toEqual({
+    type: "TurnInfo",
+    event: "EndOfTurn",
+    transcript: "Yes.",
+    words: [{ word: "Yes.", start: 3.6, end: 3.92 }],
+  });
+});
+
 test.each([
   ["a ConfigureSuccess", configureSuccess],
   ["a Warning", warning],

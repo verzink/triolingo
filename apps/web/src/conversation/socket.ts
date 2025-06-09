@@ -1,7 +1,5 @@
 import type * as z from "zod";
 
-export type PageLocation = Pick<Location, "protocol" | "host">;
-
 export type SocketClose = { code: number; reason: string };
 
 type Frame = string | ArrayBufferView<ArrayBuffer>;
@@ -10,15 +8,6 @@ export type Socket = {
   send(frame: Frame): void;
   close(): void;
 };
-
-export function socketUrl(
-  page: PageLocation,
-  path: string,
-  params: Record<string, string>,
-): string {
-  const protocol = page.protocol === "https:" ? "wss:" : "ws:";
-  return `${protocol}//${page.host}${path}?${new URLSearchParams(params).toString()}`;
-}
 
 export function openSocket(
   url: string,

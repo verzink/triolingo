@@ -1,7 +1,7 @@
 import { type SessionStart, turnTriggerSchema } from "@triolingo/shared/session";
 import * as z from "zod";
 import { captureSampleRate } from "../audio/microphone";
-import { openSocket, type PageLocation, parseMessage, type SocketClose, socketUrl } from "./socket";
+import { openSocket, parseMessage, type SocketClose } from "./socket";
 
 export const fluxMessageSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("Connected") }),
@@ -22,8 +22,8 @@ export type FluxSocket = {
   close(): void;
 };
 
-export function fluxUrl(flux: SessionStart["flux"], page: PageLocation): string {
-  return socketUrl(page, "/api/deepgram/listen", {
+export function fluxUrl(flux: SessionStart["flux"]): string {
+  const params = new URLSearchParams({
     model: flux.model,
     encoding: "linear16",
     sample_rate: String(captureSampleRate),
@@ -31,6 +31,7 @@ export function fluxUrl(flux: SessionStart["flux"], page: PageLocation): string 
     eot_timeout_ms: String(flux.eotTimeoutMs),
     ...(flux.languageHint === null ? {} : { language_hint: flux.languageHint }),
   });
+  return `/api/deepgram/listen?${params.toString()}`;
 }
 
 export function parseFluxMessage(text: string): FluxMessage | null {

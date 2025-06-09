@@ -1,7 +1,7 @@
 import type { SessionStart } from "@triolingo/shared/session";
 import * as z from "zod";
 import { playbackSampleRate } from "../audio/player";
-import { openSocket, type PageLocation, parseMessage, type SocketClose, socketUrl } from "./socket";
+import { openSocket, parseMessage, type SocketClose } from "./socket";
 
 export const auraMessageSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("Metadata") }),
@@ -19,13 +19,14 @@ export type AuraSocket = {
   close(): void;
 };
 
-export function auraUrl(tts: SessionStart["tts"], page: PageLocation): string {
-  return socketUrl(page, "/api/deepgram/speak", {
+export function auraUrl(tts: SessionStart["tts"]): string {
+  const params = new URLSearchParams({
     model: tts.voice,
     encoding: "linear16",
     sample_rate: String(playbackSampleRate),
     ...(tts.speed === null ? {} : { speed: String(tts.speed) }),
   });
+  return `/api/deepgram/speak?${params.toString()}`;
 }
 
 export function parseAuraMessage(text: string): AuraMessage | null {

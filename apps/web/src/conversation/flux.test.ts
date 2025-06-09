@@ -3,8 +3,6 @@ import { fluxUrl, openFlux, parseFluxMessage } from "./flux";
 import recordedTurn from "./flux.fixture.jsonl?raw";
 import { stubWebSocket } from "./test-socket";
 
-const page = { protocol: "http:", host: "localhost:5173" };
-
 const recordedMessages = recordedTurn.trim().split("\n");
 
 const connected =
@@ -24,8 +22,8 @@ test("the listen URL carries the model, the audio format and the end-of-turn set
     eotTimeoutMs: 7000,
   } as const;
 
-  expect(fluxUrl(flux, page)).toBe(
-    "ws://localhost:5173/api/deepgram/listen?model=flux-general-multi&encoding=linear16&sample_rate=16000&eot_threshold=0.8&eot_timeout_ms=7000&language_hint=es",
+  expect(fluxUrl(flux)).toBe(
+    "/api/deepgram/listen?model=flux-general-multi&encoding=linear16&sample_rate=16000&eot_threshold=0.8&eot_timeout_ms=7000&language_hint=es",
   );
 });
 
@@ -37,8 +35,8 @@ test("the listen URL leaves out the language hint for English", () => {
     eotTimeoutMs: 5000,
   } as const;
 
-  expect(fluxUrl(flux, page)).toBe(
-    "ws://localhost:5173/api/deepgram/listen?model=flux-general-en&encoding=linear16&sample_rate=16000&eot_threshold=0.7&eot_timeout_ms=5000",
+  expect(fluxUrl(flux)).toBe(
+    "/api/deepgram/listen?model=flux-general-en&encoding=linear16&sample_rate=16000&eot_threshold=0.7&eot_timeout_ms=5000",
   );
 });
 
@@ -103,7 +101,7 @@ test.each([
 test("audio goes out as binary frames and only messages that parse reach onMessage", () => {
   const lastWebSocket = stubWebSocket();
   const onMessage = vi.fn();
-  const flux = openFlux("ws://localhost:5173/api/deepgram/listen", { onMessage, onClose: vi.fn() });
+  const flux = openFlux("/api/deepgram/listen", { onMessage, onClose: vi.fn() });
   const webSocket = lastWebSocket();
   const chunk = Int16Array.of(0, 1200, -1200);
 

@@ -90,9 +90,20 @@ test("an EndOfTurn whose trigger is new to us still ends the turn", () => {
   });
 });
 
+test("a fatal Error keeps its description", () => {
+  const error =
+    '{"type":"Error","sequence_id":7,"code":"INTERNAL_SERVER_ERROR","description":"Internal server error."}';
+
+  expect(parseFluxMessage(error)).toEqual({ type: "Error", description: "Internal server error." });
+});
+
 test.each([
   ["a ConfigureSuccess", configureSuccess],
   ["a Warning", warning],
+  [
+    "a TurnResumed",
+    '{"type":"TurnInfo","event":"TurnResumed","turn_index":0,"audio_window_start":0,"audio_window_end":1.2,"transcript":"Hi I need to cancel my subscription please","words":[],"end_of_turn_confidence":0.1}',
+  ],
   ["malformed JSON", '{"type":"Connected"'],
 ])("%s gives null", (_kind, text) => {
   expect(parseFluxMessage(text)).toBeNull();

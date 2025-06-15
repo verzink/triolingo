@@ -3,7 +3,7 @@ import * as z from "zod";
 import { captureSampleRate } from "../audio/microphone";
 import { openSocket, parseMessage, type SocketClose } from "./socket";
 
-export const fluxMessageSchema = z.discriminatedUnion("type", [
+const fluxMessageSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("Connected") }),
   z.object({
     type: z.literal("TurnInfo"),

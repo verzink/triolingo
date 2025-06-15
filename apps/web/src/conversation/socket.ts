@@ -4,7 +4,7 @@ export type SocketClose = { code: number; reason: string };
 
 type Frame = string | ArrayBufferView<ArrayBuffer>;
 
-export type Socket = {
+type Socket = {
   send(frame: Frame): void;
   close(): void;
 };

@@ -1,6 +1,6 @@
 import { vi } from "vitest";
 
-export class FakeWebSocket extends EventTarget {
+class FakeWebSocket extends EventTarget {
   static readonly CONNECTING = 0;
   static readonly OPEN = 1;
   static readonly CLOSING = 2;

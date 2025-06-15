@@ -3,7 +3,7 @@ import * as z from "zod";
 import { playbackSampleRate } from "../audio/player";
 import { openSocket, parseMessage, type SocketClose } from "./socket";
 
-export const auraMessageSchema = z.discriminatedUnion("type", [
+const auraMessageSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("Metadata") }),
   z.object({ type: z.literal("Flushed") }),
   z.object({ type: z.literal("Cleared") }),

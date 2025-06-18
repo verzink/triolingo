@@ -1,5 +1,7 @@
 import captureWorkletUrl from "./capture-worklet?worker&url";
 
+export const captureSampleRate = 16000;
+
 export type Microphone = {
   analyser: AnalyserNode;
   stop(): Promise<void>;
@@ -23,7 +25,7 @@ export async function openMicrophone({
       channelCount: 1,
     },
   });
-  const context = new AudioContext({ sampleRate: 16000 });
+  const context = new AudioContext({ sampleRate: captureSampleRate });
   const stop = async () => {
     for (const track of stream.getTracks()) {
       track.stop();

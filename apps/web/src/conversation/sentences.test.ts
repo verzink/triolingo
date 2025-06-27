@@ -27,8 +27,9 @@ test("takes the finished sentences off the front and keeps the rest", () => {
   });
 });
 
-test("an ending waits for the whitespace after it, so a number like 3.5 stays whole", () => {
+test("an ending waits for the next word, so a number like 3.5 stays whole", () => {
   expect(takeSentences("It takes 3.", "en")).toEqual({ sentences: [], rest: "It takes 3." });
+  expect(takeSentences("It takes 3. ", "en")).toEqual({ sentences: [], rest: "It takes 3. " });
   expect(takeSentences("It takes 3.5 hours. Wow", "en")).toEqual({
     sentences: ["It takes 3.5 hours."],
     rest: "Wow",
@@ -39,6 +40,17 @@ test("a run of marks is one ending", () => {
   expect(takeSentences("Really?! Well... Maybe… Sure", "en")).toEqual({
     sentences: ["Really?!", "Well...", "Maybe…"],
     rest: "Sure",
+  });
+});
+
+test.each<[LanguageCode, string]>([
+  ["en", `You can say "What's up?" when you meet a friend.`],
+  ["es", "Bueno... no sé, la verdad."],
+  ["fr", "Tu peux dire « Salut ! » à un ami."],
+])("in %s, an ending before a lowercase word or » keeps %j whole", (language, sentence) => {
+  expect(takeSentences(`${sentence} Next`, language)).toEqual({
+    sentences: [sentence],
+    rest: "Next",
   });
 });
 

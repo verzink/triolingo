@@ -1,6 +1,6 @@
 import type { LanguageCode } from "@triolingo/shared/languages";
 
-const ending = /([.!?…]+)["'”’»)\]]*(?=\s+[^\s\p{Ll}»])|\n/gu;
+const ending = /([.!?…]+)["'“”‘’«»)\]]*(?=\s+[^\s\p{Ll}»])|\n/gu;
 
 const initial = /(?<![\p{L}'’])\p{L}$/u;
 

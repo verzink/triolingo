@@ -54,15 +54,23 @@ test.each<[LanguageCode, string]>([
   });
 });
 
-test.each(['"Yes."', "'Yes.'", "“Yes.”", "‘Yes.’", "«Yes.»", "(Yes.)", "[Yes.]"])(
-  "the closing marks of %s stay with its sentence",
-  (sentence) => {
-    expect(takeSentences(`${sentence} Then`, "en")).toEqual({
-      sentences: [sentence],
-      rest: "Then",
-    });
-  },
-);
+test.each([
+  '"Yes."',
+  "'Yes.'",
+  "“Yes.”",
+  "‘Yes.’",
+  "«Yes.»",
+  "„Yes.“",
+  "‚Yes.‘",
+  "»Yes.«",
+  "(Yes.)",
+  "[Yes.]",
+])("the closing marks of %s stay with its sentence", (sentence) => {
+  expect(takeSentences(`${sentence} Then`, "en")).toEqual({
+    sentences: [sentence],
+    rest: "Then",
+  });
+});
 
 test("a line break ends a sentence and blank lines add nothing", () => {
   expect(takeSentences("Hi\n\nHow are you\nI", "en")).toEqual({

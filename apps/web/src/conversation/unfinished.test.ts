@@ -40,6 +40,17 @@ test.each<[string, LanguageCode]>([
   },
 );
 
+test.each<[string, LanguageCode]>([
+  ["Vamos al.", "es"],
+  ["Wir treffen uns im.", "de"],
+  ["Sono andato al.", "it"],
+])(
+  "%j stops on a preposition fused with an article, so it sounds unfinished",
+  (transcript, language) => {
+    expect(soundsUnfinished(transcript, language)).toBe(true);
+  },
+);
+
 test.each<[LanguageCode, string, string]>([
   ["en", "I think so.", "I was thinking about the."],
   ["es", "Creo que sí.", "Creo que."],

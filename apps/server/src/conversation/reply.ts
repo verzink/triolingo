@@ -35,6 +35,17 @@ function findSessionState(db: Database, id: string) {
     .get();
 }
 
+function requireLiveSession(db: Database, id: string) {
+  const session = findSessionState(db, id);
+  if (session === undefined) {
+    throw new HTTPException(404, { message: "Not found" });
+  }
+  if (session.status !== "live") {
+    throw new HTTPException(409, { message: "Session is not live" });
+  }
+  return session;
+}
+
 function conversationTurns(db: Database, sessionId: string) {
   return db
     .select({ speaker: schema.turns.speaker, text: schema.turns.text, atMs: schema.turns.atMs })
@@ -75,8 +86,8 @@ function partnerOwesReply(settings: Settings, turns: Pick<Turn, "speaker">[]): b
   return lastSpoken.speaker === "learner";
 }
 
-function replyAtMs(storedTurns: Pick<Turn, "atMs">[], request: ReplyRequest): number {
-  return Math.max(0, ...[...storedTurns, ...request.learnerTurns].map((turn) => turn.atMs));
+function latestAtMs(turns: Pick<Turn, "atMs">[]): number {
+  return Math.max(0, ...turns.map((turn) => turn.atMs));
 }
 
 function requestTurns({ sessionId, request, atMs }: AcceptedReply): NewTurn[] {
@@ -117,13 +128,7 @@ async function relayReply(stream: SSEStreamingApi, deltas: AsyncIterable<string>
 }
 
 function acceptReply(deps: AppDeps, sessionId: string, request: ReplyRequest): AcceptedReply {
-  const session = findSessionState(deps.db, sessionId);
-  if (session === undefined) {
-    throw new HTTPException(404, { message: "Not found" });
-  }
-  if (session.status !== "live") {
-    throw new HTTPException(409, { message: "Session is not live" });
-  }
+  const session = requireLiveSession(deps.db, sessionId);
   const storedTurns = conversationTurns(deps.db, sessionId);
   if (request.learnerTurns.length === 0 && !partnerOwesReply(session.settings, storedTurns)) {
     throw new HTTPException(400, {
@@ -138,7 +143,7 @@ function acceptReply(deps: AppDeps, sessionId: string, request: ReplyRequest): A
     settings: session.settings,
     conversation: deps.conversation,
     request,
-    atMs: replyAtMs(storedTurns, request),
+    atMs: latestAtMs([...storedTurns, ...request.learnerTurns]),
   };
 }
 
@@ -188,8 +193,13 @@ export function createReplies(deps: AppDeps) {
     return latestPrompt.system;
   }
 
-  function takeOverReply(sessionId: string): AbortController {
+  function stop(sessionId: string): void {
     inFlightReplies.get(sessionId)?.abort();
+    inFlightReplies.delete(sessionId);
+  }
+
+  function takeOverReply(sessionId: string): AbortController {
+    stop(sessionId);
     const controller = new AbortController();
     inFlightReplies.set(sessionId, controller);
     return controller;

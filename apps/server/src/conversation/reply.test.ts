@@ -1,7 +1,7 @@
 import { afterEach, expect, mock, spyOn, test } from "bun:test";
 import type { LanguageCode } from "@triolingo/shared/languages";
 import { type ReplyEvent, type ReplyRequest, replyEventSchema } from "@triolingo/shared/reply";
-import { sessionDetailSchema } from "@triolingo/shared/session";
+import { type Turn, sessionDetailSchema } from "@triolingo/shared/session";
 import { type Settings, defaultSettings } from "@triolingo/shared/settings";
 import { eq } from "drizzle-orm";
 import { type Database, openDatabase } from "../db/client";
@@ -62,16 +62,20 @@ function bunServer() {
   return { timeout: mock() };
 }
 
+function jsonPost(body: unknown): RequestInit {
+  return {
+    method: "POST",
+    headers: { ...localHeaders, "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  };
+}
+
 function postReply(app: TestApp, sessionId: string, body: unknown, server = bunServer()) {
-  return app.request(
-    `/api/sessions/${sessionId}/reply`,
-    {
-      method: "POST",
-      headers: { ...localHeaders, "Content-Type": "application/json" },
-      body: JSON.stringify(body),
-    },
-    server,
-  );
+  return app.request(`/api/sessions/${sessionId}/reply`, jsonPost(body), server);
+}
+
+function postInterrupt(app: TestApp, sessionId: string, body: unknown) {
+  return app.request(`/api/sessions/${sessionId}/interrupt`, jsonPost(body));
 }
 
 async function replyEvents(response: Response): Promise<ReplyEvent[]> {
@@ -92,6 +96,10 @@ async function speakers(app: TestApp, sessionId: string) {
   return turns.map(({ speaker }) => speaker);
 }
 
+function partnerTurn(turn: Pick<Turn, "id" | "text" | "atMs" | "interrupted">): Turn {
+  return { ...turn, speaker: "partner", startMs: null, endMs: null, trigger: null };
+}
+
 function whenAborted(signal: AbortSignal): Promise<void> {
   return new Promise((resolve) => {
     if (signal.aborted) {
@@ -99,6 +107,20 @@ function whenAborted(signal: AbortSignal): Promise<void> {
     }
     signal.addEventListener("abort", () => resolve());
   });
+}
+
+function stallingModel(delta: string) {
+  const requests: ConversationRequest[] = [];
+  const streaming = Promise.withResolvers<void>();
+  const model: ConversationModel = {
+    async *reply(request) {
+      requests.push(request);
+      yield delta;
+      streaming.resolve();
+      await whenAborted(request.signal);
+    },
+  };
+  return { model, requests, streaming: streaming.promise };
 }
 
 function bodyReader(response: Response) {
@@ -592,4 +614,170 @@ test("the system prompt is built once per session", async () => {
     partnerPrompt(settings, ["Fact 1"], null),
     partnerPrompt(settings, ["Fact 2", "Fact 1"], "masculine"),
   ]);
+});
+
+test("an interrupt mid-reply aborts the model and stores only the heard part", async () => {
+  const db = openDatabase(":memory:");
+  const sessionId = liveSession(db, learnerFirst);
+  const { model, requests, streaming } = stallingModel("That sounds lovely! Where");
+  const app = testApp({ db, conversation: model });
+  const events = replyEvents(await postReply(app, sessionId, { learnerTurns: [hiking] }));
+  await streaming;
+
+  const response = await postInterrupt(app, sessionId, { spokenText: "That sounds" });
+
+  expect(response.status).toBe(204);
+  expect(await response.text()).toBe("");
+  expect(requests[0]?.signal.aborted).toBe(true);
+  expect(await events).toEqual([{ type: "delta", text: "That sounds lovely! Where" }]);
+  expect(await transcript(app, sessionId)).toEqual([
+    { id: 1, speaker: "learner", ...hiking, interrupted: false },
+    partnerTurn({ id: 2, text: "That sounds", atMs: hiking.atMs, interrupted: true }),
+  ]);
+});
+
+test("an interrupt after a finished reply cuts its partner turn to the heard part", async () => {
+  const db = openDatabase(":memory:");
+  const sessionId = liveSession(db, learnerFirst);
+  const { model } = fakeModel(["That sounds lovely! ", "Where did you go?"]);
+  const app = testApp({ db, conversation: model });
+  const events = await replyEvents(await postReply(app, sessionId, { learnerTurns: [hiking] }));
+
+  await postInterrupt(app, sessionId, { spokenText: "That sounds lovely!" });
+
+  expect(events.at(-1)).toEqual({
+    type: "done",
+    turnId: 2,
+    text: "That sounds lovely! Where did you go?",
+  });
+  expect(await transcript(app, sessionId)).toEqual([
+    { id: 1, speaker: "learner", ...hiking, interrupted: false },
+    partnerTurn({ id: 2, text: "That sounds lovely!", atMs: hiking.atMs, interrupted: true }),
+  ]);
+});
+
+test("an interrupt with nothing heard deletes a finished reply's partner turn", async () => {
+  const db = openDatabase(":memory:");
+  const sessionId = liveSession(db, learnerFirst);
+  const { model } = fakeModel(["That sounds lovely!"]);
+  const app = testApp({ db, conversation: model });
+  await replyEvents(await postReply(app, sessionId, { learnerTurns: [hiking, leaving] }));
+
+  await postInterrupt(app, sessionId, { spokenText: "" });
+
+  expect(await speakers(app, sessionId)).toEqual(["learner", "learner"]);
+});
+
+test("an interrupt with nothing heard mid-reply stores no partner turn", async () => {
+  const db = openDatabase(":memory:");
+  const sessionId = liveSession(db, learnerFirst);
+  const { model, streaming } = stallingModel("That sounds");
+  const app = testApp({ db, conversation: model });
+  const events = replyEvents(await postReply(app, sessionId, { learnerTurns: [hiking, leaving] }));
+  await streaming;
+
+  await postInterrupt(app, sessionId, { spokenText: "" });
+  await events;
+
+  expect(await speakers(app, sessionId)).toEqual(["learner", "learner"]);
+});
+
+test("an interrupt leaves the partner turns of earlier replies as they were", async () => {
+  const db = openDatabase(":memory:");
+  const sessionId = liveSession(db, learnerFirst);
+  const finished = fakeModel(["Where did you go?"]);
+  await replyEvents(
+    await postReply(testApp({ db, conversation: finished.model }), sessionId, {
+      learnerTurns: [hiking],
+    }),
+  );
+  const { model, streaming } = stallingModel("Sure, talk to you");
+  const app = testApp({ db, conversation: model });
+  const events = replyEvents(await postReply(app, sessionId, { learnerTurns: [leaving] }));
+  await streaming;
+
+  await postInterrupt(app, sessionId, { spokenText: "Sure" });
+  await events;
+
+  expect(await transcript(app, sessionId)).toEqual([
+    { id: 1, speaker: "learner", ...hiking, interrupted: false },
+    partnerTurn({ id: 2, text: "Where did you go?", atMs: hiking.atMs, interrupted: false }),
+    { id: 3, speaker: "learner", ...leaving, interrupted: false },
+    partnerTurn({ id: 4, text: "Sure", atMs: leaving.atMs, interrupted: true }),
+  ]);
+});
+
+test("the next reply gives the model the heard part as the partner's message", async () => {
+  const db = openDatabase(":memory:");
+  const sessionId = liveSession(db, learnerFirst);
+  const { model, requests } = fakeModel(["That sounds lovely! Where did you go?"]);
+  const app = testApp({ db, conversation: model });
+  await replyEvents(await postReply(app, sessionId, { learnerTurns: [hiking] }));
+  await postInterrupt(app, sessionId, { spokenText: "That sounds lovely!" });
+
+  await replyEvents(await postReply(app, sessionId, { learnerTurns: [leaving] }));
+
+  expect(requests[1]?.messages).toEqual([
+    { role: "user", content: hiking.text },
+    { role: "assistant", content: "That sounds lovely!" },
+    { role: "user", content: leaving.text },
+  ]);
+});
+
+test.each(["That sounds", ""])("repeating the interrupt %j changes nothing", async (spokenText) => {
+  const db = openDatabase(":memory:");
+  const sessionId = liveSession(db, learnerFirst);
+  const { model, streaming } = stallingModel("That sounds lovely!");
+  const app = testApp({ db, conversation: model });
+  const events = replyEvents(await postReply(app, sessionId, { learnerTurns: [hiking] }));
+  await streaming;
+  await postInterrupt(app, sessionId, { spokenText });
+  await events;
+  const interrupted = await transcript(app, sessionId);
+
+  const response = await postInterrupt(app, sessionId, { spokenText });
+
+  expect(response.status).toBe(204);
+  expect(await transcript(app, sessionId)).toEqual(interrupted);
+});
+
+test("an interrupt for an unknown session responds with 404", async () => {
+  const response = await postInterrupt(testApp(), crypto.randomUUID(), { spokenText: "Sure" });
+
+  expect(response.status).toBe(404);
+  expect(await response.json()).toEqual({ error: "Not found" });
+});
+
+test("an interrupt for a session that is no longer live responds with 409", async () => {
+  const db = openDatabase(":memory:");
+  const sessionId = liveSession(db, learnerFirst);
+  const { model } = fakeModel(["That sounds lovely!"]);
+  const app = testApp({ db, conversation: model });
+  await replyEvents(await postReply(app, sessionId, { learnerTurns: [hiking] }));
+  db.update(schema.sessions)
+    .set({ status: "ended" })
+    .where(eq(schema.sessions.id, sessionId))
+    .run();
+
+  const response = await postInterrupt(app, sessionId, { spokenText: "" });
+
+  expect(response.status).toBe(409);
+  expect(await response.json()).toEqual({ error: "Session is not live" });
+  expect(await speakers(app, sessionId)).toEqual(["learner", "partner"]);
+});
+
+test("an interrupt without spokenText responds with 400", async () => {
+  const db = openDatabase(":memory:");
+  const sessionId = liveSession(db, learnerFirst);
+  const { model } = fakeModel(["That sounds lovely!"]);
+  const app = testApp({ db, conversation: model });
+  await replyEvents(await postReply(app, sessionId, { learnerTurns: [hiking] }));
+
+  const response = await postInterrupt(app, sessionId, {});
+
+  expect(response.status).toBe(400);
+  expect(await response.json()).toEqual({
+    error: "spokenText: Invalid input: expected string, received undefined",
+  });
+  expect(await speakers(app, sessionId)).toEqual(["learner", "partner"]);
 });

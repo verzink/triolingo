@@ -48,7 +48,12 @@ function requireLiveSession(db: Database, id: string) {
 
 function conversationTurns(db: Database, sessionId: string) {
   return db
-    .select({ speaker: schema.turns.speaker, text: schema.turns.text, atMs: schema.turns.atMs })
+    .select({
+      id: schema.turns.id,
+      speaker: schema.turns.speaker,
+      text: schema.turns.text,
+      atMs: schema.turns.atMs,
+    })
     .from(schema.turns)
     .where(eq(schema.turns.sessionId, sessionId))
     .orderBy(asc(schema.turns.atMs), asc(schema.turns.id))
@@ -182,6 +187,32 @@ async function streamReply(stream: SSEStreamingApi, db: Database, run: ReplyRun)
   }
 }
 
+function cutLatestReply(db: Database, sessionId: string, spokenText: string): void {
+  const turns = conversationTurns(db, sessionId);
+  const lastSpoken = turns.findLast((turn) => turn.speaker !== "system");
+  const replyTurn = lastSpoken?.speaker === "partner" ? lastSpoken : undefined;
+  if (replyTurn === undefined) {
+    if (spokenText !== "") {
+      db.insert(schema.turns)
+        .values({
+          sessionId,
+          speaker: "partner",
+          text: spokenText,
+          atMs: latestAtMs(turns),
+          interrupted: true,
+        })
+        .run();
+    }
+  } else if (spokenText === "") {
+    db.delete(schema.turns).where(eq(schema.turns.id, replyTurn.id)).run();
+  } else {
+    db.update(schema.turns)
+      .set({ text: spokenText, interrupted: true })
+      .where(eq(schema.turns.id, replyTurn.id))
+      .run();
+  }
+}
+
 export function createReplies(deps: AppDeps) {
   const inFlightReplies = new Map<string, AbortController>();
   let latestPrompt: { sessionId: string; system: Promise<string> } | undefined;
@@ -225,6 +256,12 @@ export function createReplies(deps: AppDeps) {
           releaseReply(sessionId, controller);
         }
       };
+    },
+    stop,
+    interrupt(sessionId: string, spokenText: string): void {
+      requireLiveSession(deps.db, sessionId);
+      stop(sessionId);
+      cutLatestReply(deps.db, sessionId, spokenText);
     },
   };
 }

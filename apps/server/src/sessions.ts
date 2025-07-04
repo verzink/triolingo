@@ -1,10 +1,16 @@
 import { languageCodeSchema, languages } from "@triolingo/shared/languages";
-import type { SessionDetail, SessionStart, SessionSummary } from "@triolingo/shared/session";
+import type {
+  SessionDetail,
+  SessionEnd,
+  SessionStart,
+  SessionSummary,
+} from "@triolingo/shared/session";
 import { type Settings, patienceTurnEnd } from "@triolingo/shared/settings";
 import { and, asc, desc, eq, lt } from "drizzle-orm";
 import * as z from "zod";
 import type { Database } from "./db/client";
 import * as schema from "./db/schema";
+import { saveRecording } from "./recording";
 import { readSettings } from "./settings";
 
 export const sessionsQuerySchema = z.object({
@@ -126,6 +132,42 @@ export function deleteSession(db: Database, id: string): boolean {
     .returning({ id: schema.sessions.id })
     .get();
   return deleted !== undefined;
+}
+
+function learnerSpoke(db: Database, sessionId: string): boolean {
+  const turn = db
+    .select({ id: schema.turns.id })
+    .from(schema.turns)
+    .where(and(eq(schema.turns.sessionId, sessionId), eq(schema.turns.speaker, "learner")))
+    .limit(1)
+    .get();
+  return turn !== undefined;
+}
+
+export function endSession(
+  db: Database,
+  dataDir: string,
+  id: string,
+  recording: Uint8Array,
+): SessionEnd | undefined {
+  const session = db
+    .select({ endedAt: schema.sessions.endedAt })
+    .from(schema.sessions)
+    .where(eq(schema.sessions.id, id))
+    .get();
+  if (session === undefined) {
+    return undefined;
+  }
+  if (!learnerSpoke(db, id)) {
+    deleteSession(db, id);
+    return { kept: false };
+  }
+  saveRecording(dataDir, id, recording);
+  db.update(schema.sessions)
+    .set({ status: "ended", endedAt: session.endedAt ?? new Date() })
+    .where(eq(schema.sessions.id, id))
+    .run();
+  return { kept: true };
 }
 
 export function abandonLiveSessions(db: Database): void {

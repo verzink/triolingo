@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { isMonoPcm16Wav } from "./recording";
+import { isMonoPcm16Wav, recordingPath } from "./recording";
 import { wavBytes, writeAscii } from "./test-app";
 
 const samples = [0, 1200, -1200, 32767, -32768];
@@ -30,4 +30,8 @@ test.each([
   ["a data size that doesn't match the body", edited((view) => view.setUint32(40, 0, true))],
 ])("isMonoPcm16Wav rejects %s", (_, bytes) => {
   expect(isMonoPcm16Wav(bytes)).toBe(false);
+});
+
+test("recordingPath puts a session's WAV in the audio folder of the data dir", () => {
+  expect(recordingPath("/data", "session-id")).toBe("/data/audio/session-id.wav");
 });

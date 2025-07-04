@@ -1,3 +1,6 @@
+import { mkdirSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+
 const headerSize = 44;
 const fmtChunkSize = 16;
 const pcmFormat = 1;
@@ -25,4 +28,14 @@ export function isMonoPcm16Wav(bytes: Uint8Array): boolean {
     hasTag(bytes, 36, "data") &&
     view.getUint32(40, true) === bytes.length - headerSize
   );
+}
+
+export function recordingPath(dataDir: string, sessionId: string): string {
+  return join(dataDir, "audio", `${sessionId}.wav`);
+}
+
+export function saveRecording(dataDir: string, sessionId: string, bytes: Uint8Array): void {
+  const path = recordingPath(dataDir, sessionId);
+  mkdirSync(dirname(path), { recursive: true });
+  writeFileSync(path, bytes);
 }

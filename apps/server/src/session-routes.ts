@@ -34,7 +34,7 @@ export function sessionRoutes(deps: AppDeps) {
       return session === undefined ? context.notFound() : context.json(session);
     })
     .delete("/:id", (context) =>
-      deleteSession(deps.db, context.req.param("id"))
+      deleteSession(deps.db, deps.config.dataDir, context.req.param("id"))
         ? context.body(null, 204)
         : context.notFound(),
     )

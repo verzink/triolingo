@@ -398,3 +398,19 @@ test("an abandoned session can still be ended and kept", async () => {
   expect(await endState(db, id)).toEqual({ status: "ended", endedAt: endTime.getTime() });
   expect(await recordingFile(dataDir.path, id).bytes()).toEqual(recording);
 });
+
+test("DELETE /api/sessions/:id also removes the recording", async () => {
+  await using dataDir = await temporaryDataDir();
+  const db = openDatabase(":memory:");
+  const id = sessionWithTurn(db, "learner");
+  const app = testApp({ db, dataDir: dataDir.path });
+  await postEnd(app, id, recording);
+
+  const response = await app.request(`/api/sessions/${id}`, {
+    method: "DELETE",
+    headers: localHeaders,
+  });
+
+  expect(response.status).toBe(204);
+  expect(await recordingFile(dataDir.path, id).exists()).toBe(false);
+});

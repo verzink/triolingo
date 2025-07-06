@@ -10,7 +10,7 @@ import { and, asc, desc, eq, lt } from "drizzle-orm";
 import * as z from "zod";
 import type { Database } from "./db/client";
 import * as schema from "./db/schema";
-import { saveRecording } from "./recording";
+import { deleteRecording, saveRecording } from "./recording";
 import { readSettings } from "./settings";
 
 export const sessionsQuerySchema = z.object({
@@ -125,13 +125,17 @@ export function findSession(db: Database, id: string): SessionDetail | undefined
   return { ...toSummary(session), turns };
 }
 
-export function deleteSession(db: Database, id: string): boolean {
+export function deleteSession(db: Database, dataDir: string, id: string): boolean {
   const deleted = db
     .delete(schema.sessions)
     .where(eq(schema.sessions.id, id))
     .returning({ id: schema.sessions.id })
     .get();
-  return deleted !== undefined;
+  if (deleted === undefined) {
+    return false;
+  }
+  deleteRecording(dataDir, id);
+  return true;
 }
 
 function learnerSpoke(db: Database, sessionId: string): boolean {
@@ -159,7 +163,7 @@ export function endSession(
     return undefined;
   }
   if (!learnerSpoke(db, id)) {
-    deleteSession(db, id);
+    deleteSession(db, dataDir, id);
     return { kept: false };
   }
   saveRecording(dataDir, id, recording);

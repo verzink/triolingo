@@ -1,4 +1,4 @@
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
 const headerSize = 44;
@@ -38,4 +38,8 @@ export function saveRecording(dataDir: string, sessionId: string, bytes: Uint8Ar
   const path = recordingPath(dataDir, sessionId);
   mkdirSync(dirname(path), { recursive: true });
   writeFileSync(path, bytes);
+}
+
+export function deleteRecording(dataDir: string, sessionId: string): void {
+  rmSync(recordingPath(dataDir, sessionId), { force: true });
 }

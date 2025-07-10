@@ -803,3 +803,21 @@ test("an end while a reply is streaming aborts the model and no partner turn is 
   expect(await events).toEqual([{ type: "delta", text: "That sounds lovely! Where" }]);
   expect(await speakers(app, sessionId)).toEqual(["learner"]);
 });
+
+test("deleting a session while its reply is streaming aborts the model", async () => {
+  const db = openDatabase(":memory:");
+  const sessionId = liveSession(db, learnerFirst);
+  const { model, requests, streaming } = stallingModel("That sounds lovely! Where");
+  const app = testApp({ db, conversation: model });
+  const events = replyEvents(await postReply(app, sessionId, { learnerTurns: [hiking] }));
+  await streaming;
+
+  const response = await app.request(`/api/sessions/${sessionId}`, {
+    method: "DELETE",
+    headers: localHeaders,
+  });
+
+  expect(response.status).toBe(204);
+  expect(requests[0]?.signal.aborted).toBe(true);
+  expect(await events).toEqual([{ type: "delta", text: "That sounds lovely! Where" }]);
+});

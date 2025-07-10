@@ -33,11 +33,13 @@ export function sessionRoutes(deps: AppDeps) {
       const session = findSession(deps.db, context.req.param("id"));
       return session === undefined ? context.notFound() : context.json(session);
     })
-    .delete("/:id", (context) =>
-      deleteSession(deps.db, deps.config.dataDir, context.req.param("id"))
+    .delete("/:id", (context) => {
+      const id = context.req.param("id");
+      replies.stop(id);
+      return deleteSession(deps.db, deps.config.dataDir, id)
         ? context.body(null, 204)
-        : context.notFound(),
-    )
+        : context.notFound();
+    })
     .post(
       "/:id/reply",
       validator("json", (body) => validate(replyRequestSchema, body)),

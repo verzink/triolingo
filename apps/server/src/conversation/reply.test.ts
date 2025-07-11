@@ -629,7 +629,7 @@ test("an interrupt mid-reply aborts the model and stores only the heard part", a
   const events = replyEvents(await postReply(app, sessionId, { learnerTurns: [hiking] }));
   await streaming;
 
-  const response = await postInterrupt(app, sessionId, { spokenText: "That sounds" });
+  const response = await postInterrupt(app, sessionId, { spokenText: "  That sounds  " });
 
   expect(response.status).toBe(204);
   expect(await response.text()).toBe("");
@@ -668,7 +668,7 @@ test("an interrupt with nothing heard deletes a finished reply's partner turn", 
   const app = testApp({ db, conversation: model });
   await replyEvents(await postReply(app, sessionId, { learnerTurns: [hiking, leaving] }));
 
-  await postInterrupt(app, sessionId, { spokenText: "" });
+  await postInterrupt(app, sessionId, { spokenText: "  " });
 
   expect(await speakers(app, sessionId)).toEqual(["learner", "learner"]);
 });

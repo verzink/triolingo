@@ -7,6 +7,7 @@ import {
   sessionSummarySchema,
 } from "@triolingo/shared/session";
 import { type Settings, defaultSettings, patienceTurnEnd } from "@triolingo/shared/settings";
+import { encodeWav } from "@triolingo/shared/wav";
 import { eq } from "drizzle-orm";
 import * as z from "zod";
 import { type Database, openDatabase } from "./db/client";
@@ -14,7 +15,7 @@ import * as schema from "./db/schema";
 import { recordingPath } from "./recording";
 import { abandonLiveSessions, createSession, sessionStart } from "./sessions";
 import { writeSettings } from "./settings";
-import { localHeaders, postEnd, temporaryDataDir, testApp, wavBytes } from "./test-app";
+import { localHeaders, postEnd, temporaryDataDir, testApp } from "./test-app";
 
 afterEach(() => {
   setSystemTime();
@@ -22,7 +23,7 @@ afterEach(() => {
 
 const endTime = new Date("2026-10-11T12:30:00.000Z");
 
-const recording = wavBytes([0, 1200, -1200, 32767, -32768]);
+const recording = await encodeWav([Int16Array.of(0, 1200, -1200, 32767, -32768)], 16_000).bytes();
 
 function request(db: Database, path: string, method = "GET") {
   return testApp({ db }).request(path, { method, headers: localHeaders });
@@ -373,7 +374,7 @@ test("a repeated end keeps the first endedAt and replaces the recording", async 
   const db = openDatabase(":memory:");
   const id = sessionWithTurn(db, "learner");
   const app = testApp({ db, dataDir: dataDir.path });
-  const retried = wavBytes([440, -440]);
+  const retried = await encodeWav([Int16Array.of(440, -440)], 16_000).bytes();
   setSystemTime(endTime);
   await postEnd(app, id, recording);
   setSystemTime(new Date(endTime.getTime() + 60_000));

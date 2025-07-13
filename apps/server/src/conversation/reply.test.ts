@@ -3,19 +3,13 @@ import type { LanguageCode } from "@triolingo/shared/languages";
 import { type ReplyEvent, type ReplyRequest, replyEventSchema } from "@triolingo/shared/reply";
 import { type Turn, sessionDetailSchema } from "@triolingo/shared/session";
 import { type Settings, defaultSettings } from "@triolingo/shared/settings";
+import { encodeWav } from "@triolingo/shared/wav";
 import { eq } from "drizzle-orm";
 import { type Database, openDatabase } from "../db/client";
 import * as schema from "../db/schema";
 import { createSession } from "../sessions";
 import { writeSettings } from "../settings";
-import {
-  type TestApp,
-  localHeaders,
-  postEnd,
-  temporaryDataDir,
-  testApp,
-  wavBytes,
-} from "../test-app";
+import { type TestApp, localHeaders, postEnd, temporaryDataDir, testApp } from "../test-app";
 import { type VoiceCatalog, createVoiceCatalog } from "../voices";
 import fixture from "../voices.fixture.json";
 import type { ConversationModel, ConversationRequest } from "./claude";
@@ -791,12 +785,13 @@ test("an end while a reply is streaming aborts the model and no partner turn is 
   await using dataDir = await temporaryDataDir();
   const db = openDatabase(":memory:");
   const sessionId = liveSession(db, learnerFirst);
+  const recording = await encodeWav([Int16Array.of(0, 1200, -1200)], 16_000).bytes();
   const { model, requests, streaming } = stallingModel("That sounds lovely! Where");
   const app = testApp({ db, conversation: model, dataDir: dataDir.path });
   const events = replyEvents(await postReply(app, sessionId, { learnerTurns: [hiking] }));
   await streaming;
 
-  const response = await postEnd(app, sessionId, wavBytes([0, 1200, -1200]));
+  const response = await postEnd(app, sessionId, recording);
 
   expect(await response.json()).toEqual({ kept: true });
   expect(requests[0]?.signal.aborted).toBe(true);

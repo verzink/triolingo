@@ -10,6 +10,12 @@ function edited(edit: (view: DataView) => void): Uint8Array {
   return bytes;
 }
 
+function cut(length: number): Uint8Array {
+  const bytes = recording.slice(0, length);
+  new DataView(bytes.buffer).setUint32(4, length - 8, true);
+  return bytes;
+}
+
 function tagged(offset: number, tag: string): Uint8Array {
   const bytes = recording.slice();
   bytes.set(new TextEncoder().encode(tag), offset);
@@ -22,7 +28,7 @@ test("isMonoPcm16Wav accepts a mono 16-bit PCM WAV with or without samples", asy
 });
 
 test.each([
-  ["a body shorter than a header", recording.slice(0, 43)],
+  ["a header cut short with a matching RIFF size", cut(16)],
   ["a truncated body", recording.slice(0, -2)],
   ["a RIFX tag", tagged(0, "RIFX")],
   ["a RIFF size that doesn't match the body", edited((view) => view.setUint32(4, 0, true))],

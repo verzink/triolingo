@@ -35,9 +35,25 @@ function findSessionState(db: Database, id: string) {
     .get();
 }
 
+function requireLiveSession(db: Database, id: string) {
+  const session = findSessionState(db, id);
+  if (session === undefined) {
+    throw new HTTPException(404, { message: "Not found" });
+  }
+  if (session.status !== "live") {
+    throw new HTTPException(409, { message: "Session is not live" });
+  }
+  return session;
+}
+
 function conversationTurns(db: Database, sessionId: string) {
   return db
-    .select({ speaker: schema.turns.speaker, text: schema.turns.text, atMs: schema.turns.atMs })
+    .select({
+      id: schema.turns.id,
+      speaker: schema.turns.speaker,
+      text: schema.turns.text,
+      atMs: schema.turns.atMs,
+    })
     .from(schema.turns)
     .where(eq(schema.turns.sessionId, sessionId))
     .orderBy(asc(schema.turns.atMs), asc(schema.turns.id))
@@ -75,8 +91,8 @@ function partnerOwesReply(settings: Settings, turns: Pick<Turn, "speaker">[]): b
   return lastSpoken.speaker === "learner";
 }
 
-function replyAtMs(storedTurns: Pick<Turn, "atMs">[], request: ReplyRequest): number {
-  return Math.max(0, ...[...storedTurns, ...request.learnerTurns].map((turn) => turn.atMs));
+function latestAtMs(turns: Pick<Turn, "atMs">[]): number {
+  return Math.max(0, ...turns.map((turn) => turn.atMs));
 }
 
 function requestTurns({ sessionId, request, atMs }: AcceptedReply): NewTurn[] {
@@ -117,13 +133,7 @@ async function relayReply(stream: SSEStreamingApi, deltas: AsyncIterable<string>
 }
 
 function acceptReply(deps: AppDeps, sessionId: string, request: ReplyRequest): AcceptedReply {
-  const session = findSessionState(deps.db, sessionId);
-  if (session === undefined) {
-    throw new HTTPException(404, { message: "Not found" });
-  }
-  if (session.status !== "live") {
-    throw new HTTPException(409, { message: "Session is not live" });
-  }
+  const session = requireLiveSession(deps.db, sessionId);
   const storedTurns = conversationTurns(deps.db, sessionId);
   if (request.learnerTurns.length === 0 && !partnerOwesReply(session.settings, storedTurns)) {
     throw new HTTPException(400, {
@@ -138,7 +148,7 @@ function acceptReply(deps: AppDeps, sessionId: string, request: ReplyRequest): A
     settings: session.settings,
     conversation: deps.conversation,
     request,
-    atMs: replyAtMs(storedTurns, request),
+    atMs: latestAtMs([...storedTurns, ...request.learnerTurns]),
   };
 }
 
@@ -177,6 +187,32 @@ async function streamReply(stream: SSEStreamingApi, db: Database, run: ReplyRun)
   }
 }
 
+function cutLatestReply(db: Database, sessionId: string, spokenText: string): void {
+  const turns = conversationTurns(db, sessionId);
+  const lastSpoken = turns.findLast((turn) => turn.speaker !== "system");
+  const replyTurn = lastSpoken?.speaker === "partner" ? lastSpoken : undefined;
+  if (replyTurn === undefined) {
+    if (spokenText !== "") {
+      db.insert(schema.turns)
+        .values({
+          sessionId,
+          speaker: "partner",
+          text: spokenText,
+          atMs: latestAtMs(turns),
+          interrupted: true,
+        })
+        .run();
+    }
+  } else if (spokenText === "") {
+    db.delete(schema.turns).where(eq(schema.turns.id, replyTurn.id)).run();
+  } else {
+    db.update(schema.turns)
+      .set({ text: spokenText, interrupted: true })
+      .where(eq(schema.turns.id, replyTurn.id))
+      .run();
+  }
+}
+
 export function createReplies(deps: AppDeps) {
   const inFlightReplies = new Map<string, AbortController>();
   let latestPrompt: { sessionId: string; system: Promise<string> } | undefined;
@@ -188,8 +224,13 @@ export function createReplies(deps: AppDeps) {
     return latestPrompt.system;
   }
 
-  function takeOverReply(sessionId: string): AbortController {
+  function stop(sessionId: string): void {
     inFlightReplies.get(sessionId)?.abort();
+    inFlightReplies.delete(sessionId);
+  }
+
+  function takeOverReply(sessionId: string): AbortController {
+    stop(sessionId);
     const controller = new AbortController();
     inFlightReplies.set(sessionId, controller);
     return controller;
@@ -215,6 +256,12 @@ export function createReplies(deps: AppDeps) {
           releaseReply(sessionId, controller);
         }
       };
+    },
+    stop,
+    interrupt(sessionId: string, spokenText: string): void {
+      requireLiveSession(deps.db, sessionId);
+      stop(sessionId);
+      cutLatestReply(deps.db, sessionId, spokenText);
     },
   };
 }

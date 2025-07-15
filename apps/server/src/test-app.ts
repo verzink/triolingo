@@ -1,3 +1,6 @@
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { createApp } from "./app";
 import type { Config } from "./config";
 import type { ConversationModel } from "./conversation/claude";
@@ -21,17 +24,34 @@ export function testApp({
   voices = emptyCatalog,
   conversation = null,
   deepgram,
+  dataDir = config.dataDir,
 }: {
   db?: Database;
   voices?: VoiceCatalog;
   conversation?: ConversationModel | null;
   deepgram?: { apiKey: string; url: string };
+  dataDir?: string;
 } = {}) {
   return createApp({
-    config: { ...config, deepgramApiKey: deepgram?.apiKey ?? null },
+    config: { ...config, deepgramApiKey: deepgram?.apiKey ?? null, dataDir },
     db,
     voices,
     conversation,
     deepgramUrl: deepgram?.url ?? deepgramUrl,
+  });
+}
+
+export type TestApp = ReturnType<typeof testApp>;
+
+export async function temporaryDataDir() {
+  const path = await mkdtemp(join(tmpdir(), "triolingo-"));
+  return { path, [Symbol.asyncDispose]: () => rm(path, { recursive: true, force: true }) };
+}
+
+export function postEnd(app: TestApp, sessionId: string, recording: Uint8Array) {
+  return app.request(`/api/sessions/${sessionId}/end`, {
+    method: "POST",
+    headers: localHeaders,
+    body: recording,
   });
 }

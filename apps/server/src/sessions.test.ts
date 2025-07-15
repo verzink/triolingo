@@ -1,18 +1,29 @@
-import { expect, test } from "bun:test";
+import { afterEach, expect, setSystemTime, test } from "bun:test";
 import type { LanguageCode } from "@triolingo/shared/languages";
 import {
+  type Turn,
   sessionDetailSchema,
   sessionStartSchema,
   sessionSummarySchema,
 } from "@triolingo/shared/session";
 import { type Settings, defaultSettings, patienceTurnEnd } from "@triolingo/shared/settings";
+import { encodeWav } from "@triolingo/shared/wav";
 import { eq } from "drizzle-orm";
 import * as z from "zod";
 import { type Database, openDatabase } from "./db/client";
 import * as schema from "./db/schema";
+import { recordingPath } from "./recording";
 import { abandonLiveSessions, createSession, sessionStart } from "./sessions";
 import { writeSettings } from "./settings";
-import { localHeaders, testApp } from "./test-app";
+import { localHeaders, postEnd, temporaryDataDir, testApp } from "./test-app";
+
+afterEach(() => {
+  setSystemTime();
+});
+
+const endTime = new Date("2026-10-11T12:30:00.000Z");
+
+const recording = await encodeWav([Int16Array.of(0, 1200, -1200, 32767, -32768)], 16_000).bytes();
 
 function request(db: Database, path: string, method = "GET") {
   return testApp({ db }).request(path, { method, headers: localHeaders });
@@ -47,6 +58,22 @@ function statuses(db: Database) {
     .from(schema.sessions)
     .all();
   return Object.fromEntries(rows.map(({ id, status }) => [id, status]));
+}
+
+function sessionWithTurn(db: Database, speaker: Turn["speaker"]) {
+  const id = createSession(db).id;
+  db.insert(schema.turns).values({ sessionId: id, speaker, text: "Hi there!", atMs: 1000 }).run();
+  return id;
+}
+
+async function endState(db: Database, id: string) {
+  const response = await request(db, `/api/sessions/${id}`);
+  const { status, endedAt } = sessionDetailSchema.parse(await response.json());
+  return { status, endedAt };
+}
+
+function recordingFile(dataDir: string, id: string) {
+  return Bun.file(recordingPath(dataDir, id));
 }
 
 test("sessionStart for English uses the English model without a hint and keeps the speed", () => {
@@ -288,4 +315,103 @@ test("abandonLiveSessions marks every live session abandoned and leaves ended on
   abandonLiveSessions(db);
 
   expect(statuses(db)).toEqual({ [ended]: "ended", [first]: "abandoned", [second]: "abandoned" });
+});
+
+test("POST /api/sessions/:id/end keeps a session the learner spoke in with its recording", async () => {
+  await using dataDir = await temporaryDataDir();
+  const db = openDatabase(":memory:");
+  const id = sessionWithTurn(db, "learner");
+  setSystemTime(endTime);
+
+  const response = await postEnd(testApp({ db, dataDir: dataDir.path }), id, recording);
+
+  expect(response.status).toBe(200);
+  expect(await response.json()).toEqual({ kept: true });
+  expect(await recordingFile(dataDir.path, id).bytes()).toEqual(recording);
+  expect(await endState(db, id)).toEqual({ status: "ended", endedAt: endTime.getTime() });
+});
+
+test("POST /api/sessions/:id/end deletes a session the learner never spoke in", async () => {
+  await using dataDir = await temporaryDataDir();
+  const db = openDatabase(":memory:");
+  const id = sessionWithTurn(db, "partner");
+
+  const response = await postEnd(testApp({ db, dataDir: dataDir.path }), id, recording);
+
+  expect(response.status).toBe(200);
+  expect(await response.json()).toEqual({ kept: false });
+  expect((await request(db, `/api/sessions/${id}`)).status).toBe(404);
+  expect(await recordingFile(dataDir.path, id).exists()).toBe(false);
+});
+
+test("POST /api/sessions/:id/end with a body that isn't a mono 16-bit PCM WAV responds with 400", async () => {
+  await using dataDir = await temporaryDataDir();
+  const db = openDatabase(":memory:");
+  const id = sessionWithTurn(db, "learner");
+  const app = testApp({ db, dataDir: dataDir.path });
+
+  const response = await postEnd(app, id, recording.slice(0, -2));
+
+  expect(response.status).toBe(400);
+  expect(await response.json()).toEqual({ error: "The recording must be a mono 16-bit PCM WAV" });
+  expect(await endState(db, id)).toEqual({ status: "live", endedAt: null });
+  expect(await recordingFile(dataDir.path, id).exists()).toBe(false);
+});
+
+test("POST /api/sessions/:id/end for an unknown session responds with 404", async () => {
+  await using dataDir = await temporaryDataDir();
+  const id = crypto.randomUUID();
+
+  const response = await postEnd(testApp({ dataDir: dataDir.path }), id, recording);
+
+  expect(response.status).toBe(404);
+  expect(await response.json()).toEqual({ error: "Not found" });
+  expect(await recordingFile(dataDir.path, id).exists()).toBe(false);
+});
+
+test("a repeated end keeps the first endedAt and replaces the recording", async () => {
+  await using dataDir = await temporaryDataDir();
+  const db = openDatabase(":memory:");
+  const id = sessionWithTurn(db, "learner");
+  const app = testApp({ db, dataDir: dataDir.path });
+  const retried = await encodeWav([Int16Array.of(440, -440)], 16_000).bytes();
+  setSystemTime(endTime);
+  await postEnd(app, id, recording);
+  setSystemTime(new Date(endTime.getTime() + 60_000));
+
+  const response = await postEnd(app, id, retried);
+
+  expect(await response.json()).toEqual({ kept: true });
+  expect(await endState(db, id)).toEqual({ status: "ended", endedAt: endTime.getTime() });
+  expect(await recordingFile(dataDir.path, id).bytes()).toEqual(retried);
+});
+
+test("an abandoned session can still be ended and kept", async () => {
+  await using dataDir = await temporaryDataDir();
+  const db = openDatabase(":memory:");
+  const id = sessionWithTurn(db, "learner");
+  abandonLiveSessions(db);
+  setSystemTime(endTime);
+
+  const response = await postEnd(testApp({ db, dataDir: dataDir.path }), id, recording);
+
+  expect(await response.json()).toEqual({ kept: true });
+  expect(await endState(db, id)).toEqual({ status: "ended", endedAt: endTime.getTime() });
+  expect(await recordingFile(dataDir.path, id).bytes()).toEqual(recording);
+});
+
+test("DELETE /api/sessions/:id also removes the recording", async () => {
+  await using dataDir = await temporaryDataDir();
+  const db = openDatabase(":memory:");
+  const id = sessionWithTurn(db, "learner");
+  const app = testApp({ db, dataDir: dataDir.path });
+  await postEnd(app, id, recording);
+
+  const response = await app.request(`/api/sessions/${id}`, {
+    method: "DELETE",
+    headers: localHeaders,
+  });
+
+  expect(response.status).toBe(204);
+  expect(await recordingFile(dataDir.path, id).exists()).toBe(false);
 });

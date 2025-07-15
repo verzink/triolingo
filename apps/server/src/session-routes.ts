@@ -1,13 +1,16 @@
-import { replyRequestSchema } from "@triolingo/shared/reply";
+import { interruptRequestSchema, replyRequestSchema } from "@triolingo/shared/reply";
 import type { Server } from "bun";
 import { Hono } from "hono";
+import { HTTPException } from "hono/http-exception";
 import { streamSSE } from "hono/streaming";
 import { validator } from "hono/validator";
 import type { AppDeps } from "./app";
 import { createReplies } from "./conversation/reply";
+import { isMonoPcm16Wav } from "./recording";
 import {
   createSession,
   deleteSession,
+  endSession,
   findSession,
   listSessions,
   sessionsQuerySchema,
@@ -30,11 +33,13 @@ export function sessionRoutes(deps: AppDeps) {
       const session = findSession(deps.db, context.req.param("id"));
       return session === undefined ? context.notFound() : context.json(session);
     })
-    .delete("/:id", (context) =>
-      deleteSession(deps.db, context.req.param("id"))
+    .delete("/:id", (context) => {
+      const id = context.req.param("id");
+      replies.stop(id);
+      return deleteSession(deps.db, deps.config.dataDir, id)
         ? context.body(null, 204)
-        : context.notFound(),
-    )
+        : context.notFound();
+    })
     .post(
       "/:id/reply",
       validator("json", (body) => validate(replyRequestSchema, body)),
@@ -43,5 +48,23 @@ export function sessionRoutes(deps: AppDeps) {
         context.env.timeout(context.req.raw, 0);
         return streamSSE(context, run);
       },
-    );
+    )
+    .post(
+      "/:id/interrupt",
+      validator("json", (body) => validate(interruptRequestSchema, body)),
+      (context) => {
+        replies.interrupt(context.req.param("id"), context.req.valid("json").spokenText);
+        return context.body(null, 204);
+      },
+    )
+    .post("/:id/end", async (context) => {
+      const recording = new Uint8Array(await context.req.arrayBuffer());
+      if (!isMonoPcm16Wav(recording)) {
+        throw new HTTPException(400, { message: "The recording must be a mono 16-bit PCM WAV" });
+      }
+      const id = context.req.param("id");
+      replies.stop(id);
+      const ended = endSession(deps.db, deps.config.dataDir, id, recording);
+      return ended === undefined ? context.notFound() : context.json(ended);
+    });
 }

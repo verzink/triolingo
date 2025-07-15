@@ -52,7 +52,10 @@ export const sessionSummarySchema = z.object({
 
 export const sessionDetailSchema = sessionSummarySchema.extend({ turns: z.array(turnSchema) });
 
+export const sessionEndSchema = z.object({ kept: z.boolean() });
+
 export type SessionStart = z.infer<typeof sessionStartSchema>;
 export type Turn = z.infer<typeof turnSchema>;
 export type SessionSummary = z.infer<typeof sessionSummarySchema>;
 export type SessionDetail = z.infer<typeof sessionDetailSchema>;
+export type SessionEnd = z.infer<typeof sessionEndSchema>;

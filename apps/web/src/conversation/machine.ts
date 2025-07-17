@@ -1,0 +1,382 @@
+import type { LanguageCode } from "@triolingo/shared/languages";
+import type { LearnerTurn, ReplyRequest } from "@triolingo/shared/reply";
+import type { SessionEnd, SessionStart } from "@triolingo/shared/session";
+import {
+  assertEvent,
+  assign,
+  type CallbackActorLogic,
+  type EventObject,
+  type PromiseActorLogic,
+  sendTo,
+  setup,
+  type SnapshotFrom,
+} from "xstate";
+
+export type ListenerInput = { flux: SessionStart["flux"]; microphoneId: string | null };
+export type SpeakerInput = { tts: SessionStart["tts"] };
+export type ReplyInput = { sessionId: string; language: LanguageCode; request: ReplyRequest };
+
+export type ListenerCommand = { type: "STOP_RECORDING" };
+export type SpeakerCommand =
+  | { type: "SPEAK"; text: string }
+  | { type: "SPEAK_END" }
+  | { type: "CLEAR" };
+
+export type ConversationActors = {
+  createSession: PromiseActorLogic<SessionStart>;
+  listener: CallbackActorLogic<ListenerCommand, ListenerInput>;
+  speaker: CallbackActorLogic<SpeakerCommand, SpeakerInput>;
+  reply: CallbackActorLogic<EventObject, ReplyInput>;
+  interrupt: PromiseActorLogic<void, { sessionId: string; spokenText: string }>;
+  endSession: PromiseActorLogic<SessionEnd, { sessionId: string; recording: Blob }>;
+};
+
+export type ListenerEvent =
+  | { type: "LISTENER_READY" }
+  | { type: "SPEECH_STARTED" }
+  | { type: "SPEECH_UPDATED"; transcript: string }
+  | { type: "TURN_ENDED"; turn: LearnerTurn }
+  | { type: "LISTENER_FAILED"; reason: "microphone" | "connection" }
+  | { type: "RECORDING"; recording: Blob };
+
+export type SpeakerEvent =
+  | { type: "SPEAKER_READY" }
+  | { type: "PLAYBACK_STARTED" }
+  | { type: "PLAYBACK_DONE" }
+  | { type: "SPEECH_CUT"; heardText: string }
+  | { type: "SPEAKER_FAILED" };
+
+export type PartnerReplyEvent =
+  | { type: "REPLY_SENTENCE"; text: string }
+  | { type: "REPLY_DONE" }
+  | { type: "REPLY_FAILED" };
+
+type UserEvent =
+  | { type: "START"; microphoneId: string | null }
+  | { type: "END" }
+  | { type: "HOLD" }
+  | { type: "RELEASE" }
+  | { type: "RETRY" };
+
+type ConversationEvent = UserEvent | ListenerEvent | SpeakerEvent | PartnerReplyEvent;
+
+export type Notice =
+  | "startFailed"
+  | "microphoneFailed"
+  | "listenerFailed"
+  | "speakerFailed"
+  | "replyFailed"
+  | "saveFailed";
+
+const conversationStatuses = [
+  "idle",
+  "starting",
+  "listening",
+  "holding",
+  "thinking",
+  "speaking",
+  "saving",
+  "saveFailed",
+  "ended",
+] as const;
+
+export type ConversationStatus = (typeof conversationStatuses)[number];
+
+type ConversationContext = {
+  session: SessionStart | null;
+  microphoneId: string | null;
+  pending: LearnerTurn[];
+  request: ReplyRequest;
+  learnerText: string;
+  partnerText: string;
+  notice: Notice | null;
+  recording: Blob | null;
+  result: SessionEnd | null;
+};
+
+const types: {
+  context?: ConversationContext;
+  events?: ConversationEvent;
+  tags?: ConversationStatus;
+} = {};
+
+const initialContext: ConversationContext = {
+  session: null,
+  microphoneId: null,
+  pending: [],
+  request: { learnerTurns: [], wrapUp: false },
+  learnerText: "",
+  partnerText: "",
+  notice: null,
+  recording: null,
+  result: null,
+};
+
+function required<T>(value: T | null): T {
+  if (value === null) {
+    throw new Error("The conversation read a value before it was set");
+  }
+  return value;
+}
+
+function withTurn(pending: LearnerTurn[], turn: LearnerTurn): LearnerTurn[] {
+  return turn.text.trim() === "" ? pending : [...pending, turn];
+}
+
+const endOfTurn = [
+  { guard: "nothingPending", target: "listening", actions: "addTurn" },
+  { target: "partnerTurn", actions: "addTurn" },
+] as const;
+
+const dropReply = {
+  target: "#turn.listening",
+  actions: ["clearSpeech", { type: "notify", params: "replyFailed" }],
+} as const;
+
+export function createConversationMachine(actors: ConversationActors) {
+  return setup({
+    types,
+    actors,
+    guards: {
+      partnerSpeaksFirst: ({ context }) => context.session?.firstSpeaker === "partner",
+      nothingPending: ({ context, event }) => {
+        assertEvent(event, "TURN_ENDED");
+        return withTurn(context.pending, event.turn).length === 0;
+      },
+    },
+    actions: {
+      reset: assign(({ event }) => {
+        assertEvent(event, "START");
+        return { ...initialContext, microphoneId: event.microphoneId };
+      }),
+      storeSession: assign((_, session: SessionStart) => ({ session })),
+      notify: assign((_, notice: Notice) => ({ notice })),
+      clearNotice: assign({ notice: null }),
+      clearLearnerText: assign({ learnerText: "" }),
+      showTranscript: assign(({ event }) => {
+        assertEvent(event, "SPEECH_UPDATED");
+        return { learnerText: event.transcript };
+      }),
+      addTurn: assign(({ context, event }) => {
+        assertEvent(event, "TURN_ENDED");
+        return { pending: withTurn(context.pending, event.turn), learnerText: event.turn.text };
+      }),
+      prepareReply: assign(({ context }) => ({
+        request: { learnerTurns: context.pending, wrapUp: false },
+        pending: [],
+        partnerText: "",
+      })),
+      speak: sendTo("speaker", ({ event }) => {
+        assertEvent(event, "REPLY_SENTENCE");
+        return { type: "SPEAK", text: event.text } satisfies SpeakerCommand;
+      }),
+      showSentence: assign(({ context, event }) => {
+        assertEvent(event, "REPLY_SENTENCE");
+        return { partnerText: `${context.partnerText} ${event.text}`.trimStart() };
+      }),
+      finishSpeaking: sendTo("speaker", { type: "SPEAK_END" } satisfies SpeakerCommand),
+      clearSpeech: sendTo("speaker", { type: "CLEAR" } satisfies SpeakerCommand),
+      stopRecording: sendTo("listener", { type: "STOP_RECORDING" } satisfies ListenerCommand),
+      storeRecording: assign(({ event }) => {
+        assertEvent(event, "RECORDING");
+        return { recording: event.recording };
+      }),
+      storeResult: assign((_, result: SessionEnd) => ({ result })),
+    },
+    delays: {
+      replyTimeout: 20_000,
+      recordingTimeout: 5_000,
+    },
+  }).createMachine({
+    id: "conversation",
+    context: initialContext,
+    initial: "idle",
+    states: {
+      idle: {
+        tags: "idle",
+        on: { START: "preparing" },
+      },
+      preparing: {
+        tags: "starting",
+        entry: "reset",
+        invoke: {
+          src: "createSession",
+          onDone: {
+            target: "session",
+            actions: { type: "storeSession", params: ({ event }) => event.output },
+          },
+          onError: { target: "idle", actions: { type: "notify", params: "startFailed" } },
+        },
+      },
+      session: {
+        invoke: {
+          src: "listener",
+          id: "listener",
+          input: ({ context }) => ({
+            flux: required(context.session).flux,
+            microphoneId: context.microphoneId,
+          }),
+        },
+        initial: "voice",
+        states: {
+          voice: {
+            invoke: {
+              src: "speaker",
+              id: "speaker",
+              input: ({ context }) => ({ tts: required(context.session).tts }),
+            },
+            on: {
+              LISTENER_FAILED: {
+                target: "ending",
+                actions: {
+                  type: "notify",
+                  params: ({ event }) =>
+                    event.reason === "microphone" ? "microphoneFailed" : "listenerFailed",
+                },
+              },
+              SPEAKER_FAILED: {
+                target: "ending",
+                actions: { type: "notify", params: "speakerFailed" },
+              },
+              END: "ending",
+            },
+            initial: "connecting",
+            states: {
+              connecting: {
+                tags: "starting",
+                type: "parallel",
+                states: {
+                  listener: {
+                    initial: "waiting",
+                    states: {
+                      waiting: { on: { LISTENER_READY: "ready" } },
+                      ready: { type: "final" },
+                    },
+                  },
+                  speaker: {
+                    initial: "waiting",
+                    states: {
+                      waiting: { on: { SPEAKER_READY: "ready" } },
+                      ready: { type: "final" },
+                    },
+                  },
+                },
+                onDone: "talk",
+              },
+              talk: {
+                type: "parallel",
+                states: {
+                  turn: {
+                    id: "turn",
+                    initial: "opening",
+                    on: {
+                      SPEECH_STARTED: { actions: ["clearLearnerText", "clearNotice"] },
+                      SPEECH_UPDATED: { actions: "showTranscript" },
+                    },
+                    states: {
+                      opening: {
+                        always: [
+                          { guard: "partnerSpeaksFirst", target: "partnerTurn" },
+                          { target: "listening" },
+                        ],
+                      },
+                      listening: {
+                        tags: "listening",
+                        on: {
+                          SPEECH_STARTED: {
+                            target: "userSpeaking",
+                            actions: ["clearLearnerText", "clearNotice"],
+                          },
+                          SPEECH_UPDATED: { target: "userSpeaking", actions: "showTranscript" },
+                          TURN_ENDED: endOfTurn,
+                        },
+                      },
+                      userSpeaking: {
+                        tags: "listening",
+                        on: { TURN_ENDED: endOfTurn },
+                      },
+                      partnerTurn: {
+                        entry: "prepareReply",
+                        invoke: {
+                          src: "reply",
+                          input: ({ context }) => {
+                            const session = required(context.session);
+                            return {
+                              sessionId: session.id,
+                              language: session.practiceLanguage,
+                              request: context.request,
+                            };
+                          },
+                        },
+                        on: {
+                          REPLY_SENTENCE: { actions: ["speak", "showSentence"] },
+                          REPLY_DONE: { actions: "finishSpeaking" },
+                          PLAYBACK_DONE: "listening",
+                          REPLY_FAILED: dropReply,
+                          TURN_ENDED: { actions: "addTurn" },
+                        },
+                        initial: "thinking",
+                        states: {
+                          thinking: {
+                            tags: "thinking",
+                            on: { PLAYBACK_STARTED: "speaking" },
+                            after: { replyTimeout: dropReply },
+                          },
+                          speaking: {
+                            tags: "speaking",
+                          },
+                        },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+          ending: {
+            tags: "saving",
+            entry: "stopRecording",
+            on: {
+              RECORDING: { target: "#conversation.uploading", actions: "storeRecording" },
+            },
+            after: {
+              recordingTimeout: {
+                target: "#conversation.idle",
+                actions: { type: "notify", params: "saveFailed" },
+              },
+            },
+          },
+        },
+      },
+      uploading: {
+        tags: "saving",
+        invoke: {
+          src: "endSession",
+          input: ({ context }) => ({
+            sessionId: required(context.session).id,
+            recording: required(context.recording),
+          }),
+          onDone: {
+            target: "ended",
+            actions: { type: "storeResult", params: ({ event }) => event.output },
+          },
+          onError: "uploadFailed",
+        },
+      },
+      uploadFailed: {
+        tags: "saveFailed",
+        on: { RETRY: "uploading", START: "preparing" },
+      },
+      ended: {
+        tags: "ended",
+        on: { START: "preparing" },
+      },
+    },
+  });
+}
+
+export function conversationStatus(
+  snapshot: SnapshotFrom<ReturnType<typeof createConversationMachine>>,
+): ConversationStatus {
+  return conversationStatuses.find((status) => snapshot.hasTag(status)) ?? "idle";
+}

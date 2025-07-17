@@ -1,0 +1,359 @@
+import type { LearnerTurn } from "@triolingo/shared/reply";
+import type { SessionStart } from "@triolingo/shared/session";
+import { expect, test } from "vitest";
+import {
+  createActor,
+  type EventObject,
+  fromCallback,
+  fromPromise,
+  SimulatedClock,
+  waitFor,
+} from "xstate";
+import {
+  type ConversationActors,
+  conversationStatus,
+  createConversationMachine,
+  type ListenerCommand,
+  type ListenerInput,
+  type Notice,
+  type ReplyInput,
+  type SpeakerCommand,
+  type SpeakerInput,
+} from "./machine";
+
+const session: SessionStart = {
+  id: "3b0f6c2e-9d4a-4e71-8c5b-2f7a1d9e6b40",
+  practiceLanguage: "es",
+  flux: {
+    model: "flux-general-multi",
+    languageHint: "es",
+    eotThreshold: 0.8,
+    eotTimeoutMs: 7000,
+  },
+  tts: { voice: "aura-2-diana-es", speed: 1 },
+  sessionMinutes: 10,
+  firstSpeaker: "learner",
+  partnerName: "Alex",
+};
+
+const partnerFirst: SessionStart = { ...session, firstSpeaker: "partner" };
+
+const recording = new Blob([new Uint8Array(44)], { type: "audio/wav" });
+
+function turn(text: string, endMs: number): LearnerTurn {
+  return { text, atMs: endMs, startMs: endMs - 1500, endMs, trigger: "model" };
+}
+
+const order = turn("Quisiera un café con leche.", 4200);
+const backchannel = turn("Ajá.", 7600);
+const followUp = turn("Y también un cruasán, por favor.", 11800);
+
+function fakeCallback<TCommand extends EventObject, TInput>() {
+  const calls: { inputs: TInput[]; commands: TCommand[]; stopped: number } = {
+    inputs: [],
+    commands: [],
+    stopped: 0,
+  };
+  const logic = fromCallback<TCommand, TInput>(({ input, receive }) => {
+    calls.inputs.push(input);
+    receive((command) => {
+      calls.commands.push(command);
+    });
+    return () => {
+      calls.stopped += 1;
+    };
+  });
+  return { calls, logic };
+}
+
+function start(actors: Partial<ConversationActors> = {}) {
+  const listener = fakeCallback<ListenerCommand, ListenerInput>();
+  const speaker = fakeCallback<SpeakerCommand, SpeakerInput>();
+  const reply = fakeCallback<EventObject, ReplyInput>();
+  const uploads: { sessionId: string; recording: Blob }[] = [];
+  const clock = new SimulatedClock();
+  const actor = createActor(
+    createConversationMachine({
+      createSession: fromPromise(async () => session),
+      listener: listener.logic,
+      speaker: speaker.logic,
+      reply: reply.logic,
+      interrupt: fromPromise(async () => {}),
+      endSession: fromPromise(async ({ input }) => {
+        uploads.push(input);
+        return { kept: true };
+      }),
+      ...actors,
+    }),
+    { clock },
+  ).start();
+  actor.send({ type: "START", microphoneId: "usb-mic" });
+  return {
+    actor,
+    clock,
+    listener: listener.calls,
+    speaker: speaker.calls,
+    reply: reply.calls,
+    uploads,
+    status: () => conversationStatus(actor.getSnapshot()),
+    context: () => actor.getSnapshot().context,
+    sessionCreated: () => waitFor(actor, (snapshot) => snapshot.context.session !== null),
+    doneSaving: () => waitFor(actor, (snapshot) => conversationStatus(snapshot) !== "saving"),
+  };
+}
+
+async function startTalking(actors?: Partial<ConversationActors>) {
+  const conversation = start(actors);
+  await conversation.sessionCreated();
+  conversation.actor.send({ type: "LISTENER_READY" });
+  conversation.actor.send({ type: "SPEAKER_READY" });
+  return conversation;
+}
+
+function sentTurns(reply: { inputs: ReplyInput[] }): LearnerTurn[][] {
+  return reply.inputs.map(({ request }) => request.learnerTurns);
+}
+
+test.each([
+  ["SPEAKER_READY", "LISTENER_READY"],
+  ["LISTENER_READY", "SPEAKER_READY"],
+] as const)(
+  "with the partner first, the first reply waits for %s and %s",
+  async (first, second) => {
+    const { actor, listener, speaker, reply, status, sessionCreated } = start({
+      createSession: fromPromise(async () => partnerFirst),
+    });
+    expect(status()).toBe("starting");
+
+    await sessionCreated();
+    expect(listener.inputs).toEqual([{ flux: session.flux, microphoneId: "usb-mic" }]);
+    expect(speaker.inputs).toEqual([{ tts: session.tts }]);
+
+    actor.send({ type: first });
+    expect(status()).toBe("starting");
+    expect(reply.inputs).toEqual([]);
+
+    actor.send({ type: second });
+    expect(reply.inputs).toEqual([
+      { sessionId: session.id, language: "es", request: { learnerTurns: [], wrapUp: false } },
+    ]);
+    expect(status()).toBe("thinking");
+  },
+);
+
+test("the learner's turn is sent and the reply is spoken sentence by sentence", async () => {
+  const { actor, clock, speaker, reply, status, context } = await startTalking();
+  expect(status()).toBe("listening");
+
+  actor.send({ type: "SPEECH_STARTED" });
+  actor.send({ type: "SPEECH_UPDATED", transcript: "Quisiera un café" });
+  expect(context().learnerText).toBe("Quisiera un café");
+  expect(status()).toBe("listening");
+
+  actor.send({ type: "TURN_ENDED", turn: order });
+  expect(reply.inputs).toEqual([
+    { sessionId: session.id, language: "es", request: { learnerTurns: [order], wrapUp: false } },
+  ]);
+  expect(context().learnerText).toBe(order.text);
+  expect(status()).toBe("thinking");
+
+  actor.send({ type: "REPLY_SENTENCE", text: "¡Claro!" });
+  actor.send({ type: "PLAYBACK_STARTED" });
+  expect(status()).toBe("speaking");
+  actor.send({ type: "REPLY_SENTENCE", text: "¿De qué tamaño lo quieres?" });
+  expect(context().partnerText).toBe("¡Claro! ¿De qué tamaño lo quieres?");
+
+  actor.send({ type: "REPLY_DONE" });
+  expect(speaker.commands).toEqual([
+    { type: "SPEAK", text: "¡Claro!" },
+    { type: "SPEAK", text: "¿De qué tamaño lo quieres?" },
+    { type: "SPEAK_END" },
+  ]);
+
+  clock.increment(30_000);
+  expect(status()).toBe("speaking");
+  actor.send({ type: "PLAYBACK_DONE" });
+  expect(status()).toBe("listening");
+});
+
+test.each(["", "  "])("a turn with the text %j sends nothing and keeps listening", async (text) => {
+  const { actor, reply, status } = await startTalking();
+  actor.send({ type: "SPEECH_STARTED" });
+  actor.send({ type: "TURN_ENDED", turn: turn(text, 2400) });
+  expect(status()).toBe("listening");
+  expect(reply.inputs).toEqual([]);
+
+  actor.send({ type: "TURN_ENDED", turn: order });
+  expect(sentTurns(reply)).toEqual([[order]]);
+});
+
+test("a backchannel during the reply goes out with the next turn, in order", async () => {
+  const { actor, reply, status, context } = await startTalking();
+  actor.send({ type: "TURN_ENDED", turn: order });
+  actor.send({ type: "REPLY_SENTENCE", text: "¡Claro!" });
+  actor.send({ type: "PLAYBACK_STARTED" });
+  actor.send({ type: "SPEECH_STARTED" });
+  expect(context().learnerText).toBe("");
+  actor.send({ type: "SPEECH_UPDATED", transcript: "Ajá" });
+  expect(context().learnerText).toBe("Ajá");
+  actor.send({ type: "TURN_ENDED", turn: backchannel });
+  expect(status()).toBe("speaking");
+  expect(reply.inputs).toHaveLength(1);
+
+  actor.send({ type: "REPLY_DONE" });
+  actor.send({ type: "PLAYBACK_DONE" });
+  actor.send({ type: "TURN_ENDED", turn: followUp });
+  expect(sentTurns(reply)).toEqual([[order], [backchannel, followUp]]);
+  expect(context().partnerText).toBe("");
+});
+
+test("a failed reply clears the voice and shows a notice until the learner speaks again", async () => {
+  const { actor, speaker, reply, status, context } = await startTalking();
+  actor.send({ type: "TURN_ENDED", turn: order });
+  actor.send({ type: "REPLY_SENTENCE", text: "¡Claro!" });
+  actor.send({ type: "REPLY_FAILED" });
+  expect(status()).toBe("listening");
+  expect(speaker.commands).toEqual([{ type: "SPEAK", text: "¡Claro!" }, { type: "CLEAR" }]);
+  expect(reply.stopped).toBe(1);
+  expect(context().notice).toBe("replyFailed");
+
+  actor.send({ type: "SPEECH_STARTED" });
+  expect(context()).toMatchObject({ notice: null, learnerText: "" });
+});
+
+test("a reply that doesn't start playing within 20 s is dropped the same way", async () => {
+  const { actor, clock, speaker, reply, status, context } = await startTalking();
+  actor.send({ type: "TURN_ENDED", turn: order });
+  clock.increment(19_999);
+  expect(status()).toBe("thinking");
+
+  clock.increment(1);
+  expect(status()).toBe("listening");
+  expect(speaker.commands).toEqual([{ type: "CLEAR" }]);
+  expect(reply.stopped).toBe(1);
+  expect(context().notice).toBe("replyFailed");
+});
+
+test("END stops the voice and the reply and uploads the session's recording", async () => {
+  const { actor, listener, speaker, reply, uploads, status, context, doneSaving } =
+    await startTalking();
+  actor.send({ type: "TURN_ENDED", turn: order });
+  actor.send({ type: "END" });
+  expect(status()).toBe("saving");
+  expect(listener.commands).toEqual([{ type: "STOP_RECORDING" }]);
+  expect(speaker.stopped).toBe(1);
+  expect(reply.stopped).toBe(1);
+  expect(listener.stopped).toBe(0);
+
+  actor.send({ type: "RECORDING", recording });
+  await doneSaving();
+  expect(status()).toBe("ended");
+  expect(uploads).toEqual([{ sessionId: session.id, recording }]);
+  expect(uploads[0]?.recording).toBe(recording);
+  expect(context().result).toEqual({ kept: true });
+  expect(listener.stopped).toBe(1);
+});
+
+test("a failed upload can be retried with the same recording", async () => {
+  const uploaded: Blob[] = [];
+  const { actor, status, doneSaving } = await startTalking({
+    endSession: fromPromise(async ({ input }) => {
+      uploaded.push(input.recording);
+      if (uploaded.length === 1) {
+        throw new Error("Network error");
+      }
+      return { kept: true };
+    }),
+  });
+  actor.send({ type: "END" });
+  actor.send({ type: "RECORDING", recording });
+  await doneSaving();
+  expect(status()).toBe("saveFailed");
+
+  actor.send({ type: "RETRY" });
+  expect(status()).toBe("saving");
+  await doneSaving();
+  expect(status()).toBe("ended");
+  expect(uploaded).toHaveLength(2);
+  expect(uploaded[1]).toBe(recording);
+});
+
+test("a session that can't be created goes back to idle with a notice", async () => {
+  const { actor, listener, status, context } = start({
+    createSession: fromPromise(() => Promise.reject(new Error("Network error"))),
+  });
+  await waitFor(actor, (snapshot) => conversationStatus(snapshot) !== "starting");
+  expect(status()).toBe("idle");
+  expect(context().notice).toBe("startFailed");
+  expect(listener.inputs).toEqual([]);
+});
+
+test.each<["microphone" | "connection", Notice]>([
+  ["microphone", "microphoneFailed"],
+  ["connection", "listenerFailed"],
+])("a %s failure while connecting still saves the session", async (reason, notice) => {
+  const { actor, listener, uploads, status, context, sessionCreated, doneSaving } = start();
+  await sessionCreated();
+  actor.send({ type: "LISTENER_FAILED", reason });
+  expect(status()).toBe("saving");
+  expect(listener.commands).toEqual([{ type: "STOP_RECORDING" }]);
+
+  actor.send({ type: "RECORDING", recording });
+  await doneSaving();
+  expect(status()).toBe("ended");
+  expect(uploads).toHaveLength(1);
+  expect(context().notice).toBe(notice);
+});
+
+test("a voice failure while talking ends the session with a notice", async () => {
+  const { actor, listener, speaker, status, context } = await startTalking();
+  actor.send({ type: "SPEAKER_FAILED" });
+  expect(status()).toBe("saving");
+  expect(listener.commands).toEqual([{ type: "STOP_RECORDING" }]);
+  expect(speaker.stopped).toBe(1);
+  expect(context().notice).toBe("speakerFailed");
+});
+
+test("without a recording 5 s after ending, the session goes back to idle with a notice", async () => {
+  const { actor, clock, listener, uploads, status, context } = await startTalking();
+  actor.send({ type: "END" });
+  clock.increment(4_999);
+  expect(status()).toBe("saving");
+
+  clock.increment(1);
+  expect(status()).toBe("idle");
+  expect(context().notice).toBe("saveFailed");
+  expect(listener.stopped).toBe(1);
+  expect(uploads).toEqual([]);
+});
+
+test("START after the end begins a new session from a fresh context", async () => {
+  const { actor, listener, status, context, sessionCreated, doneSaving } = await startTalking();
+  actor.send({ type: "TURN_ENDED", turn: order });
+  actor.send({ type: "REPLY_SENTENCE", text: "¡Claro!" });
+  actor.send({ type: "TURN_ENDED", turn: backchannel });
+  actor.send({ type: "SPEAKER_FAILED" });
+  actor.send({ type: "RECORDING", recording });
+  await doneSaving();
+  expect(status()).toBe("ended");
+
+  actor.send({ type: "START", microphoneId: "headset" });
+  expect(status()).toBe("starting");
+  expect(context()).toEqual({
+    session: null,
+    microphoneId: "headset",
+    pending: [],
+    request: { learnerTurns: [], wrapUp: false },
+    learnerText: "",
+    partnerText: "",
+    notice: null,
+    recording: null,
+    result: null,
+  });
+
+  await sessionCreated();
+  expect(listener.inputs).toEqual([
+    { flux: session.flux, microphoneId: "usb-mic" },
+    { flux: session.flux, microphoneId: "headset" },
+  ]);
+});

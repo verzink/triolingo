@@ -10,6 +10,7 @@ import {
   sendTo,
   setup,
   type SnapshotFrom,
+  stateIn,
 } from "xstate";
 
 export type ListenerInput = { flux: SessionStart["flux"]; microphoneId: string | null };
@@ -71,10 +72,10 @@ export type Notice =
 const conversationStatuses = [
   "idle",
   "starting",
-  "listening",
-  "holding",
   "thinking",
   "speaking",
+  "holding",
+  "listening",
   "saving",
   "saveFailed",
   "ended",
@@ -124,6 +125,7 @@ function withTurn(pending: LearnerTurn[], turn: LearnerTurn): LearnerTurn[] {
 }
 
 const endOfTurn = [
+  { guard: "held", target: "listening", actions: "addTurn" },
   { guard: "nothingPending", target: "listening", actions: "addTurn" },
   { target: "partnerTurn", actions: "addTurn" },
 ] as const;
@@ -139,6 +141,8 @@ export function createConversationMachine(actors: ConversationActors) {
     actors,
     guards: {
       partnerSpeaksFirst: ({ context }) => context.session?.firstSpeaker === "partner",
+      held: stateIn("#hold.held"),
+      turnsPending: ({ context }) => context.pending.length > 0,
       nothingPending: ({ context, event }) => {
         assertEvent(event, "TURN_ENDED");
         return withTurn(context.pending, event.turn).length === 0;
@@ -289,6 +293,7 @@ export function createConversationMachine(actors: ConversationActors) {
                           },
                           SPEECH_UPDATED: { target: "userSpeaking", actions: "showTranscript" },
                           TURN_ENDED: endOfTurn,
+                          RELEASE: { guard: "turnsPending", target: "partnerTurn" },
                         },
                       },
                       userSpeaking: {
@@ -327,6 +332,14 @@ export function createConversationMachine(actors: ConversationActors) {
                           },
                         },
                       },
+                    },
+                  },
+                  hold: {
+                    id: "hold",
+                    initial: "released",
+                    states: {
+                      released: { on: { HOLD: "held" } },
+                      held: { tags: "holding", on: { RELEASE: "released" } },
                     },
                   },
                 },

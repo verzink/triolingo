@@ -357,3 +357,32 @@ test("START after the end begins a new session from a fresh context", async () =
     { flux: session.flux, microphoneId: "headset" },
   ]);
 });
+
+test("turns that end while Space is held wait for its release and go out together", async () => {
+  const { actor, reply, status } = await startTalking();
+  actor.send({ type: "HOLD" });
+  expect(status()).toBe("holding");
+
+  actor.send({ type: "SPEECH_STARTED" });
+  expect(status()).toBe("holding");
+  actor.send({ type: "TURN_ENDED", turn: order });
+  actor.send({ type: "SPEECH_STARTED" });
+  actor.send({ type: "TURN_ENDED", turn: followUp });
+  expect(status()).toBe("holding");
+  expect(reply.inputs).toEqual([]);
+
+  actor.send({ type: "RELEASE" });
+  expect(sentTurns(reply)).toEqual([[order, followUp]]);
+  expect(status()).toBe("thinking");
+
+  actor.send({ type: "HOLD" });
+  expect(status()).toBe("thinking");
+  actor.send({ type: "PLAYBACK_STARTED" });
+  expect(status()).toBe("speaking");
+  actor.send({ type: "PLAYBACK_DONE" });
+  expect(status()).toBe("holding");
+
+  actor.send({ type: "RELEASE" });
+  expect(status()).toBe("listening");
+  expect(reply.inputs).toHaveLength(1);
+});

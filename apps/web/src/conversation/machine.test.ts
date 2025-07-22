@@ -47,6 +47,8 @@ function turn(text: string, endMs: number): LearnerTurn {
 const order = turn("Quisiera un café con leche.", 4200);
 const backchannel = turn("Ajá.", 7600);
 const followUp = turn("Y también un cruasán, por favor.", 11800);
+const trailing = turn("Quisiera un café y", 4200);
+const continuation = turn("un cruasán, por favor.", 6400);
 
 function fakeCallback<TCommand extends EventObject, TInput>() {
   const calls: { inputs: TInput[]; commands: TCommand[]; stopped: number } = {
@@ -385,4 +387,47 @@ test("turns that end while Space is held wait for its release and go out togethe
   actor.send({ type: "RELEASE" });
   expect(status()).toBe("listening");
   expect(reply.inputs).toHaveLength(1);
+});
+
+test("a turn that trails off gets its reply after a 2 s pause", async () => {
+  const { actor, clock, reply, status } = await startTalking();
+  actor.send({ type: "TURN_ENDED", turn: trailing });
+  expect(status()).toBe("listening");
+  clock.increment(1_999);
+  expect(reply.inputs).toEqual([]);
+
+  clock.increment(1);
+  expect(sentTurns(reply)).toEqual([[trailing]]);
+  expect(status()).toBe("thinking");
+});
+
+test.each([
+  { type: "SPEECH_STARTED" },
+  { type: "SPEECH_UPDATED", transcript: "un cruasán" },
+] as const)("$type during the pause lets the learner finish the turn", async (event) => {
+  const { actor, clock, reply } = await startTalking();
+  actor.send({ type: "TURN_ENDED", turn: trailing });
+  clock.increment(1_500);
+  actor.send(event);
+  clock.increment(5_000);
+  expect(reply.inputs).toEqual([]);
+
+  actor.send({ type: "TURN_ENDED", turn: continuation });
+  expect(sentTurns(reply)).toEqual([[trailing, continuation]]);
+});
+
+test.each([
+  ["before", [{ type: "HOLD" }, { type: "TURN_ENDED", turn: trailing }]],
+  ["after", [{ type: "TURN_ENDED", turn: trailing }, { type: "HOLD" }]],
+] as const)("Space held %s a turn trails off keeps its reply until release", async (_, events) => {
+  const { actor, clock, reply, status } = await startTalking();
+  for (const event of events) {
+    actor.send(event);
+  }
+  clock.increment(10_000);
+  expect(status()).toBe("holding");
+  expect(reply.inputs).toEqual([]);
+
+  actor.send({ type: "RELEASE" });
+  expect(sentTurns(reply)).toEqual([[trailing]]);
 });

@@ -12,6 +12,7 @@ import {
   type SnapshotFrom,
   stateIn,
 } from "xstate";
+import { soundsUnfinished } from "./unfinished";
 
 export type ListenerInput = { flux: SessionStart["flux"]; microphoneId: string | null };
 export type SpeakerInput = { tts: SessionStart["tts"] };
@@ -127,8 +128,15 @@ function withTurn(pending: LearnerTurn[], turn: LearnerTurn): LearnerTurn[] {
 const endOfTurn = [
   { guard: "held", target: "listening", actions: "addTurn" },
   { guard: "nothingPending", target: "listening", actions: "addTurn" },
+  { guard: "lastTurnUnfinished", target: "lingering", actions: "addTurn" },
   { target: "partnerTurn", actions: "addTurn" },
 ] as const;
+
+const learnerSpeech = {
+  SPEECH_STARTED: { target: "userSpeaking", actions: ["clearLearnerText", "clearNotice"] },
+  SPEECH_UPDATED: { target: "userSpeaking", actions: "showTranscript" },
+  TURN_ENDED: endOfTurn,
+} as const;
 
 const dropReply = {
   target: "#turn.listening",
@@ -146,6 +154,14 @@ export function createConversationMachine(actors: ConversationActors) {
       nothingPending: ({ context, event }) => {
         assertEvent(event, "TURN_ENDED");
         return withTurn(context.pending, event.turn).length === 0;
+      },
+      lastTurnUnfinished: ({ context, event }) => {
+        assertEvent(event, "TURN_ENDED");
+        const last = withTurn(context.pending, event.turn).at(-1);
+        return (
+          last !== undefined &&
+          soundsUnfinished(last.text, required(context.session).practiceLanguage)
+        );
       },
     },
     actions: {
@@ -188,6 +204,7 @@ export function createConversationMachine(actors: ConversationActors) {
       storeResult: assign((_, result: SessionEnd) => ({ result })),
     },
     delays: {
+      lingerTime: 2_000,
       replyTimeout: 20_000,
       recordingTimeout: 5_000,
     },
@@ -287,18 +304,18 @@ export function createConversationMachine(actors: ConversationActors) {
                       listening: {
                         tags: "listening",
                         on: {
-                          SPEECH_STARTED: {
-                            target: "userSpeaking",
-                            actions: ["clearLearnerText", "clearNotice"],
-                          },
-                          SPEECH_UPDATED: { target: "userSpeaking", actions: "showTranscript" },
-                          TURN_ENDED: endOfTurn,
+                          ...learnerSpeech,
                           RELEASE: { guard: "turnsPending", target: "partnerTurn" },
                         },
                       },
                       userSpeaking: {
                         tags: "listening",
                         on: { TURN_ENDED: endOfTurn },
+                      },
+                      lingering: {
+                        tags: "listening",
+                        on: { ...learnerSpeech, HOLD: "listening" },
+                        after: { lingerTime: "partnerTurn" },
                       },
                       partnerTurn: {
                         entry: "prepareReply",

@@ -91,6 +91,7 @@ type ConversationContext = {
   request: ReplyRequest;
   learnerText: string;
   partnerText: string;
+  heardText: string | null;
   notice: Notice | null;
   recording: Blob | null;
   result: SessionEnd | null;
@@ -109,6 +110,7 @@ const initialContext: ConversationContext = {
   request: { learnerTurns: [], wrapUp: false },
   learnerText: "",
   partnerText: "",
+  heardText: null,
   notice: null,
   recording: null,
   result: null,
@@ -163,6 +165,11 @@ export function createConversationMachine(actors: ConversationActors) {
           soundsUnfinished(last.text, required(context.session).practiceLanguage)
         );
       },
+      bargesIn: ({ event }) => {
+        assertEvent(event, "SPEECH_UPDATED");
+        return event.transcript.trim().split(/\s+/).length >= 2;
+      },
+      cutUnreported: ({ context }) => context.heardText !== null,
     },
     actions: {
       reset: assign(({ event }) => {
@@ -196,6 +203,11 @@ export function createConversationMachine(actors: ConversationActors) {
       }),
       finishSpeaking: sendTo("speaker", { type: "SPEAK_END" } satisfies SpeakerCommand),
       clearSpeech: sendTo("speaker", { type: "CLEAR" } satisfies SpeakerCommand),
+      storeHeardText: assign(({ event }) => {
+        assertEvent(event, "SPEECH_CUT");
+        return { heardText: event.heardText };
+      }),
+      clearHeardText: assign({ heardText: null }),
       stopRecording: sendTo("listener", { type: "STOP_RECORDING" } satisfies ListenerCommand),
       storeRecording: assign(({ event }) => {
         assertEvent(event, "RECORDING");
@@ -286,6 +298,7 @@ export function createConversationMachine(actors: ConversationActors) {
               },
               talk: {
                 type: "parallel",
+                on: { SPEECH_CUT: { actions: "storeHeardText" } },
                 states: {
                   turn: {
                     id: "turn",
@@ -318,18 +331,6 @@ export function createConversationMachine(actors: ConversationActors) {
                         after: { lingerTime: "partnerTurn" },
                       },
                       partnerTurn: {
-                        entry: "prepareReply",
-                        invoke: {
-                          src: "reply",
-                          input: ({ context }) => {
-                            const session = required(context.session);
-                            return {
-                              sessionId: session.id,
-                              language: session.practiceLanguage,
-                              request: context.request,
-                            };
-                          },
-                        },
                         on: {
                           REPLY_SENTENCE: { actions: ["speak", "showSentence"] },
                           REPLY_DONE: { actions: "finishSpeaking" },
@@ -337,15 +338,58 @@ export function createConversationMachine(actors: ConversationActors) {
                           REPLY_FAILED: dropReply,
                           TURN_ENDED: { actions: "addTurn" },
                         },
-                        initial: "thinking",
+                        initial: "opening",
                         states: {
-                          thinking: {
-                            tags: "thinking",
-                            on: { PLAYBACK_STARTED: "speaking" },
-                            after: { replyTimeout: dropReply },
+                          opening: {
+                            always: [
+                              { guard: "cutUnreported", target: "reporting" },
+                              { target: "replying" },
+                            ],
                           },
-                          speaking: {
-                            tags: "speaking",
+                          reporting: {
+                            tags: "thinking",
+                            exit: "clearHeardText",
+                            invoke: {
+                              src: "interrupt",
+                              input: ({ context }) => ({
+                                sessionId: required(context.session).id,
+                                spokenText: required(context.heardText),
+                              }),
+                              onDone: "replying",
+                              onError: "replying",
+                            },
+                          },
+                          replying: {
+                            entry: "prepareReply",
+                            invoke: {
+                              src: "reply",
+                              input: ({ context }) => {
+                                const session = required(context.session);
+                                return {
+                                  sessionId: session.id,
+                                  language: session.practiceLanguage,
+                                  request: context.request,
+                                };
+                              },
+                            },
+                            on: {
+                              SPEECH_UPDATED: {
+                                guard: "bargesIn",
+                                target: "#turn.userSpeaking",
+                                actions: ["clearSpeech", "showTranscript"],
+                              },
+                            },
+                            initial: "thinking",
+                            states: {
+                              thinking: {
+                                tags: "thinking",
+                                on: { PLAYBACK_STARTED: "speaking" },
+                                after: { replyTimeout: dropReply },
+                              },
+                              speaking: {
+                                tags: "speaking",
+                              },
+                            },
                           },
                         },
                       },

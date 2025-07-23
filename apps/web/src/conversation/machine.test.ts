@@ -49,6 +49,7 @@ const backchannel = turn("Ajá.", 7600);
 const followUp = turn("Y también un cruasán, por favor.", 11800);
 const trailing = turn("Quisiera un café y", 4200);
 const continuation = turn("un cruasán, por favor.", 6400);
+const correction = turn("Espera, mejor un té.", 9800);
 
 function fakeCallback<TCommand extends EventObject, TInput>() {
   const calls: { inputs: TInput[]; commands: TCommand[]; stopped: number } = {
@@ -72,6 +73,7 @@ function start(actors: Partial<ConversationActors> = {}) {
   const listener = fakeCallback<ListenerCommand, ListenerInput>();
   const speaker = fakeCallback<SpeakerCommand, SpeakerInput>();
   const reply = fakeCallback<EventObject, ReplyInput>();
+  const interrupts: { sessionId: string; spokenText: string }[] = [];
   const uploads: { sessionId: string; recording: Blob }[] = [];
   const clock = new SimulatedClock();
   const actor = createActor(
@@ -80,7 +82,9 @@ function start(actors: Partial<ConversationActors> = {}) {
       listener: listener.logic,
       speaker: speaker.logic,
       reply: reply.logic,
-      interrupt: fromPromise(async () => {}),
+      interrupt: fromPromise(async ({ input }) => {
+        interrupts.push(input);
+      }),
       endSession: fromPromise(async ({ input }) => {
         uploads.push(input);
         return { kept: true };
@@ -96,6 +100,7 @@ function start(actors: Partial<ConversationActors> = {}) {
     listener: listener.calls,
     speaker: speaker.calls,
     reply: reply.calls,
+    interrupts,
     uploads,
     status: () => conversationStatus(actor.getSnapshot()),
     context: () => actor.getSnapshot().context,
@@ -348,6 +353,7 @@ test("START after the end begins a new session from a fresh context", async () =
     request: { learnerTurns: [], wrapUp: false },
     learnerText: "",
     partnerText: "",
+    heardText: null,
     notice: null,
     recording: null,
     result: null,
@@ -430,4 +436,77 @@ test.each([
 
   actor.send({ type: "RELEASE" });
   expect(sentTurns(reply)).toEqual([[trailing]]);
+});
+
+test("two words from the learner cut the partner off and the cut is reported before the next reply", async () => {
+  const { actor, speaker, reply, interrupts, status, context } = await startTalking();
+  actor.send({ type: "TURN_ENDED", turn: order });
+  actor.send({ type: "REPLY_SENTENCE", text: "¡Claro!" });
+  actor.send({ type: "PLAYBACK_STARTED" });
+  actor.send({ type: "REPLY_SENTENCE", text: "¿De qué tamaño lo quieres?" });
+
+  actor.send({ type: "SPEECH_STARTED" });
+  actor.send({ type: "SPEECH_UPDATED", transcript: "Espera" });
+  expect(status()).toBe("speaking");
+  expect(context().learnerText).toBe("Espera");
+  expect(reply.stopped).toBe(0);
+
+  actor.send({ type: "SPEECH_UPDATED", transcript: "Espera, mejor" });
+  expect(status()).toBe("listening");
+  expect(context().learnerText).toBe("Espera, mejor");
+  expect(speaker.commands).toEqual([
+    { type: "SPEAK", text: "¡Claro!" },
+    { type: "SPEAK", text: "¿De qué tamaño lo quieres?" },
+    { type: "CLEAR" },
+  ]);
+  expect(reply.stopped).toBe(1);
+
+  actor.send({ type: "SPEECH_CUT", heardText: "¡Claro! ¿De qué" });
+  actor.send({ type: "TURN_ENDED", turn: correction });
+  actor.send({ type: "SPEECH_UPDATED", transcript: "Y también" });
+  expect(interrupts).toEqual([{ sessionId: session.id, spokenText: "¡Claro! ¿De qué" }]);
+  expect(status()).toBe("thinking");
+  expect(reply.inputs).toHaveLength(1);
+
+  await waitFor(actor, () => reply.inputs.length === 2);
+  expect(sentTurns(reply)).toEqual([[order], [correction]]);
+
+  actor.send({ type: "PLAYBACK_DONE" });
+  actor.send({ type: "TURN_ENDED", turn: followUp });
+  expect(sentTurns(reply)).toEqual([[order], [correction], [followUp]]);
+  expect(interrupts).toHaveLength(1);
+});
+
+test("a cut before any audio is reported as empty", async () => {
+  const { actor, speaker, reply, interrupts, status } = await startTalking();
+  actor.send({ type: "TURN_ENDED", turn: order });
+  actor.send({ type: "SPEECH_UPDATED", transcript: "Espera, mejor" });
+  expect(status()).toBe("listening");
+  expect(speaker.commands).toEqual([{ type: "CLEAR" }]);
+  expect(reply.stopped).toBe(1);
+
+  actor.send({ type: "SPEECH_CUT", heardText: "" });
+  actor.send({ type: "TURN_ENDED", turn: correction });
+  expect(interrupts).toEqual([{ sessionId: session.id, spokenText: "" }]);
+
+  await waitFor(actor, () => reply.inputs.length === 2);
+  expect(sentTurns(reply)).toEqual([[order], [correction]]);
+});
+
+test("the next reply starts even when the cut can't be reported", async () => {
+  const { actor, reply } = await startTalking({
+    interrupt: fromPromise(() => Promise.reject(new Error("Network error"))),
+  });
+  actor.send({ type: "TURN_ENDED", turn: order });
+  actor.send({ type: "REPLY_FAILED" });
+  actor.send({ type: "SPEECH_CUT", heardText: "" });
+  actor.send({ type: "TURN_ENDED", turn: correction });
+  expect(reply.inputs).toHaveLength(1);
+
+  await waitFor(actor, () => reply.inputs.length === 2);
+  expect(sentTurns(reply)).toEqual([[order], [correction]]);
+
+  actor.send({ type: "PLAYBACK_DONE" });
+  actor.send({ type: "TURN_ENDED", turn: followUp });
+  expect(sentTurns(reply)).toEqual([[order], [correction], [followUp]]);
 });

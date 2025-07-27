@@ -1,5 +1,5 @@
 import type { LearnerTurn } from "@triolingo/shared/reply";
-import type { SessionStart } from "@triolingo/shared/session";
+import type { SessionEnd, SessionStart } from "@triolingo/shared/session";
 import { expect, test } from "vitest";
 import {
   createActor,
@@ -38,6 +38,9 @@ const session: SessionStart = {
 
 const partnerFirst: SessionStart = { ...session, firstSpeaker: "partner" };
 
+const fiveMinuteSession: SessionStart = { ...session, sessionMinutes: 5 };
+const fiveMinutes = { createSession: fromPromise(async () => fiveMinuteSession) };
+
 const recording = new Blob([new Uint8Array(44)], { type: "audio/wav" });
 
 function turn(text: string, endMs: number): LearnerTurn {
@@ -69,7 +72,7 @@ function fakeCallback<TCommand extends EventObject, TInput>() {
   return { calls, logic };
 }
 
-function start(actors: Partial<ConversationActors> = {}) {
+function create(actors: Partial<ConversationActors> = {}) {
   const listener = fakeCallback<ListenerCommand, ListenerInput>();
   const speaker = fakeCallback<SpeakerCommand, SpeakerInput>();
   const reply = fakeCallback<EventObject, ReplyInput>();
@@ -93,7 +96,6 @@ function start(actors: Partial<ConversationActors> = {}) {
     }),
     { clock },
   ).start();
-  actor.send({ type: "START", microphoneId: "usb-mic" });
   return {
     actor,
     clock,
@@ -107,6 +109,12 @@ function start(actors: Partial<ConversationActors> = {}) {
     sessionCreated: () => waitFor(actor, (snapshot) => snapshot.context.session !== null),
     doneSaving: () => waitFor(actor, (snapshot) => conversationStatus(snapshot) !== "saving"),
   };
+}
+
+function start(actors?: Partial<ConversationActors>) {
+  const conversation = create(actors);
+  conversation.actor.send({ type: "START", microphoneId: "usb-mic" });
+  return conversation;
 }
 
 async function startTalking(actors?: Partial<ConversationActors>) {
@@ -351,6 +359,7 @@ test("START after the end begins a new session from a fresh context", async () =
     microphoneId: "headset",
     pending: [],
     request: { learnerTurns: [], wrapUp: false },
+    wrapUp: "waiting",
     learnerText: "",
     partnerText: "",
     heardText: null,
@@ -509,4 +518,130 @@ test("the next reply starts even when the cut can't be reported", async () => {
   actor.send({ type: "PLAYBACK_DONE" });
   actor.send({ type: "TURN_ENDED", turn: followUp });
   expect(sentTurns(reply)).toEqual([[order], [correction], [followUp]]);
+});
+
+test("in a 5 minute session only the first reply asked for from 4:15 on wraps up", async () => {
+  const { actor, clock, reply } = await startTalking(fiveMinutes);
+  clock.increment(254_999);
+  actor.send({ type: "TURN_ENDED", turn: order });
+  actor.send({ type: "PLAYBACK_DONE" });
+  clock.increment(1);
+  actor.send({ type: "TURN_ENDED", turn: followUp });
+  actor.send({ type: "PLAYBACK_DONE" });
+  actor.send({ type: "TURN_ENDED", turn: correction });
+  expect(reply.inputs.map(({ request }) => request.wrapUp)).toEqual([false, true, false]);
+});
+
+test("at time-up the session ends right away if the learner is just listening", async () => {
+  const { clock, listener, status } = await startTalking(fiveMinutes);
+  clock.increment(255_000);
+  clock.increment(44_999);
+  expect(status()).toBe("listening");
+  expect(listener.commands).toEqual([]);
+
+  clock.increment(1);
+  expect(status()).toBe("saving");
+  expect(listener.commands).toEqual([{ type: "STOP_RECORDING" }]);
+});
+
+test("at time-up during a reply the session ends once the reply has been played", async () => {
+  const { actor, clock, listener, status } = await startTalking(fiveMinutes);
+  clock.increment(255_000);
+  clock.increment(40_000);
+  actor.send({ type: "TURN_ENDED", turn: order });
+  actor.send({ type: "REPLY_SENTENCE", text: "¡Claro!" });
+  actor.send({ type: "PLAYBACK_STARTED" });
+  clock.increment(5_000);
+  expect(status()).toBe("speaking");
+
+  actor.send({ type: "REPLY_DONE" });
+  actor.send({ type: "PLAYBACK_DONE" });
+  expect(status()).toBe("saving");
+  expect(listener.commands).toEqual([{ type: "STOP_RECORDING" }]);
+});
+
+test("at time-up with Space held the session ends at release", async () => {
+  const { actor, clock, reply, status } = await startTalking(fiveMinutes);
+  actor.send({ type: "HOLD" });
+  clock.increment(255_000);
+  clock.increment(45_000);
+  expect(status()).toBe("holding");
+
+  actor.send({ type: "RELEASE" });
+  expect(status()).toBe("saving");
+  expect(reply.inputs).toEqual([]);
+});
+
+test("a turn held at time-up still gets its reply before the session ends", async () => {
+  const { actor, clock, reply, status } = await startTalking(fiveMinutes);
+  actor.send({ type: "HOLD" });
+  actor.send({ type: "TURN_ENDED", turn: order });
+  clock.increment(255_000);
+  clock.increment(45_000);
+  actor.send({ type: "RELEASE" });
+  expect(sentTurns(reply)).toEqual([[order]]);
+  expect(status()).toBe("thinking");
+
+  actor.send({ type: "PLAYBACK_STARTED" });
+  actor.send({ type: "PLAYBACK_DONE" });
+  expect(status()).toBe("saving");
+});
+
+test("conversationStatus names every step of a session", async () => {
+  let online = false;
+  const { actor, status, sessionCreated, doneSaving } = create({
+    endSession: fromPromise(async (): Promise<SessionEnd> => {
+      if (!online) {
+        throw new Error("Network error");
+      }
+      return { kept: true };
+    }),
+  });
+  expect(status()).toBe("idle");
+
+  actor.send({ type: "START", microphoneId: null });
+  expect(status()).toBe("starting");
+  await sessionCreated();
+  actor.send({ type: "LISTENER_READY" });
+  expect(status()).toBe("starting");
+  actor.send({ type: "SPEAKER_READY" });
+  expect(status()).toBe("listening");
+
+  actor.send({ type: "HOLD" });
+  expect(status()).toBe("holding");
+  actor.send({ type: "SPEECH_STARTED" });
+  expect(status()).toBe("holding");
+  actor.send({ type: "RELEASE" });
+  expect(status()).toBe("listening");
+  actor.send({ type: "TURN_ENDED", turn: trailing });
+  expect(status()).toBe("listening");
+  actor.send({ type: "HOLD" });
+  expect(status()).toBe("holding");
+  actor.send({ type: "RELEASE" });
+  expect(status()).toBe("thinking");
+
+  actor.send({ type: "HOLD" });
+  expect(status()).toBe("thinking");
+  actor.send({ type: "PLAYBACK_STARTED" });
+  expect(status()).toBe("speaking");
+  actor.send({ type: "SPEECH_UPDATED", transcript: "Espera, mejor" });
+  expect(status()).toBe("holding");
+  actor.send({ type: "SPEECH_CUT", heardText: "¡Claro!" });
+  actor.send({ type: "RELEASE" });
+  expect(status()).toBe("listening");
+  actor.send({ type: "TURN_ENDED", turn: correction });
+  expect(status()).toBe("thinking");
+
+  actor.send({ type: "END" });
+  expect(status()).toBe("saving");
+  actor.send({ type: "RECORDING", recording });
+  expect(status()).toBe("saving");
+  await doneSaving();
+  expect(status()).toBe("saveFailed");
+
+  online = true;
+  actor.send({ type: "RETRY" });
+  expect(status()).toBe("saving");
+  await doneSaving();
+  expect(status()).toBe("ended");
 });

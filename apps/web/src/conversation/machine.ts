@@ -2,6 +2,7 @@ import type { LanguageCode } from "@triolingo/shared/languages";
 import type { LearnerTurn, ReplyRequest } from "@triolingo/shared/reply";
 import type { SessionEnd, SessionStart } from "@triolingo/shared/session";
 import {
+  and,
   assertEvent,
   assign,
   type CallbackActorLogic,
@@ -89,6 +90,7 @@ type ConversationContext = {
   microphoneId: string | null;
   pending: LearnerTurn[];
   request: ReplyRequest;
+  wrapUp: "waiting" | "due" | "sent";
   learnerText: string;
   partnerText: string;
   heardText: string | null;
@@ -108,6 +110,7 @@ const initialContext: ConversationContext = {
   microphoneId: null,
   pending: [],
   request: { learnerTurns: [], wrapUp: false },
+  wrapUp: "waiting",
   learnerText: "",
   partnerText: "",
   heardText: null,
@@ -115,6 +118,8 @@ const initialContext: ConversationContext = {
   recording: null,
   result: null,
 };
+
+const wrapUpTime = 45_000;
 
 function required<T>(value: T | null): T {
   if (value === null) {
@@ -170,6 +175,11 @@ export function createConversationMachine(actors: ConversationActors) {
         return event.transcript.trim().split(/\s+/).length >= 2;
       },
       cutUnreported: ({ context }) => context.heardText !== null,
+      timeToEnd: and([
+        stateIn("#clock.timeUp"),
+        stateIn("#turn.listening"),
+        stateIn("#hold.released"),
+      ]),
     },
     actions: {
       reset: assign(({ event }) => {
@@ -188,11 +198,15 @@ export function createConversationMachine(actors: ConversationActors) {
         assertEvent(event, "TURN_ENDED");
         return { pending: withTurn(context.pending, event.turn), learnerText: event.turn.text };
       }),
-      prepareReply: assign(({ context }) => ({
-        request: { learnerTurns: context.pending, wrapUp: false },
-        pending: [],
-        partnerText: "",
-      })),
+      prepareReply: assign(({ context }) => {
+        const due = context.wrapUp === "due";
+        return {
+          request: { learnerTurns: context.pending, wrapUp: due },
+          wrapUp: due ? "sent" : context.wrapUp,
+          pending: [],
+          partnerText: "",
+        };
+      }),
       speak: sendTo("speaker", ({ event }) => {
         assertEvent(event, "REPLY_SENTENCE");
         return { type: "SPEAK", text: event.text } satisfies SpeakerCommand;
@@ -208,6 +222,7 @@ export function createConversationMachine(actors: ConversationActors) {
         return { heardText: event.heardText };
       }),
       clearHeardText: assign({ heardText: null }),
+      markWrapUpDue: assign({ wrapUp: "due" }),
       stopRecording: sendTo("listener", { type: "STOP_RECORDING" } satisfies ListenerCommand),
       storeRecording: assign(({ event }) => {
         assertEvent(event, "RECORDING");
@@ -219,6 +234,8 @@ export function createConversationMachine(actors: ConversationActors) {
       lingerTime: 2_000,
       replyTimeout: 20_000,
       recordingTimeout: 5_000,
+      untilWrapUp: ({ context }) => required(context.session).sessionMinutes * 60_000 - wrapUpTime,
+      wrapUpTime,
     },
   }).createMachine({
     id: "conversation",
@@ -298,6 +315,7 @@ export function createConversationMachine(actors: ConversationActors) {
               },
               talk: {
                 type: "parallel",
+                always: { guard: "timeToEnd", target: "#conversation.session.ending" },
                 on: { SPEECH_CUT: { actions: "storeHeardText" } },
                 states: {
                   turn: {
@@ -401,6 +419,15 @@ export function createConversationMachine(actors: ConversationActors) {
                     states: {
                       released: { on: { HOLD: "held" } },
                       held: { tags: "holding", on: { RELEASE: "released" } },
+                    },
+                  },
+                  clock: {
+                    id: "clock",
+                    initial: "running",
+                    states: {
+                      running: { after: { untilWrapUp: "wrappingUp" } },
+                      wrappingUp: { entry: "markWrapUpDue", after: { wrapUpTime: "timeUp" } },
+                      timeUp: {},
                     },
                   },
                 },

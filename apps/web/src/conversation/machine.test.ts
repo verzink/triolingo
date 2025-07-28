@@ -329,6 +329,46 @@ test("a voice failure while talking ends the session with a notice", async () =>
   expect(context().notice).toBe("speakerFailed");
 });
 
+test("a speaker that throws ends the session like a failed one", async () => {
+  const { actor, listener, reply, status, context } = await startTalking({
+    speaker: fromCallback<SpeakerCommand, SpeakerInput>(({ receive }) => {
+      receive(() => {
+        throw new Error("The audio output is closed");
+      });
+    }),
+  });
+  actor.send({ type: "TURN_ENDED", turn: order });
+  actor.send({ type: "REPLY_SENTENCE", text: "¡Claro!" });
+  expect(status()).toBe("saving");
+  expect(listener.commands).toEqual([{ type: "STOP_RECORDING" }]);
+  expect(reply.stopped).toBe(1);
+  expect(context().notice).toBe("speakerFailed");
+});
+
+test("a reply that throws is dropped like a failed one", async () => {
+  const { actor, speaker, status, context } = await startTalking({
+    reply: fromCallback<EventObject, ReplyInput>(() => {
+      throw new Error("The reply request is broken");
+    }),
+  });
+  actor.send({ type: "TURN_ENDED", turn: order });
+  expect(status()).toBe("listening");
+  expect(speaker.commands).toEqual([{ type: "CLEAR" }]);
+  expect(context().notice).toBe("replyFailed");
+});
+
+test("a listener that throws stops the voice and goes back to idle with a notice", async () => {
+  const { actor, speaker, status, context } = start({
+    listener: fromCallback<ListenerCommand, ListenerInput>(() => {
+      throw new Error("No audio input");
+    }),
+  });
+  await waitFor(actor, (snapshot) => conversationStatus(snapshot) !== "starting");
+  expect(status()).toBe("idle");
+  expect(speaker.stopped).toBe(1);
+  expect(context().notice).toBe("listenerFailed");
+});
+
 test("without a recording 5 s after ending, the session goes back to idle with a notice", async () => {
   const { actor, clock, listener, uploads, status, context } = await startTalking();
   actor.send({ type: "END" });

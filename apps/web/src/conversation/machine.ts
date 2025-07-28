@@ -150,6 +150,11 @@ const dropReply = {
   actions: ["clearSpeech", { type: "notify", params: "replyFailed" }],
 } as const;
 
+const speakerFailure = {
+  target: "ending",
+  actions: { type: "notify", params: "speakerFailed" },
+} as const;
+
 export function createConversationMachine(actors: ConversationActors) {
   return setup({
     types,
@@ -266,6 +271,7 @@ export function createConversationMachine(actors: ConversationActors) {
             flux: required(context.session).flux,
             microphoneId: context.microphoneId,
           }),
+          onError: { target: "idle", actions: { type: "notify", params: "listenerFailed" } },
         },
         initial: "voice",
         states: {
@@ -274,6 +280,7 @@ export function createConversationMachine(actors: ConversationActors) {
               src: "speaker",
               id: "speaker",
               input: ({ context }) => ({ tts: required(context.session).tts }),
+              onError: speakerFailure,
             },
             on: {
               LISTENER_FAILED: {
@@ -284,10 +291,7 @@ export function createConversationMachine(actors: ConversationActors) {
                     event.reason === "microphone" ? "microphoneFailed" : "listenerFailed",
                 },
               },
-              SPEAKER_FAILED: {
-                target: "ending",
-                actions: { type: "notify", params: "speakerFailed" },
-              },
+              SPEAKER_FAILED: speakerFailure,
               END: "ending",
             },
             initial: "connecting",
@@ -389,6 +393,7 @@ export function createConversationMachine(actors: ConversationActors) {
                                   request: context.request,
                                 };
                               },
+                              onError: dropReply,
                             },
                             on: {
                               SPEECH_UPDATED: {

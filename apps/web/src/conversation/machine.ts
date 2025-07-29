@@ -353,13 +353,7 @@ export function createConversationMachine(actors: ConversationActors) {
                         after: { lingerTime: "partnerTurn" },
                       },
                       partnerTurn: {
-                        on: {
-                          REPLY_SENTENCE: { actions: ["speak", "showSentence"] },
-                          REPLY_DONE: { actions: "finishSpeaking" },
-                          PLAYBACK_DONE: "listening",
-                          REPLY_FAILED: dropReply,
-                          TURN_ENDED: { actions: "addTurn" },
-                        },
+                        on: { TURN_ENDED: { actions: "addTurn" } },
                         initial: "opening",
                         states: {
                           opening: {
@@ -396,6 +390,10 @@ export function createConversationMachine(actors: ConversationActors) {
                               onError: dropReply,
                             },
                             on: {
+                              REPLY_SENTENCE: { actions: ["speak", "showSentence"] },
+                              REPLY_DONE: { actions: "finishSpeaking" },
+                              PLAYBACK_DONE: "#turn.listening",
+                              REPLY_FAILED: dropReply,
                               SPEECH_UPDATED: {
                                 guard: "bargesIn",
                                 target: "#turn.userSpeaking",

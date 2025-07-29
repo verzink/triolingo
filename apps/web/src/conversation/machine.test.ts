@@ -526,6 +526,22 @@ test("two words from the learner cut the partner off and the cut is reported bef
   expect(interrupts).toHaveLength(1);
 });
 
+test("playback news from the cut reply can't skip reporting the cut", async () => {
+  const { actor, reply, interrupts, status } = await startTalking();
+  actor.send({ type: "TURN_ENDED", turn: order });
+  actor.send({ type: "REPLY_SENTENCE", text: "¡Claro!" });
+  actor.send({ type: "PLAYBACK_STARTED" });
+  actor.send({ type: "SPEECH_UPDATED", transcript: "Espera, mejor" });
+  actor.send({ type: "SPEECH_CUT", heardText: "¡Claro!" });
+  actor.send({ type: "TURN_ENDED", turn: correction });
+  actor.send({ type: "PLAYBACK_DONE" });
+  expect(status()).toBe("thinking");
+
+  await waitFor(actor, () => reply.inputs.length === 2);
+  expect(interrupts).toEqual([{ sessionId: session.id, spokenText: "¡Claro!" }]);
+  expect(sentTurns(reply)).toEqual([[order], [correction]]);
+});
+
 test("a cut before any audio is reported as empty", async () => {
   const { actor, speaker, reply, interrupts, status } = await startTalking();
   actor.send({ type: "TURN_ENDED", turn: order });

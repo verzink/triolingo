@@ -616,6 +616,22 @@ test("at time-up during a reply the session ends once the reply has been played"
   expect(listener.commands).toEqual([{ type: "STOP_RECORDING" }]);
 });
 
+test("at time-up a learner who is still talking finishes the turn and hears the reply", async () => {
+  const { actor, clock, listener, reply, status } = await startTalking(fiveMinutes);
+  clock.increment(255_000);
+  clock.increment(40_000);
+  actor.send({ type: "SPEECH_STARTED" });
+  clock.increment(5_000);
+  expect(status()).toBe("listening");
+  expect(listener.commands).toEqual([]);
+
+  actor.send({ type: "TURN_ENDED", turn: order });
+  expect(sentTurns(reply)).toEqual([[order]]);
+  actor.send({ type: "PLAYBACK_DONE" });
+  expect(status()).toBe("saving");
+  expect(listener.commands).toEqual([{ type: "STOP_RECORDING" }]);
+});
+
 test("at time-up with Space held the session ends at release", async () => {
   const { actor, clock, reply, status } = await startTalking(fiveMinutes);
   actor.send({ type: "HOLD" });

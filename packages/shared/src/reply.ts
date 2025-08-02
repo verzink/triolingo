@@ -22,6 +22,7 @@ export const replyEventSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("error"), message: z.string() }),
 ]);
 
+export type LearnerTurn = z.infer<typeof learnerTurnSchema>;
 export type ReplyRequest = z.infer<typeof replyRequestSchema>;
 export type InterruptRequest = z.infer<typeof interruptRequestSchema>;
 export type ReplyEvent = z.infer<typeof replyEventSchema>;

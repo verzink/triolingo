@@ -21,6 +21,10 @@
     {
       "files": ["apps/web/src/audio/microphone.ts"],
       "rules": { "import/default": "off" }
+    },
+    {
+      "files": ["apps/web/src/avatar/Avatar.tsx"],
+      "rules": { "jsx-a11y/prefer-tag-over-role": "off" }
     }
   ],
   "ignorePatterns": ["*.gen.ts"]

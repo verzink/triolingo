@@ -7,6 +7,7 @@ import { createAppRouter } from "./router";
 
 beforeEach(() => {
   vi.stubGlobal("scrollTo", vi.fn());
+  vi.stubGlobal("matchMedia", () => Object.assign(new EventTarget(), { matches: false }));
   vi.stubGlobal("fetch", () => new Promise(() => {}));
 });
 

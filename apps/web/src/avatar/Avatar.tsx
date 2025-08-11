@@ -1,6 +1,6 @@
 import { useGSAP } from "@gsap/react";
 import { gsap } from "gsap";
-import { useEffectEvent, useId, useRef } from "react";
+import { useEffectEvent, useId, useLayoutEffect, useRef } from "react";
 import type { AudioLevels } from "../audio/level";
 import type { ConversationStatus } from "../conversation/machine";
 import { useReducedMotion } from "../motion";
@@ -65,17 +65,16 @@ export function Avatar({ status, levels }: { status: ConversationStatus; levels:
     status === "listening" || status === "holding" ? levels.microphone() : 0,
   );
 
-  useGSAP(
-    () => {
-      gsap.to(pose.current, {
-        ...poses[status],
-        duration: reduced ? 0 : 0.5,
-        ease: "power2.out",
-        overwrite: true,
-      });
-    },
-    { dependencies: [status, reduced] },
-  );
+  useLayoutEffect(() => {
+    const tween = gsap.to(pose.current, {
+      ...poses[status],
+      duration: reduced ? 0 : 0.5,
+      ease: "power2.out",
+    });
+    return () => {
+      tween.kill();
+    };
+  }, [status, reduced]);
 
   useGSAP(
     () => {

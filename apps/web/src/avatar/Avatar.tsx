@@ -79,20 +79,20 @@ export function Avatar({ status, levels }: { status: ConversationStatus; levels:
   useGSAP(
     () => {
       const motion = reduced ? 0 : 1;
-      const loudness = { partner: 0, learner: 0 };
-      const toPartner = gsap.quickTo(loudness, "partner", { duration: reduced ? 0.4 : 0.12 });
-      const toLearner = gsap.quickTo(loudness, "learner", { duration: 0.3 });
+      const smoothed = { partner: 0, learner: 0 };
+      const toPartner = gsap.quickTo(smoothed, "partner", { duration: reduced ? 0.4 : 0.12 });
+      const toLearner = gsap.quickTo(smoothed, "learner", { duration: 0.3 });
       const blink = { open: 1 };
       const outline = { cx: 100, cy: ground - radius, radius, wobble: 0, energy: 0, time: 0 };
       let breath = 0;
 
       const draw = (time: number) => {
         const { gazeX, gazeY, lift, tilt, eyeOpen, smile, wobble } = pose.current;
-        const lean = motion * loudness.learner;
+        const lean = motion * smoothed.learner;
         const eyeScale = eyeOpen * blink.open * (1 + 0.12 * lean);
         const shadowSize = 1 - lift / 25;
         outline.wobble = motion * wobble;
-        outline.energy = motion * loudness.partner;
+        outline.energy = motion * smoothed.partner;
         outline.time = time;
         body.current?.setAttribute("d", blobPath(outline));
         figure.current?.setAttribute(
@@ -104,7 +104,7 @@ export function Avatar({ status, levels }: { status: ConversationStatus; levels:
           "transform",
           `matrix(1 0 0 ${eyeScale} 0 ${eyeLine * (1 - eyeScale)})`,
         );
-        mouth.current?.setAttribute("d", mouthPath(smile, (reduced ? 0.5 : 1) * loudness.partner));
+        mouth.current?.setAttribute("d", mouthPath(smile, (reduced ? 0.5 : 1) * smoothed.partner));
         shadow.current?.setAttribute(
           "transform",
           `matrix(${shadowSize} 0 0 ${shadowSize} ${100 * (1 - shadowSize)} ${ground * (1 - shadowSize)})`,

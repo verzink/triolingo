@@ -14,9 +14,9 @@ beforeEach(() => {
 
 afterEach(cleanup);
 
-function renderAvatar(status: ConversationStatus) {
+function renderAvatar(status: ConversationStatus, levels = silent) {
   const client = new QueryClient();
-  return render(<Avatar status={status} levels={silent} />, {
+  return render(<Avatar status={status} levels={levels} />, {
     wrapper: ({ children }) => (
       <QueryClientProvider client={client}>{children}</QueryClientProvider>
     ),
@@ -41,4 +41,21 @@ test("draws the body and the mouth as soon as it mounts", () => {
   );
 
   expect(outlines).toEqual([expect.stringMatching(/^M .+ Z$/), expect.stringMatching(/^M .+ Z$/)]);
+});
+
+test("follows the newest levels after a re-render and stops reading them once gone", async () => {
+  const firstVoice = vi.fn(() => 0);
+  const secondVoice = vi.fn(() => 0);
+  const { rerender, unmount } = renderAvatar("speaking", { ...silent, partner: firstVoice });
+  await vi.waitFor(() => expect(firstVoice).toHaveBeenCalled());
+
+  rerender(<Avatar status="speaking" levels={{ ...silent, partner: secondVoice }} />);
+  const firstReads = firstVoice.mock.calls.length;
+  await vi.waitFor(() => expect(secondVoice).toHaveBeenCalled());
+  expect(firstVoice).toHaveBeenCalledTimes(firstReads);
+
+  unmount();
+  const secondReads = secondVoice.mock.calls.length;
+  await new Promise((resolve) => setTimeout(resolve, 100));
+  expect(secondVoice).toHaveBeenCalledTimes(secondReads);
 });

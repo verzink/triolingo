@@ -33,6 +33,7 @@ test("shows the not-found page for an unknown path", async ({ page }) => {
 });
 
 test("shows the partner on Home with an outline that moves on its own", async ({ page }) => {
+  await page.route("**/api/settings", (route) => route.abort());
   await page.goto("/");
 
   const outline = page.getByRole("img", { name: idlePartner }).locator("path").first();
@@ -44,6 +45,7 @@ test("shows the partner on Home with an outline that moves on its own", async ({
 });
 
 test("holds the partner still as soon as the system asks for reduced motion", async ({ page }) => {
+  await page.route("**/api/settings", (route) => route.abort());
   await page.goto("/");
   const avatar = page.getByRole("img", { name: idlePartner });
   await expect(avatar).toBeVisible();

@@ -38,10 +38,9 @@ test("shows the partner on Home with an outline that moves on its own", async ({
 
   const outline = page.getByRole("img", { name: idlePartner }).locator("path").first();
   const before = await outline.getAttribute("d");
-  await page.waitForTimeout(500);
 
   expect(before).toMatch(/^M /);
-  expect(await outline.getAttribute("d")).not.toBe(before);
+  await expect.poll(() => outline.getAttribute("d")).not.toBe(before);
 });
 
 test("holds the partner still as soon as the system asks for reduced motion", async ({ page }) => {

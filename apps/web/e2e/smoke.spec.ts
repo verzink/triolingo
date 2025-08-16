@@ -6,6 +6,8 @@ const routes = [
   { path: "/settings", heading: "Settings", title: "Settings · triolingo" },
 ];
 
+const idlePartner = "Your partner is ready to talk";
+
 test("moves between pages through the main nav", async ({ page }) => {
   await page.goto("/settings");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Settings");
@@ -28,6 +30,32 @@ test("shows the not-found page for an unknown path", async ({ page }) => {
 
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Page not found");
   await expect(page).toHaveTitle("Page not found · triolingo");
+});
+
+test("shows the partner on Home with an outline that moves on its own", async ({ page }) => {
+  await page.route("**/api/settings", (route) => route.abort());
+  await page.goto("/");
+
+  const outline = page.getByRole("img", { name: idlePartner }).locator("path").first();
+  const before = await outline.getAttribute("d");
+
+  expect(before).toMatch(/^M /);
+  await expect.poll(() => outline.getAttribute("d")).not.toBe(before);
+});
+
+test("holds the partner still as soon as the system asks for reduced motion", async ({ page }) => {
+  await page.route("**/api/settings", (route) => route.abort());
+  await page.goto("/");
+  const avatar = page.getByRole("img", { name: idlePartner });
+  await expect(avatar).toBeVisible();
+
+  await page.emulateMedia({ reducedMotion: "reduce" });
+
+  await expect(async () => {
+    const before = await avatar.innerHTML();
+    await page.waitForTimeout(500);
+    expect(await avatar.innerHTML()).toBe(before);
+  }).toPass({ timeout: 5000 });
 });
 
 test("applies the saved theme and motion settings over the system ones", async ({ page }) => {

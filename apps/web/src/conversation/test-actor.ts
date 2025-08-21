@@ -9,7 +9,7 @@ export function startActor<TCommand extends EventObject, TInput>(
     createMachine({
       initial: "running",
       states: {
-        running: { invoke: { src: logic, input }, on: { STOP: "stopped" } },
+        running: { invoke: { id: "actor", src: logic, input }, on: { STOP: "stopped" } },
         stopped: {},
       },
       on: {
@@ -21,5 +21,9 @@ export function startActor<TCommand extends EventObject, TInput>(
       },
     }),
   ).start();
-  return { sentBack, stop: () => parent.send({ type: "STOP" }) };
+  return {
+    sentBack,
+    send: (command: TCommand) => parent.getSnapshot().children.actor?.send(command),
+    stop: () => parent.send({ type: "STOP" }),
+  };
 }

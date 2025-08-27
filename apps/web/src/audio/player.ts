@@ -1,10 +1,11 @@
+import { analyserLoudness } from "./level";
 import { fromPcm16 } from "./pcm";
 
 export const playbackSampleRate = 24000;
 const startLead = 0.02;
 
 export type Player = {
-  analyser: AnalyserNode;
+  level: () => number;
   enqueue(chunk: Int16Array): void;
   clear(): void;
   progress(): { playedMs: number; totalMs: number };
@@ -67,5 +68,5 @@ export function createPlayer({
     await context.close();
   }
 
-  return { analyser, enqueue, clear, progress, close };
+  return { level: analyserLoudness(analyser), enqueue, clear, progress, close };
 }

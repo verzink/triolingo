@@ -1,9 +1,10 @@
 import captureWorkletUrl from "./capture-worklet?worker&url";
+import { analyserLoudness } from "./level";
 
 export const captureSampleRate = 16000;
 
 export type Microphone = {
-  analyser: AnalyserNode;
+  level: () => number;
   stop(): Promise<void>;
 };
 
@@ -34,7 +35,7 @@ export async function openMicrophone({
   };
 
   try {
-    return { analyser: await connectCapture(context, stream, onChunk), stop };
+    return { level: analyserLoudness(await connectCapture(context, stream, onChunk)), stop };
   } catch (error) {
     await stop();
     throw error;

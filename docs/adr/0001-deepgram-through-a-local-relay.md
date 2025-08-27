@@ -43,7 +43,7 @@ the key never reaches the page. This replaces the planned `POST /api/deepgram/to
 - Flux ends with 1005 and drops show up as 1006. Neither can go in a close frame, so the relay
   sends 1000 for 1005 and 1014 (bad gateway) for 1006, with the upstream code in the reason.
 - Idle Aura sockets were still open after 130 s but dropped at 600 s (Deepgram or our VPN, we
-  couldn't tell), so the client reopens Aura when the user starts a turn.
+  couldn't tell), so the speaker reopens Aura as soon as the relay reports the drop.
 - One more moving part, but it lives in the Bun server we already run.
 - If we ever want direct sockets, a key with Member rights should make `/v1/auth/grant` work (the
   docs say so; we couldn't check), and bearer tokens would need testing on both sockets first.

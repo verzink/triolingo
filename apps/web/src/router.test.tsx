@@ -3,6 +3,7 @@ import { createMemoryHistory, RouterProvider } from "@tanstack/react-router";
 import { cleanup, render, screen } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { Conversation } from "./conversation/context";
 import { createAppRouter } from "./router";
 
 beforeEach(() => {
@@ -17,7 +18,9 @@ function renderAppAt(path: string) {
   const router = createAppRouter({ history: createMemoryHistory({ initialEntries: [path] }) });
   render(
     <QueryClientProvider client={new QueryClient()}>
-      <RouterProvider router={router} />
+      <Conversation.Provider>
+        <RouterProvider router={router} />
+      </Conversation.Provider>
     </QueryClientProvider>,
   );
 }

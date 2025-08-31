@@ -1,20 +1,69 @@
 import { createFileRoute } from "@tanstack/react-router";
-import type { AudioLevels } from "../audio/level";
 import { Avatar } from "../avatar/Avatar";
+import { Conversation, voiceLevels } from "../conversation/context";
+import { type ConversationStatus, conversationStatus, type Notice } from "../conversation/machine";
+import { MainButton } from "../home/MainButton";
 
 export const Route = createFileRoute("/")({
   component: HomePage,
 });
 
-const silent: AudioLevels = { microphone: () => 0, partner: () => 0 };
+const statusLines: Record<Exclude<ConversationStatus, "ended">, string> = {
+  idle: "Ready when you are",
+  starting: "Getting ready",
+  listening: "Listening",
+  holding: "Take your time",
+  thinking: "Thinking",
+  speaking: "Speaking",
+  saving: "Saving the conversation",
+  saveFailed: "Couldn't save the conversation",
+};
+
+const endings = {
+  saved: { line: "Conversation saved", detail: "Your feedback will show up here." },
+  empty: { line: "Nothing to save", detail: "You didn't say anything this time." },
+};
+
+const notices: Record<Notice, string> = {
+  startFailed: "Couldn't start the conversation. Check that the server is running and try again.",
+  microphoneFailed: "Couldn't use the microphone. Allow access to it in the browser and try again.",
+  listenerFailed: "The connection to speech recognition failed, so the conversation stopped.",
+  speakerFailed: "The connection to your partner's voice failed, so the conversation stopped.",
+  replyFailed: "Your partner couldn't answer that time. Try saying it again.",
+  saveFailed: "The recording didn't come through, so this conversation couldn't be saved.",
+};
 
 function HomePage() {
+  const status = Conversation.useSelector(conversationStatus);
+  const kept = Conversation.useSelector(({ context }) => context.result?.kept === true);
+  const notice = Conversation.useSelector(({ context }) => context.notice);
+  const ending = kept ? endings.saved : endings.empty;
+
   return (
     <>
       <title>triolingo</title>
-      <h1 className="text-2xl font-semibold tracking-tight">Home</h1>
-      <div className="mx-auto mt-10 w-64 max-w-full">
-        <Avatar status="idle" levels={silent} />
+      <h1 className="sr-only">Home</h1>
+      <div className="flex flex-col items-center gap-6 text-center">
+        <div className="w-64 max-w-full">
+          <Avatar status={status} levels={voiceLevels} />
+        </div>
+        <div className="min-h-13">
+          <output className="block text-lg font-medium">
+            {status === "ended" ? ending.line : statusLines[status]}
+          </output>
+          {status === "ended" && <p className="text-muted">{ending.detail}</p>}
+        </div>
+        <div className="flex size-24 items-center justify-center">
+          <MainButton />
+        </div>
+        {notice !== null && (
+          <p
+            role="alert"
+            className="max-w-md rounded-lg border border-line bg-surface px-4 py-3 text-sm"
+          >
+            {notices[notice]}
+          </p>
+        )}
       </div>
     </>
   );

@@ -1,10 +1,16 @@
 import { expect, type Page, test } from "@playwright/test";
 import { mockBackend } from "./backend";
 
+const opening = "Hi, I'm Alex. What would you like to talk about?";
+
 async function startTalking(page: Page) {
   await page.goto("/");
   await page.getByRole("button", { name: "Start" }).click();
   await expect(page.getByRole("status")).toHaveText("Listening");
+}
+
+function subtitle(page: Page, speaker: string) {
+  return page.getByRole("paragraph").filter({ has: page.getByText(speaker, { exact: true }) });
 }
 
 test("uploads the recording when the learner ends the conversation", async ({ page }) => {
@@ -57,4 +63,62 @@ test("uploads the same recording again after a failed upload", async ({ page }) 
   expect(backend.uploads).toHaveLength(2);
   expect(retry?.body?.toString("latin1", 0, 4)).toBe("RIFF");
   expect(retry?.body).toEqual(first?.body);
+});
+
+test("answers the learner out loud and shows both sides as subtitles", async ({ page }) => {
+  const backend = await mockBackend(page, { replies: ["Nice to meet you. What do you design?"] });
+  await startTalking(page);
+
+  backend.learnerSays("I work as a designer.");
+
+  await expect(page.getByRole("status")).toHaveText("Speaking");
+  await expect(subtitle(page, "Alex")).toContainText("Nice to meet you. What do you design?");
+  await expect(page.getByRole("status")).toHaveText("Listening");
+  await expect(subtitle(page, "You")).toContainText("I work as a designer.");
+  expect(backend.replyRequests).toMatchObject([
+    { learnerTurns: [{ text: "I work as a designer.", trigger: "model" }], wrapUp: false },
+  ]);
+  expect(backend.spoken).toEqual(["Nice to meet you.", "What do you design?"]);
+});
+
+test("lets the partner open the conversation", async ({ page }) => {
+  const backend = await mockBackend(page, { firstSpeaker: "partner", replies: [opening] });
+  await page.goto("/");
+
+  await page.getByRole("button", { name: "Start" }).click();
+
+  await expect(page.getByRole("status")).toHaveText("Speaking");
+  await expect(subtitle(page, "Alex")).toContainText(opening);
+  await expect(page.getByRole("status")).toHaveText("Listening");
+  expect(backend.replyRequests).toEqual([{ learnerTurns: [], wrapUp: false }]);
+  expect(backend.spoken).toEqual(["Hi, I'm Alex.", "What would you like to talk about?"]);
+  await expect(subtitle(page, "You")).toHaveCount(0);
+});
+
+test("hides and shows the subtitles with the toggle", async ({ page }) => {
+  await mockBackend(page, { firstSpeaker: "partner", replies: [opening] });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Start" }).click();
+  await expect(subtitle(page, "Alex")).toContainText(opening);
+
+  await page.getByRole("button", { name: "Subtitles", pressed: true }).click();
+  await expect(subtitle(page, "Alex")).toBeHidden();
+
+  await page.getByRole("button", { name: "Subtitles", pressed: false }).click();
+  await expect(subtitle(page, "Alex")).toContainText(opening);
+});
+
+test("starts with the subtitles hidden when the settings turn them off", async ({ page }) => {
+  await mockBackend(page, {
+    settings: { subtitles: false },
+    firstSpeaker: "partner",
+    replies: [opening],
+  });
+  await startTalking(page);
+
+  await expect(page.getByRole("button", { name: "Subtitles", pressed: false })).toBeVisible();
+  await expect(subtitle(page, "Alex")).toBeHidden();
+
+  await page.getByRole("button", { name: "Subtitles" }).click();
+  await expect(subtitle(page, "Alex")).toContainText(opening);
 });

@@ -1,7 +1,19 @@
-import type { Page } from "@playwright/test";
+import type { Page, WebSocketRoute } from "@playwright/test";
+import { type ReplyRequest, replyRequestSchema } from "@triolingo/shared/reply";
 import type { SessionStart } from "@triolingo/shared/session";
+import { defaultSettings, type Settings } from "@triolingo/shared/settings";
+import * as z from "zod";
 
 type Upload = { method: string; contentType: string | null; body: Buffer | null };
+
+type BackendOptions = {
+  startFails?: boolean;
+  kept?: boolean;
+  uploadFailsOnce?: boolean;
+  firstSpeaker?: SessionStart["firstSpeaker"];
+  settings?: Partial<Settings>;
+  replies?: string[];
+};
 
 const session = {
   id: "5b2f0c8e-3d41-4a7b-9e16-0f8a2c4d6b13",
@@ -9,20 +21,85 @@ const session = {
   flux: { model: "flux-general-en", languageHint: null, eotThreshold: 0.8, eotTimeoutMs: 7000 },
   tts: { voice: "aura-2-thalia-en", speed: 1 },
   sessionMinutes: 10,
-  firstSpeaker: "learner",
   partnerName: "Alex",
-} satisfies SessionStart;
+} satisfies Omit<SessionStart, "firstSpeaker">;
+
+const auraCommandSchema = z.discriminatedUnion("type", [
+  z.object({ type: z.literal("Speak"), text: z.string() }),
+  z.object({ type: z.literal("Flush") }),
+  z.object({ type: z.literal("Clear") }),
+]);
+
+const quietFrame = Buffer.alloc(1920);
+const framesPerFlush = 25;
+
+function replyStream(text: string, turnId: number): string {
+  const events = [
+    ...text.split(/(?<= )/).map((delta) => ({ type: "delta", text: delta })),
+    { type: "done", turnId, text },
+  ];
+  return events.map((event) => `data: ${JSON.stringify(event)}\n\n`).join("");
+}
+
+function turnMessages(text: string): string[] {
+  const words = text.split(" ").map((word, index) => ({
+    word,
+    start: 0.5 + index * 0.3,
+    end: 0.7 + index * 0.3,
+  }));
+  const turnInfo = (event: "StartOfTurn" | "Update" | "EndOfTurn", count: number) => ({
+    type: "TurnInfo",
+    event,
+    transcript: words
+      .slice(0, count)
+      .map(({ word }) => word)
+      .join(" "),
+    words: words.slice(0, count),
+  });
+  return [
+    turnInfo("StartOfTurn", 1),
+    turnInfo("Update", Math.ceil(words.length / 2)),
+    { ...turnInfo("EndOfTurn", words.length), trigger: "model" },
+  ].map((message) => JSON.stringify(message));
+}
 
 export async function mockBackend(
   page: Page,
-  { startFails = false, kept = true, uploadFailsOnce = false } = {},
+  {
+    startFails = false,
+    kept = true,
+    uploadFailsOnce = false,
+    firstSpeaker = "learner",
+    settings,
+    replies = [],
+  }: BackendOptions = {},
 ) {
   const uploads: Upload[] = [];
+  const replyRequests: ReplyRequest[] = [];
+  const spoken: string[] = [];
+  let flux: WebSocketRoute | null = null;
 
   await page.route("**/api/**", (route) => route.abort());
+  if (settings !== undefined) {
+    await page.route("**/api/settings", (route) =>
+      route.fulfill({ json: { ...defaultSettings, ...settings } }),
+    );
+  }
   await page.route("**/api/sessions", (route) =>
-    startFails ? route.abort() : route.fulfill({ status: 201, json: session }),
+    startFails
+      ? route.abort()
+      : route.fulfill({ status: 201, json: { ...session, firstSpeaker } satisfies SessionStart }),
   );
+  await page.route("**/api/sessions/*/reply", (route) => {
+    replyRequests.push(replyRequestSchema.parse(route.request().postDataJSON()));
+    const reply = replies[replyRequests.length - 1];
+    return reply === undefined
+      ? route.abort()
+      : route.fulfill({
+          contentType: "text/event-stream",
+          body: replyStream(reply, replyRequests.length),
+        });
+  });
   await page.route("**/api/sessions/*/end", async (route) => {
     const request = route.request();
     uploads.push({
@@ -36,12 +113,42 @@ export async function mockBackend(
   });
   await page.routeWebSocket(
     (url) => url.pathname === "/api/deepgram/listen",
-    (flux) => flux.send(JSON.stringify({ type: "Connected" })),
+    (socket) => {
+      flux = socket;
+      socket.send(JSON.stringify({ type: "Connected" }));
+    },
   );
   await page.routeWebSocket(
     (url) => url.pathname === "/api/deepgram/speak",
-    (aura) => aura.send(JSON.stringify({ type: "Metadata" })),
+    (aura) => {
+      aura.onMessage((message) => {
+        const command = auraCommandSchema.parse(JSON.parse(message.toString()));
+        if (command.type === "Speak") {
+          spoken.push(command.text);
+        } else if (command.type === "Flush") {
+          for (let frame = 0; frame < framesPerFlush; frame += 1) {
+            aura.send(quietFrame);
+          }
+          aura.send(JSON.stringify({ type: "Flushed" }));
+        } else {
+          aura.send(JSON.stringify({ type: "Cleared" }));
+        }
+      });
+      aura.send(JSON.stringify({ type: "Metadata" }));
+    },
   );
 
-  return { uploads };
+  return {
+    uploads,
+    replyRequests,
+    spoken,
+    learnerSays: (text: string) => {
+      if (flux === null) {
+        throw new Error("The page hasn't connected to speech recognition yet");
+      }
+      for (const message of turnMessages(text)) {
+        flux.send(message);
+      }
+    },
+  };
 }

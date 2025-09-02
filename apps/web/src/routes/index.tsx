@@ -1,8 +1,12 @@
+import { useQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
+import { useState } from "react";
+import { settingsQuery } from "../api/queries";
 import { Avatar } from "../avatar/Avatar";
 import { Conversation, voiceLevels } from "../conversation/context";
 import { type ConversationStatus, conversationStatus, type Notice } from "../conversation/machine";
 import { MainButton } from "../home/MainButton";
+import { Subtitles, SubtitlesToggle } from "../home/Subtitles";
 
 export const Route = createFileRoute("/")({
   component: HomePage,
@@ -18,6 +22,13 @@ const statusLines: Record<Exclude<ConversationStatus, "ended">, string> = {
   saving: "Saving the conversation",
   saveFailed: "Couldn't save the conversation",
 };
+
+const talkStatuses: ReadonlySet<ConversationStatus> = new Set([
+  "listening",
+  "holding",
+  "thinking",
+  "speaking",
+]);
 
 const endings = {
   saved: { line: "Conversation saved", detail: "Your feedback will show up here." },
@@ -37,6 +48,10 @@ function HomePage() {
   const status = Conversation.useSelector(conversationStatus);
   const kept = Conversation.useSelector(({ context }) => context.result?.kept === true);
   const notice = Conversation.useSelector(({ context }) => context.notice);
+  const { data: settings } = useQuery(settingsQuery);
+  const [subtitlesChoice, setSubtitlesChoice] = useState<boolean | null>(null);
+  const subtitlesOn = subtitlesChoice ?? settings?.subtitles ?? true;
+  const talking = talkStatuses.has(status);
   const ending = kept ? endings.saved : endings.empty;
 
   return (
@@ -56,6 +71,11 @@ function HomePage() {
         <div className="flex size-24 items-center justify-center">
           <MainButton />
         </div>
+        {talking && (
+          <div className="flex items-center gap-6 text-sm text-muted">
+            <SubtitlesToggle on={subtitlesOn} onToggle={() => setSubtitlesChoice(!subtitlesOn)} />
+          </div>
+        )}
         {notice !== null && (
           <p
             role="alert"
@@ -64,6 +84,7 @@ function HomePage() {
             {notices[notice]}
           </p>
         )}
+        {talking && subtitlesOn && <Subtitles />}
       </div>
     </>
   );

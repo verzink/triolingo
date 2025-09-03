@@ -122,3 +122,27 @@ test("starts with the subtitles hidden when the settings turn them off", async (
   await page.getByRole("button", { name: "Subtitles" }).click();
   await expect(subtitle(page, "Alex")).toContainText(opening);
 });
+
+test("waits for the learner while Space is held and answers once it is released", async ({
+  page,
+}) => {
+  const backend = await mockBackend(page, { replies: ["Nice to meet you. What do you design?"] });
+  await startTalking(page);
+  await expect(page.getByRole("button", { name: "End" })).toBeFocused();
+
+  await page.keyboard.down("Space");
+  await expect(page.getByRole("status")).toHaveText("Take your time");
+  backend.learnerSays("I work as a designer.");
+  await expect(subtitle(page, "You")).toContainText("I work as a designer.");
+  await expect(page.getByRole("status")).toHaveText("Take your time");
+  expect(backend.replyRequests).toEqual([]);
+
+  await page.keyboard.up("Space");
+
+  await expect
+    .poll(() => backend.replyRequests)
+    .toMatchObject([{ learnerTurns: [{ text: "I work as a designer." }] }]);
+  await expect(page.getByRole("status")).toHaveText("Speaking");
+  await expect(page.getByRole("status")).toHaveText("Listening");
+  expect(backend.uploads).toEqual([]);
+});

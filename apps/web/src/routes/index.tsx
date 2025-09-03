@@ -5,6 +5,7 @@ import { settingsQuery } from "../api/queries";
 import { Avatar } from "../avatar/Avatar";
 import { Conversation, voiceLevels } from "../conversation/context";
 import { type ConversationStatus, conversationStatus, type Notice } from "../conversation/machine";
+import { useHoldSpace } from "../home/hold-space";
 import { MainButton } from "../home/MainButton";
 import { Subtitles, SubtitlesToggle } from "../home/Subtitles";
 
@@ -48,11 +49,13 @@ function HomePage() {
   const status = Conversation.useSelector(conversationStatus);
   const kept = Conversation.useSelector(({ context }) => context.result?.kept === true);
   const notice = Conversation.useSelector(({ context }) => context.notice);
+  const conversation = Conversation.useActorRef();
   const { data: settings } = useQuery(settingsQuery);
   const [subtitlesChoice, setSubtitlesChoice] = useState<boolean | null>(null);
   const subtitlesOn = subtitlesChoice ?? settings?.subtitles ?? true;
   const talking = talkStatuses.has(status);
   const ending = kept ? endings.saved : endings.empty;
+  useHoldSpace(talking, (event) => conversation.send(event));
 
   return (
     <>
@@ -74,6 +77,10 @@ function HomePage() {
         {talking && (
           <div className="flex items-center gap-6 text-sm text-muted">
             <SubtitlesToggle on={subtitlesOn} onToggle={() => setSubtitlesChoice(!subtitlesOn)} />
+            <p>
+              Hold <kbd className="rounded-sm border border-line px-1 font-sans">Space</kbd> to
+              think
+            </p>
           </div>
         )}
         {notice !== null && (

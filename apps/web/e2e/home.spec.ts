@@ -146,3 +146,15 @@ test("waits for the learner while Space is held and answers once it is released"
   await expect(page.getByRole("status")).toHaveText("Listening");
   expect(backend.uploads).toEqual([]);
 });
+
+test("shows the time left while the conversation runs", async ({ page }) => {
+  await mockBackend(page);
+  await startTalking(page);
+
+  const timeLeft = page.getByText(/^(10:00|9:5\d) left$/);
+  await expect(timeLeft).toBeVisible();
+
+  await page.getByRole("button", { name: "End" }).click();
+  await expect(page.getByRole("status")).toHaveText("Conversation saved");
+  await expect(timeLeft).toBeHidden();
+});

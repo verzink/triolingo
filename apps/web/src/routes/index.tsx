@@ -7,6 +7,7 @@ import { Conversation, voiceLevels } from "../conversation/context";
 import { type ConversationStatus, conversationStatus, type Notice } from "../conversation/machine";
 import { useHoldSpace } from "../home/hold-space";
 import { MainButton } from "../home/MainButton";
+import { SessionTimer } from "../home/SessionTimer";
 import { Subtitles, SubtitlesToggle } from "../home/Subtitles";
 
 export const Route = createFileRoute("/")({
@@ -49,6 +50,7 @@ function HomePage() {
   const status = Conversation.useSelector(conversationStatus);
   const kept = Conversation.useSelector(({ context }) => context.result?.kept === true);
   const notice = Conversation.useSelector(({ context }) => context.notice);
+  const sessionMinutes = Conversation.useSelector(({ context }) => context.session?.sessionMinutes);
   const conversation = Conversation.useActorRef();
   const { data: settings } = useQuery(settingsQuery);
   const [subtitlesChoice, setSubtitlesChoice] = useState<boolean | null>(null);
@@ -71,8 +73,11 @@ function HomePage() {
           </output>
           {status === "ended" && <p className="text-muted">{ending.detail}</p>}
         </div>
-        <div className="flex size-24 items-center justify-center">
+        <div className="relative mb-6 flex size-24 items-center justify-center">
           <MainButton />
+          {talking && sessionMinutes !== undefined && (
+            <SessionTimer sessionMinutes={sessionMinutes} />
+          )}
         </div>
         {talking && (
           <div className="flex items-center gap-6 text-sm text-muted">

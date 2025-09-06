@@ -1,6 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
-import { createRootRoute, Link, Outlet } from "@tanstack/react-router";
+import { createRootRoute, Link, Outlet, useBlocker } from "@tanstack/react-router";
 import { settingsQuery } from "../api/queries";
+import { Conversation } from "../conversation/context";
+import { conversationStatus } from "../conversation/machine";
 import { useDocumentSettings } from "../document-settings";
 
 export const Route = createRootRoute({
@@ -14,13 +16,18 @@ const navLinks = [
   { to: "/settings", label: "Settings" },
 ] as const;
 
+const keepPage = () => true;
+
 function RootLayout() {
   const { data: settings } = useQuery(settingsQuery);
   useDocumentSettings(settings);
+  const status = Conversation.useSelector(conversationStatus);
+  const busy = status !== "idle" && status !== "ended";
+  useBlocker({ shouldBlockFn: keepPage, disabled: !busy });
 
   return (
     <div className="mx-auto flex max-w-3xl flex-col gap-12 px-6 py-8">
-      <Header />
+      <Header busy={busy} />
       <main>
         <Outlet />
       </main>
@@ -28,18 +35,18 @@ function RootLayout() {
   );
 }
 
-function Header() {
+function Header({ busy }: { busy: boolean }) {
   return (
     <header className="flex items-center justify-between">
       <p className="text-lg font-semibold tracking-tight">triolingo</p>
-      <MainNav />
+      <MainNav hidden={busy} />
     </header>
   );
 }
 
-function MainNav() {
+function MainNav({ hidden }: { hidden: boolean }) {
   return (
-    <nav aria-label="Main">
+    <nav aria-label="Main" className={hidden ? "invisible" : undefined}>
       <ul className="flex gap-6 text-sm">
         {navLinks.map(({ to, label }) => (
           <li key={to}>

@@ -158,3 +158,41 @@ test("shows the time left while the conversation runs", async ({ page }) => {
   await expect(page.getByRole("status")).toHaveText("Conversation saved");
   await expect(timeLeft).toBeHidden();
 });
+
+test("hides the main nav until the conversation is saved", async ({ page }) => {
+  await mockBackend(page);
+  await startTalking(page);
+
+  const nav = page.getByRole("navigation", { name: "Main" });
+  await expect(nav).toBeHidden();
+
+  await page.getByRole("button", { name: "End" }).click();
+  await expect(page.getByRole("status")).toHaveText("Conversation saved");
+  await expect(nav).toBeVisible();
+});
+
+test("asks before the page closes during the conversation", async ({ page }) => {
+  await mockBackend(page);
+  await startTalking(page);
+
+  const dialogShown = page.waitForEvent("dialog");
+  await page.close({ runBeforeUnload: true });
+
+  const dialog = await dialogShown;
+  expect(dialog.type()).toBe("beforeunload");
+  await dialog.dismiss();
+});
+
+test("stays on Home when the browser goes back during the conversation", async ({ page }) => {
+  await mockBackend(page);
+  await page.goto("/stats");
+  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Home" }).click();
+  await page.getByRole("button", { name: "Start" }).click();
+  await expect(page.getByRole("status")).toHaveText("Listening");
+
+  await page.goBack();
+
+  await expect(page).toHaveURL("/");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Home");
+  await expect(page.getByRole("status")).toHaveText("Listening");
+});

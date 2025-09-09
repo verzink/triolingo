@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import type { MouseEvent } from "react";
 import { settingsQuery } from "../api/queries";
 import { Conversation } from "../conversation/context";
 import { conversationStatus } from "../conversation/machine";
@@ -6,6 +7,14 @@ import { conversationStatus } from "../conversation/machine";
 const round = "size-20 rounded-full text-sm font-medium";
 const filled = `${round} bg-accent text-canvas`;
 const quiet = `${round} border border-line bg-surface text-ink aria-disabled:text-muted`;
+
+function singleClick(press: () => void) {
+  return (event: MouseEvent) => {
+    if (event.detail < 2) {
+      press();
+    }
+  };
+}
 
 export function MainButton() {
   const status = Conversation.useSelector(conversationStatus);
@@ -18,9 +27,9 @@ export function MainButton() {
       <button
         type="button"
         className={filled}
-        onClick={() =>
-          conversation.send({ type: "START", microphoneId: settings?.microphoneId ?? null })
-        }
+        onClick={singleClick(() =>
+          conversation.send({ type: "START", microphoneId: settings?.microphoneId ?? null }),
+        )}
       >
         Start
       </button>
@@ -28,7 +37,11 @@ export function MainButton() {
   }
   if (status === "saveFailed") {
     return (
-      <button type="button" className={filled} onClick={() => conversation.send({ type: "RETRY" })}>
+      <button
+        type="button"
+        className={filled}
+        onClick={singleClick(() => conversation.send({ type: "RETRY" }))}
+      >
         Try again
       </button>
     );
@@ -38,7 +51,7 @@ export function MainButton() {
       type="button"
       className={quiet}
       aria-disabled={!canEnd}
-      onClick={() => conversation.send({ type: "END" })}
+      onClick={singleClick(() => conversation.send({ type: "END" }))}
     >
       End
     </button>

@@ -65,6 +65,19 @@ test("uploads the same recording again after a failed upload", async ({ page }) 
   expect(retry?.body).toEqual(first?.body);
 });
 
+test("treats a double click on the main button as a single press", async ({ page }) => {
+  const backend = await mockBackend(page);
+  await page.goto("/");
+
+  await page.getByRole("button", { name: "Start" }).dblclick({ delay: 100 });
+  await expect(page.getByRole("status")).toHaveText("Listening");
+  expect(backend.uploads).toEqual([]);
+
+  await page.getByRole("button", { name: "End" }).dblclick({ delay: 100 });
+  await expect(page.getByRole("status")).toHaveText("Conversation saved");
+  expect(backend.uploads).toHaveLength(1);
+});
+
 test("answers the learner out loud and shows both sides as subtitles", async ({ page }) => {
   const backend = await mockBackend(page, { replies: ["Nice to meet you. What do you design?"] });
   await startTalking(page);

@@ -94,6 +94,20 @@ test("answers the learner out loud and shows both sides as subtitles", async ({ 
   expect(backend.spoken).toEqual(["Nice to meet you.", "What do you design?"]);
 });
 
+test("drops the failed reply notice once the conversation is over", async ({ page }) => {
+  const backend = await mockBackend(page);
+  await startTalking(page);
+
+  backend.learnerSays("I work as a designer.");
+  await expect(page.getByRole("alert")).toHaveText(
+    "Your partner couldn't answer that time. Try saying it again.",
+  );
+  await page.getByRole("button", { name: "End" }).click();
+
+  await expect(page.getByRole("status")).toHaveText("Conversation saved");
+  await expect(page.getByRole("alert")).toBeHidden();
+});
+
 test("lets the partner open the conversation", async ({ page }) => {
   const backend = await mockBackend(page, { firstSpeaker: "partner", replies: [opening] });
   await page.goto("/");

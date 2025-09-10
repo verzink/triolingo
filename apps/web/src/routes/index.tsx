@@ -56,6 +56,7 @@ function HomePage() {
   const [subtitlesChoice, setSubtitlesChoice] = useState<boolean | null>(null);
   const subtitlesOn = subtitlesChoice ?? settings?.subtitles ?? true;
   const talking = talkStatuses.has(status);
+  const shownNotice = talking || notice !== "replyFailed" ? notice : null;
   const ending = kept ? endings.saved : endings.empty;
   useHoldSpace(talking, (event) => conversation.send(event));
 
@@ -88,12 +89,12 @@ function HomePage() {
             </p>
           </div>
         )}
-        {notice !== null && (
+        {shownNotice !== null && (
           <p
             role="alert"
             className="max-w-md rounded-lg border border-line bg-surface px-4 py-3 text-sm"
           >
-            {notices[notice]}
+            {notices[shownNotice]}
           </p>
         )}
         {talking && subtitlesOn && <Subtitles />}

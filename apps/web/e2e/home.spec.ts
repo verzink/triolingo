@@ -37,6 +37,21 @@ test("says there was nothing to save when the server keeps nothing", async ({ pa
   await expect(page.getByText("You didn't say anything this time.")).toBeVisible();
 });
 
+test("blames the missing saved microphone, not the learner's silence", async ({ page }) => {
+  await mockBackend(page, { settings: { microphoneId: "unplugged" }, kept: false });
+  const settingsLoaded = page.waitForResponse("**/api/settings");
+  await page.goto("/");
+  await settingsLoaded;
+
+  await page.getByRole("button", { name: "Start" }).click();
+
+  await expect(page.getByRole("alert")).toHaveText(
+    "Couldn't use the microphone. Allow access to it in the browser and try again.",
+  );
+  await expect(page.getByRole("status")).toHaveText("Nothing to save");
+  await expect(page.getByText("You didn't say anything this time.")).toBeHidden();
+});
+
 test("explains a failed start and offers to start again", async ({ page }) => {
   await mockBackend(page, { startFails: true });
   await page.goto("/");

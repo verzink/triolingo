@@ -72,7 +72,9 @@ function HomePage() {
           <output className="block text-lg font-medium">
             {status === "ended" ? ending.line : statusLines[status]}
           </output>
-          {status === "ended" && <p className="text-muted">{ending.detail}</p>}
+          {status === "ended" && (kept || shownNotice === null) && (
+            <p className="text-muted">{ending.detail}</p>
+          )}
         </div>
         <div className="relative mb-6 flex size-24 items-center justify-center">
           <MainButton />

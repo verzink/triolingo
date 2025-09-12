@@ -21,8 +21,10 @@ const keepPage = () => true;
 function RootLayout() {
   const { data: settings } = useQuery(settingsQuery);
   useDocumentSettings(settings);
-  const status = Conversation.useSelector(conversationStatus);
-  const busy = status !== "idle" && status !== "ended";
+  const busy = Conversation.useSelector((snapshot) => {
+    const status = conversationStatus(snapshot);
+    return status !== "idle" && status !== "ended";
+  });
   useBlocker({ shouldBlockFn: keepPage, disabled: !busy });
 
   return (

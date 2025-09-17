@@ -39,7 +39,7 @@ function health(config: Config): Health {
 export function createApp(deps: AppDeps) {
   const deepgramRelay = createDeepgramRelay(deps.config.deepgramApiKey, deps.deepgramUrl);
   return new Hono()
-    .use(localOnly(deps.config.port))
+    .use(localOnly(deps.config.port, deps.config.webPort))
     .onError((error, context) => {
       if (error instanceof HTTPException) {
         return context.json({ error: error.message }, error.status);

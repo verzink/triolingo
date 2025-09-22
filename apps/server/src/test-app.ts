@@ -13,7 +13,7 @@ const config: Config = {
   deepgramApiKey: null,
   dataDir: "/tmp/triolingo-test",
   port: 8787,
-  webPort: 5173,
+  webPort: 5180,
 };
 
 const emptyCatalog: VoiceCatalog = { list: () => Promise.resolve([]) };

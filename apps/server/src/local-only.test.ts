@@ -2,10 +2,10 @@ import { expect, test } from "bun:test";
 import { Hono } from "hono";
 import { localOnly } from "./local-only";
 
-const app = new Hono().use(localOnly(8787, 5173)).get("/", (context) => context.text("ok"));
+const app = new Hono().use(localOnly(8787, 5180)).get("/", (context) => context.text("ok"));
 
-async function statusFor(headers: Record<string, string>, target = app): Promise<number> {
-  const response = await target.request("/", { headers });
+async function statusFor(headers: Record<string, string>): Promise<number> {
+  const response = await app.request("/", { headers });
   return response.status;
 }
 
@@ -17,8 +17,8 @@ test("localOnly allows the server origin", async () => {
   expect(await statusFor({ Host: "localhost:8787", Origin: "http://localhost:8787" })).toBe(200);
 });
 
-test("localOnly allows the Vite dev server origin", async () => {
-  expect(await statusFor({ Host: "localhost:5173", Origin: "http://localhost:5173" })).toBe(200);
+test("localOnly allows the web dev server origin", async () => {
+  expect(await statusFor({ Host: "localhost:5180", Origin: "http://localhost:5180" })).toBe(200);
 });
 
 test("localOnly rejects a foreign Host with a JSON 403", async () => {
@@ -42,17 +42,10 @@ test("localOnly rejects a null Origin", async () => {
 
 test("localOnly rejects an allowed hostname on another port", async () => {
   expect(await statusFor({ Host: "127.0.0.1:9999" })).toBe(403);
+  expect(await statusFor({ Host: "127.0.0.1:5173" })).toBe(403);
   expect(await statusFor({ Host: "127.0.0.1:8787", Origin: "http://127.0.0.1:9999" })).toBe(403);
 });
 
 test("localOnly rejects a cross-site request that has no Origin", async () => {
   expect(await statusFor({ Host: "127.0.0.1:8787", "Sec-Fetch-Site": "cross-site" })).toBe(403);
-});
-
-test("localOnly allows the given web port in place of 5173", async () => {
-  const movedApp = new Hono().use(localOnly(8787, 5180)).get("/", (context) => context.text("ok"));
-  const headers = { Host: "localhost:5180", Origin: "http://localhost:5180" };
-
-  expect(await statusFor(headers, movedApp)).toBe(200);
-  expect(await statusFor({ Host: "localhost:5173" }, movedApp)).toBe(403);
 });

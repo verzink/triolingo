@@ -18,6 +18,14 @@ test("GET /api/health reports which keys are configured without their values", a
   });
 });
 
+test("the app trusts requests from the configured web port", async () => {
+  const response = await testApp().request("/api/health", {
+    headers: { Host: "localhost:5180", Origin: "http://localhost:5180" },
+  });
+
+  expect(response.status).toBe(200);
+});
+
 test("the app rejects requests from a foreign host", async () => {
   const response = await testApp().request("/api/health", {
     headers: { Host: "attacker.example:8787" },

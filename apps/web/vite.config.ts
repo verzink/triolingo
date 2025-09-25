@@ -2,9 +2,13 @@ import babel from "@rolldown/plugin-babel";
 import tailwindcss from "@tailwindcss/vite";
 import { tanstackRouter } from "@tanstack/router-plugin/vite";
 import react, { reactCompilerPreset } from "@vitejs/plugin-react";
+import { fileURLToPath } from "node:url";
+import { loadEnv } from "vite";
 import { defineConfig } from "vitest/config";
 
-export default defineConfig({
+const repoRoot = fileURLToPath(new URL("../..", import.meta.url));
+
+export default defineConfig(({ mode }) => ({
   plugins: [
     tanstackRouter({ autoCodeSplitting: true }),
     react(),
@@ -12,6 +16,8 @@ export default defineConfig({
     tailwindcss(),
   ],
   server: {
+    port: Number(loadEnv(mode, repoRoot, "TRIOLINGO_").TRIOLINGO_WEB_PORT || 5173),
+    strictPort: true,
     proxy: {
       "/api": { target: "http://127.0.0.1:8787", ws: true },
     },
@@ -20,4 +26,4 @@ export default defineConfig({
     environment: "jsdom",
     include: ["src/**/*.test.{ts,tsx}"],
   },
-});
+}));

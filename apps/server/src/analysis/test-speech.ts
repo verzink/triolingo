@@ -9,7 +9,7 @@ export function word(display: string, startMs: number, endMs: number): Word {
     startMs,
     endMs,
     confidence: 0.95,
-    filler: isFiller(display),
+    filler: isFiller(display, "en"),
   };
 }
 

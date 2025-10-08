@@ -1,3 +1,5 @@
+import { type LanguageCode, languages } from "@triolingo/shared/languages";
+
 export type Word = {
   text: string;
   display: string;
@@ -17,6 +19,6 @@ export function normalizeToken(token: string): string {
     .replaceAll(/[^\p{L}\p{N}']/gu, "");
 }
 
-export function isFiller(text: string): boolean {
-  return hesitationSounds.has(normalizeToken(text));
+export function isFiller(text: string, language: LanguageCode): boolean {
+  return languages[language].fillerWords && hesitationSounds.has(normalizeToken(text));
 }

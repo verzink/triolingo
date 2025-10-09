@@ -1,7 +1,6 @@
 import { expect, test } from "bun:test";
 import { speech, word } from "./test-speech";
 import { dialogue, verbatim } from "./transcript";
-import { assignWords, mergeLearnerRuns } from "./turns";
 import type { Word } from "./words";
 
 function unclear(heard: Word): Word {
@@ -47,16 +46,20 @@ test("dialogue shows the partner's lines, the learner's words and the live text 
 });
 
 test("a system turn never reaches the dialogue", () => {
-  const turns = mergeLearnerRuns([
-    { speaker: "partner", text: "How was your week?", startMs: null, endMs: null },
-    { speaker: "learner", text: "Busy,", startMs: 0, endMs: 300 },
-    { speaker: "system", text: "Wrap up the conversation now.", startMs: null, endMs: null },
-    { speaker: "learner", text: "but fun.", startMs: 1000, endMs: 1600 },
-  ]);
-  const learnerTurns = turns.filter(({ speaker }) => speaker === "learner");
-  const words = speech("Busy,", 700, "but", "fun.");
+  const turns = [
+    { speaker: "learner", text: "Hi!" },
+    { speaker: "system", text: "Wrap up the conversation now." },
+    { speaker: "partner", text: "It was great to talk." },
+    { speaker: "learner", text: "Bye." },
+  ] as const;
+  const turnWords = [
+    { number: 1, liveText: "Hi!", startMs: 0, endMs: 300, words: speech("Hi!") },
+    { number: 2, liveText: "Bye.", startMs: 2000, endMs: 2300, words: [word("Bye.", 2000, 2300)] },
+  ];
 
-  expect(dialogue(turns, assignWords(words, learnerTurns), "Marta")).toBe(
-    "Marta (partner): How was your week?\nU1: Busy, but fun.",
-  );
+  expect(dialogue(turns, turnWords, "Marta").split("\n")).toEqual([
+    "U1: Hi!",
+    "Marta (partner): It was great to talk.",
+    "U2: Bye.",
+  ]);
 });

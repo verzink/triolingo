@@ -30,15 +30,15 @@ export function dialogue(
   for (const turn of turns) {
     if (turn.speaker === "partner") {
       lines.push(`${partnerName} (partner): ${turn.text}`);
-      continue;
-    }
-    const { value } = learnerTurns.next();
-    if (value !== undefined) {
-      const text =
-        value.words.length > 0
-          ? verbatim(value.words)
-          : `${value.liveText} (live transcript, less exact)`;
-      lines.push(`U${value.number}: ${text}`);
+    } else if (turn.speaker === "learner") {
+      const { value } = learnerTurns.next();
+      if (value !== undefined) {
+        const text =
+          value.words.length > 0
+            ? verbatim(value.words)
+            : `${value.liveText} (live transcript, less exact)`;
+        lines.push(`U${value.number}: ${text}`);
+      }
     }
   }
   return lines.join("\n");

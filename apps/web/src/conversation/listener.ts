@@ -1,7 +1,7 @@
 import type { LearnerTurn } from "@triolingo/shared/reply";
-import { encodeWav } from "@triolingo/shared/wav";
+import { encodeWav, recordingSampleRate } from "@triolingo/shared/wav";
 import { type CallbackActorLogic, fromCallback } from "xstate";
-import { captureSampleRate, type Microphone, type openMicrophone } from "../audio/microphone";
+import type { Microphone, openMicrophone } from "../audio/microphone";
 import { type FluxMessage, type FluxSocket, fluxUrl, openFlux } from "./flux";
 import type { ListenerCommand, ListenerEvent, ListenerInput } from "./machine";
 
@@ -22,7 +22,7 @@ export function createListener(devices: {
     const send: (event: ListenerEvent) => void = sendBack;
 
     function recordedMs() {
-      return Math.round((samples * 1000) / captureSampleRate);
+      return Math.round((samples * 1000) / recordingSampleRate);
     }
 
     function fail(reason: "microphone" | "connection") {
@@ -105,7 +105,7 @@ export function createListener(devices: {
       .then(microphoneOpened, microphoneFailed);
     receive(() => {
       if (!released) {
-        send({ type: "RECORDING", recording: encodeWav(chunks, captureSampleRate) });
+        send({ type: "RECORDING", recording: encodeWav(chunks, recordingSampleRate) });
         release();
       }
     });

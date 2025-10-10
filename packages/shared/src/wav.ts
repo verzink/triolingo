@@ -4,6 +4,8 @@ const pcmFormat = 1;
 const channelCount = 1;
 const bytesPerSample = 2;
 
+export const recordingSampleRate = 16_000;
+
 export function encodeWav(chunks: readonly Int16Array<ArrayBuffer>[], sampleRate: number): Blob {
   const dataSize = chunks.reduce((size, chunk) => size + chunk.byteLength, 0);
   const header = new DataView(new ArrayBuffer(headerSize));

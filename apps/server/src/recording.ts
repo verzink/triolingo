@@ -1,5 +1,6 @@
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
+import { recordingSampleRate } from "@triolingo/shared/wav";
 
 const headerSize = 44;
 const fmtChunkSize = 16;
@@ -11,7 +12,7 @@ function hasTag(bytes: Uint8Array, offset: number, tag: string): boolean {
   return String.fromCharCode(...bytes.subarray(offset, offset + tag.length)) === tag;
 }
 
-export function isMonoPcm16Wav(bytes: Uint8Array): boolean {
+export function isRecordingWav(bytes: Uint8Array): boolean {
   if (bytes.length < headerSize) {
     return false;
   }
@@ -24,6 +25,7 @@ export function isMonoPcm16Wav(bytes: Uint8Array): boolean {
     view.getUint32(16, true) === fmtChunkSize &&
     view.getUint16(20, true) === pcmFormat &&
     view.getUint16(22, true) === channelCount &&
+    view.getUint32(24, true) === recordingSampleRate &&
     view.getUint16(34, true) === bitsPerSample &&
     hasTag(bytes, 36, "data") &&
     view.getUint32(40, true) === bytes.length - headerSize

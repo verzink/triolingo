@@ -344,7 +344,7 @@ test("POST /api/sessions/:id/end deletes a session the learner never spoke in", 
   expect(await recordingFile(dataDir.path, id).exists()).toBe(false);
 });
 
-test("POST /api/sessions/:id/end with a body that isn't a mono 16-bit PCM WAV responds with 400", async () => {
+test("POST /api/sessions/:id/end with a body that isn't a 16 kHz mono 16-bit PCM WAV responds with 400", async () => {
   await using dataDir = await temporaryDataDir();
   const db = openDatabase(":memory:");
   const id = sessionWithTurn(db, "learner");
@@ -353,7 +353,9 @@ test("POST /api/sessions/:id/end with a body that isn't a mono 16-bit PCM WAV re
   const response = await postEnd(app, id, recording.slice(0, -2));
 
   expect(response.status).toBe(400);
-  expect(await response.json()).toEqual({ error: "The recording must be a mono 16-bit PCM WAV" });
+  expect(await response.json()).toEqual({
+    error: "The recording must be a 16 kHz mono 16-bit PCM WAV",
+  });
   expect(await endState(db, id)).toEqual({ status: "live", endedAt: null });
   expect(await recordingFile(dataDir.path, id).exists()).toBe(false);
 });

@@ -1,9 +1,11 @@
+import { recordingSampleRate } from "@triolingo/shared/wav";
 import type { Word } from "./words";
 
 export type Silence = { startMs: number; endMs: number };
 
 const frameMs = 32;
 const secondMs = 1000;
+const frameLength = (recordingSampleRate * frameMs) / secondMs;
 const fullScale = 32768;
 const silentFrameDb = -100;
 const noisePercentile = 0.1;
@@ -23,8 +25,7 @@ function percentile(sorted: readonly number[], fraction: number): number {
   return sorted.at(Math.floor(fraction * sorted.length)) ?? silentFrameDb;
 }
 
-export function findSilences(samples: Int16Array, sampleRate: number): Silence[] {
-  const frameLength = Math.round((sampleRate * frameMs) / secondMs);
+export function findSilences(samples: Int16Array): Silence[] {
   const levels = Array.from({ length: Math.floor(samples.length / frameLength) }, (_, frame) =>
     levelDb(samples.subarray(frame * frameLength, (frame + 1) * frameLength)),
   );
@@ -35,7 +36,6 @@ export function findSilences(samples: Int16Array, sampleRate: number): Silence[]
     return [];
   }
   const thresholdDb = noiseDb + (speechDb - noiseDb) * thresholdFraction;
-  const toMs = (frame: number) => Math.round((frame * frameLength * secondMs) / sampleRate);
   const silences: Silence[] = [];
   let quietFrom: number | undefined;
   for (const [frame, level] of [...levels, Infinity].entries()) {
@@ -43,8 +43,8 @@ export function findSilences(samples: Int16Array, sampleRate: number): Silence[]
       quietFrom ??= frame;
       continue;
     }
-    if (quietFrom !== undefined && toMs(frame) - toMs(quietFrom) >= minSilenceMs) {
-      silences.push({ startMs: toMs(quietFrom), endMs: toMs(frame) });
+    if (quietFrom !== undefined && (frame - quietFrom) * frameMs >= minSilenceMs) {
+      silences.push({ startMs: quietFrom * frameMs, endMs: frame * frameMs });
     }
     quietFrom = undefined;
   }

@@ -46,13 +46,12 @@ test.each([
   expect(isRecordingWav(bytes)).toBe(false);
 });
 
-test("wavSamples reads back the rate and the samples, even from bytes at an odd offset", async () => {
-  const bytes = await encodeWav([samples], 44_100).bytes();
-  const shifted = new Uint8Array(bytes.length + 1);
-  shifted.set(bytes, 1);
+test("wavSamples reads the samples back, even from bytes at an odd offset", () => {
+  const shifted = new Uint8Array(recording.length + 1);
+  shifted.set(recording, 1);
 
-  expect(wavSamples(bytes)).toEqual({ sampleRate: 44_100, samples });
-  expect(wavSamples(shifted.subarray(1))).toEqual({ sampleRate: 44_100, samples });
+  expect(wavSamples(recording)).toEqual(samples);
+  expect(wavSamples(shifted.subarray(1))).toEqual(samples);
 });
 
 test("recordingPath puts a session's WAV in the audio folder of the data dir", () => {

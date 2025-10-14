@@ -32,18 +32,10 @@ export function isRecordingWav(bytes: Uint8Array): boolean {
   );
 }
 
-export function wavSamples(bytes: Uint8Array): { sampleRate: number; samples: Int16Array } {
-  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+export function wavSamples(bytes: Uint8Array): Int16Array {
   const body = bytes.subarray(headerSize);
   const data = body.byteOffset % Int16Array.BYTES_PER_ELEMENT === 0 ? body : body.slice();
-  return {
-    sampleRate: view.getUint32(24, true),
-    samples: new Int16Array(
-      data.buffer,
-      data.byteOffset,
-      data.length / Int16Array.BYTES_PER_ELEMENT,
-    ),
-  };
+  return new Int16Array(data.buffer, data.byteOffset, data.length / Int16Array.BYTES_PER_ELEMENT);
 }
 
 export function recordingPath(dataDir: string, sessionId: string): string {

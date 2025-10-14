@@ -1,8 +1,8 @@
 import { expect, test } from "bun:test";
+import { recordingSampleRate } from "@triolingo/shared/wav";
 import { word } from "./test-speech";
 import { findSilences, trimToSpeech } from "./vad";
 
-const sampleRate = 16_000;
 const frameMs = 32;
 const modulus = 2_147_483_647;
 
@@ -14,7 +14,7 @@ function amplitude(dbfs: number): number {
 
 function tone(dbfs: number): Source {
   return (index) =>
-    Math.SQRT2 * amplitude(dbfs) * Math.sin((2 * Math.PI * 220 * index) / sampleRate);
+    Math.SQRT2 * amplitude(dbfs) * Math.sin((2 * Math.PI * 220 * index) / recordingSampleRate);
 }
 
 function noise(dbfs: number): Source {
@@ -30,7 +30,7 @@ const silence: Source = () => 0;
 function audio(...parts: [number, Source][]): Int16Array {
   return Int16Array.from(
     parts.flatMap(([ms, source]) =>
-      Array.from({ length: (ms * sampleRate) / 1000 }, (_, index) => source(index)),
+      Array.from({ length: (ms * recordingSampleRate) / 1000 }, (_, index) => source(index)),
     ),
   );
 }
@@ -42,7 +42,6 @@ test.each([
   const speech = tone(-20);
   const silences = findSilences(
     audio([1000, speech], [100, quiet], [1000, speech], [1000, quiet], [500, speech]),
-    sampleRate,
   );
 
   expect(silences).toHaveLength(1);
@@ -55,7 +54,6 @@ test("findSilences still finds the pauses when speech fills less than a tenth of
   const speech = tone(-20);
   const silences = findSilences(
     audio([2000, quiet], [200, speech], [2600, quiet], [200, speech], [1000, quiet]),
-    sampleRate,
   );
 
   expect(silences).toHaveLength(3);
@@ -69,7 +67,7 @@ test.each([
     audio([1000, tone(-40)], [1000, noise(-46)], [1000, tone(-40)]),
   ],
 ])("findSilences finds nothing in %s", (_, samples) => {
-  expect(findSilences(samples, sampleRate)).toEqual([]);
+  expect(findSilences(samples)).toEqual([]);
 });
 
 test("trimToSpeech ends a word stretched over a pause where the silence starts", () => {

@@ -1,6 +1,6 @@
 import { type SessionStart, turnTriggerSchema } from "@triolingo/shared/session";
+import { recordingSampleRate } from "@triolingo/shared/wav";
 import * as z from "zod";
-import { captureSampleRate } from "../audio/microphone";
 import { openSocket, parseMessage, type SocketClose } from "./socket";
 
 const fluxMessageSchema = z.discriminatedUnion("type", [
@@ -26,7 +26,7 @@ export function fluxUrl(flux: SessionStart["flux"]): string {
   const params = new URLSearchParams({
     model: flux.model,
     encoding: "linear16",
-    sample_rate: String(captureSampleRate),
+    sample_rate: String(recordingSampleRate),
     eot_threshold: String(flux.eotThreshold),
     eot_timeout_ms: String(flux.eotTimeoutMs),
     ...(flux.languageHint === null ? {} : { language_hint: flux.languageHint }),

@@ -6,7 +6,7 @@ import { streamSSE } from "hono/streaming";
 import { validator } from "hono/validator";
 import type { AppDeps } from "./app";
 import { createReplies } from "./conversation/reply";
-import { isMonoPcm16Wav } from "./recording";
+import { isRecordingWav } from "./recording";
 import {
   createSession,
   deleteSession,
@@ -59,8 +59,10 @@ export function sessionRoutes(deps: AppDeps) {
     )
     .post("/:id/end", async (context) => {
       const recording = new Uint8Array(await context.req.arrayBuffer());
-      if (!isMonoPcm16Wav(recording)) {
-        throw new HTTPException(400, { message: "The recording must be a mono 16-bit PCM WAV" });
+      if (!isRecordingWav(recording)) {
+        throw new HTTPException(400, {
+          message: "The recording must be a 16 kHz mono 16-bit PCM WAV",
+        });
       }
       const id = context.req.param("id");
       replies.stop(id);

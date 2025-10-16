@@ -1,7 +1,6 @@
+import { recordingSampleRate } from "@triolingo/shared/wav";
 import captureWorkletUrl from "./capture-worklet?worker&url";
 import { analyserLoudness } from "./level";
-
-export const captureSampleRate = 16000;
 
 export type Microphone = {
   level: () => number;
@@ -26,7 +25,7 @@ export async function openMicrophone({
       channelCount: 1,
     },
   });
-  const context = new AudioContext({ sampleRate: captureSampleRate });
+  const context = new AudioContext({ sampleRate: recordingSampleRate });
   const stop = async () => {
     for (const track of stream.getTracks()) {
       track.stop();

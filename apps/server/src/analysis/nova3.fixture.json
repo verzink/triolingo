@@ -1,0 +1,214 @@
+{
+  "metadata": {
+    "transaction_key": "deprecated",
+    "request_id": "01a119f7-e567-79b2-8a09-90ec5d1aab30",
+    "sha256": "a657be3e73a5806b41f88bea2a06296f37fa159d889f2b3491723dcdfac17186",
+    "created": "2026-10-08T05:24:00.047Z",
+    "duration": 10.270938,
+    "channels": 1,
+    "models": ["2187e11a-3532-4498-b076-81fa530bdd49"],
+    "model_info": {
+      "2187e11a-3532-4498-b076-81fa530bdd49": {
+        "name": "general-nova-3",
+        "version": "2025-07-31.0",
+        "arch": "nova-3"
+      }
+    }
+  },
+  "results": {
+    "channels": [
+      {
+        "alternatives": [
+          {
+            "transcript": "So last weekend, I, uh, went to the coast with my sister. It was, uh, really nice, but, um, the hotel was kind of, um, expensive.",
+            "confidence": 0.9951172,
+            "words": [
+              {
+                "word": "so",
+                "start": 0,
+                "end": 0.71999997,
+                "confidence": 0.5800781,
+                "punctuated_word": "So"
+              },
+              {
+                "word": "last",
+                "start": 0.71999997,
+                "end": 1.04,
+                "confidence": 0.9951172,
+                "punctuated_word": "last"
+              },
+              {
+                "word": "weekend",
+                "start": 1.04,
+                "end": 1.68,
+                "confidence": 0.779541,
+                "punctuated_word": "weekend,"
+              },
+              {
+                "word": "i",
+                "start": 1.68,
+                "end": 2,
+                "confidence": 0.923584,
+                "punctuated_word": "I,"
+              },
+              {
+                "word": "uh",
+                "start": 2,
+                "end": 2.32,
+                "confidence": 0.98583984,
+                "punctuated_word": "uh,"
+              },
+              {
+                "word": "went",
+                "start": 2.32,
+                "end": 2.8,
+                "confidence": 1,
+                "punctuated_word": "went"
+              },
+              {
+                "word": "to",
+                "start": 2.8,
+                "end": 2.96,
+                "confidence": 1,
+                "punctuated_word": "to"
+              },
+              {
+                "word": "the",
+                "start": 2.96,
+                "end": 3.04,
+                "confidence": 1,
+                "punctuated_word": "the"
+              },
+              {
+                "word": "coast",
+                "start": 3.04,
+                "end": 3.36,
+                "confidence": 0.99316406,
+                "punctuated_word": "coast"
+              },
+              {
+                "word": "with",
+                "start": 3.36,
+                "end": 3.6,
+                "confidence": 1,
+                "punctuated_word": "with"
+              },
+              {
+                "word": "my",
+                "start": 3.6,
+                "end": 3.84,
+                "confidence": 1,
+                "punctuated_word": "my"
+              },
+              {
+                "word": "sister",
+                "start": 3.84,
+                "end": 4.48,
+                "confidence": 0.99853516,
+                "punctuated_word": "sister."
+              },
+              {
+                "word": "it",
+                "start": 4.48,
+                "end": 4.72,
+                "confidence": 1,
+                "punctuated_word": "It"
+              },
+              {
+                "word": "was",
+                "start": 4.72,
+                "end": 5.2799997,
+                "confidence": 0.78564453,
+                "punctuated_word": "was,"
+              },
+              {
+                "word": "uh",
+                "start": 5.2799997,
+                "end": 5.6,
+                "confidence": 0.9536133,
+                "punctuated_word": "uh,"
+              },
+              {
+                "word": "really",
+                "start": 5.6,
+                "end": 6.08,
+                "confidence": 1,
+                "punctuated_word": "really"
+              },
+              {
+                "word": "nice",
+                "start": 6.08,
+                "end": 6.72,
+                "confidence": 0.89404297,
+                "punctuated_word": "nice,"
+              },
+              {
+                "word": "but",
+                "start": 6.7999997,
+                "end": 7.2,
+                "confidence": 0.9404297,
+                "punctuated_word": "but,"
+              },
+              {
+                "word": "um",
+                "start": 7.2,
+                "end": 7.52,
+                "confidence": 0.92285156,
+                "punctuated_word": "um,"
+              },
+              {
+                "word": "the",
+                "start": 7.52,
+                "end": 7.8399997,
+                "confidence": 0.9980469,
+                "punctuated_word": "the"
+              },
+              {
+                "word": "hotel",
+                "start": 7.8399997,
+                "end": 8.16,
+                "confidence": 1,
+                "punctuated_word": "hotel"
+              },
+              {
+                "word": "was",
+                "start": 8.16,
+                "end": 8.4,
+                "confidence": 1,
+                "punctuated_word": "was"
+              },
+              {
+                "word": "kind",
+                "start": 8.4,
+                "end": 8.639999,
+                "confidence": 0.99316406,
+                "punctuated_word": "kind"
+              },
+              {
+                "word": "of",
+                "start": 8.639999,
+                "end": 9.12,
+                "confidence": 0.9941406,
+                "punctuated_word": "of,"
+              },
+              {
+                "word": "um",
+                "start": 9.12,
+                "end": 9.36,
+                "confidence": 0.9975586,
+                "punctuated_word": "um,"
+              },
+              {
+                "word": "expensive",
+                "start": 9.36,
+                "end": 10.16,
+                "confidence": 0.9338379,
+                "punctuated_word": "expensive."
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

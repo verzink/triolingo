@@ -6,7 +6,7 @@ import { createTranscriber } from "./transcribe";
 const recording = await encodeWav([Int16Array.of(0, 1200, -1200)], recordingSampleRate).bytes();
 
 function fakeDeepgram(response: Response) {
-  const requests: { url: string; init: RequestInit }[] = [];
+  const requests: { url: string; init: BunFetchRequestInit }[] = [];
   const transcriber = createTranscriber("deepgram-key", (url, init) => {
     requests.push({ url, init });
     return Promise.resolve(response);
@@ -26,7 +26,7 @@ test("an English recording is posted to nova-3 with the key, asking for hesitati
         method: "POST",
         headers: { Authorization: "Token deepgram-key", "Content-Type": "audio/wav" },
         body: recording,
-        signal: expect.any(AbortSignal),
+        timeout: 300_000,
       },
     },
   ]);

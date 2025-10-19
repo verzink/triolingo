@@ -6,7 +6,7 @@ export type Transcriber = {
   transcribe: (recording: Uint8Array, language: LanguageCode) => Promise<Word[]>;
 };
 
-const transcriptionTimeoutMs = 300_000;
+const idleTimeoutMs = 300_000;
 const secondMs = 1000;
 
 const listenReplySchema = z.object({
@@ -58,7 +58,7 @@ function wordsIn(reply: ListenReply, language: LanguageCode): Word[] {
 
 export function createTranscriber(
   apiKey: string,
-  fetchListen: (url: string, init: RequestInit) => Promise<Response> = fetch,
+  fetchListen: (url: string, init: BunFetchRequestInit) => Promise<Response> = fetch,
 ): Transcriber {
   return {
     transcribe: async (recording, language) => {
@@ -66,7 +66,7 @@ export function createTranscriber(
         method: "POST",
         headers: { Authorization: `Token ${apiKey}`, "Content-Type": "audio/wav" },
         body: recording,
-        signal: AbortSignal.timeout(transcriptionTimeoutMs),
+        timeout: idleTimeoutMs,
       });
       if (!response.ok) {
         throw new Error(`Deepgram transcription failed with status ${response.status}`);

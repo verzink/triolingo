@@ -3,7 +3,7 @@ import * as z from "zod";
 import { isFiller, type Word } from "./words";
 
 export type Transcriber = {
-  transcribe: (recording: Uint8Array, language: LanguageCode) => Promise<Word[]>;
+  transcribe(recording: Uint8Array, language: LanguageCode): Promise<Word[]>;
 };
 
 const idleTimeoutMs = 300_000;
@@ -61,7 +61,7 @@ export function createTranscriber(
   fetchListen: (url: string, init: BunFetchRequestInit) => Promise<Response> = fetch,
 ): Transcriber {
   return {
-    transcribe: async (recording, language) => {
+    async transcribe(recording, language) {
       const response = await fetchListen(listenUrl(language), {
         method: "POST",
         headers: { Authorization: `Token ${apiKey}`, "Content-Type": "audio/wav" },

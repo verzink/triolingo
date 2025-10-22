@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { encodeWav, recordingSampleRate } from "@triolingo/shared/wav";
-import recordedReply from "./nova3.fixture.json";
 import { createTranscriber } from "./transcribe";
+import recordedReply from "./transcribe.fixture.json";
 
 const recording = await encodeWav([Int16Array.of(0, 1200, -1200)], recordingSampleRate).bytes();
 

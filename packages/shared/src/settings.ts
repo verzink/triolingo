@@ -35,11 +35,13 @@ export const explanationLanguages: Record<(typeof explanationLanguageCodes)[numb
   ko: "Korean",
 };
 
+export const speakingLevelSchema = z.enum(["A2", "B1", "B2", "C1", "C2"]);
+
 export const settingsSchema = z.object({
   name: z.string().max(60).default(""),
   aboutMe: z.string().max(1000).default(""),
   nativeLanguage: z.string().max(40).default(""),
-  level: z.enum(["auto", "A2", "B1", "B2", "C1", "C2"]).default("auto"),
+  level: z.enum(["auto", ...speakingLevelSchema.options]).default("auto"),
   goals: z
     .array(z.enum(["everyday", "work", "interviews", "travel", "exams"]))
     .refine((goals) => new Set(goals).size === goals.length, "Each goal can be picked only once")

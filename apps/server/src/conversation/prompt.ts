@@ -1,6 +1,7 @@
 import { languages } from "@triolingo/shared/languages";
 import type { Settings } from "@triolingo/shared/settings";
 import type { VoiceGender } from "@triolingo/shared/voices";
+import { bulletList, cleanLine, cleanText } from "../prompt-text";
 
 const personas: Record<Settings["personality"], string> = {
   friendly: "You're warm and relaxed, and people find it easy to talk to you.",
@@ -33,24 +34,12 @@ const correctionRules: Record<Settings["corrections"], string> = {
 export const wrapUpInstruction =
   "Time is almost up. Within your next reply or two, wrap up the conversation naturally and say a warm goodbye.";
 
-function cleanLine(text: string): string {
-  return text.trim().replaceAll(/\s+/g, " ");
-}
-
-function cleanText(text: string): string {
-  return text.trim().replaceAll(/\s*\n\s*/g, "\n");
-}
-
 function languageName(settings: Settings): string {
   return languages[settings.practiceLanguage].name;
 }
 
 function partnerName(settings: Settings): string {
   return cleanLine(settings.partnerName);
-}
-
-function bulletList(heading: string, items: string[]): string {
-  return [heading, ...items.map((item) => `- ${item}`)].join("\n");
 }
 
 function personaSection(settings: Settings, voiceGender: VoiceGender | null): string {

@@ -70,6 +70,7 @@ function mistakesSection(settings: Settings): string {
   return bulletList("What counts as a mistake:", [
     'List in "mistakes" the real mistakes a good teacher would point out: grammar, word choice, collocations, word order, and register when it is clearly off for the situation.',
     `Normal spoken ${practiceLanguage(settings)} is not a mistake: ellipsis and fragments, contractions and casual reduced forms, starting a sentence with a conjunction, informal but natural phrasing.`,
+    "You don't know the learner's gender: when they talk about themselves, accept masculine and feminine forms alike (even if the partner used the other one), and keep the form they chose in corrections and betterPhrasing.",
     "Be accurate rather than exhaustive: every mistake you report must be certainly wrong or clearly unnatural. When unsure, leave it out.",
     '"turn" is the number of the learner\'s turn (3 for U3). "quote" must copy the learner\'s exact words from that turn, without hesitation sounds, pause marks or "(?)", so it can be found in the audio. Keep it short: the smallest stretch that shows the mistake.',
     '"correction" is the corrected version of that same stretch. "rule" is a short English label of the underlying pattern, identical for mistakes of the same kind.',

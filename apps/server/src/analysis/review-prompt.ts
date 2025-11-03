@@ -61,7 +61,7 @@ function transcriptSection(settings: Settings): string {
     hesitationNote(settings),
     `"…(1.4s)" marks a silence of at least ${longPauseMs / secondMs} s, and a word followed by "(?)" was recognized with low confidence.`,
     "Recognition can also silently drop or change short words and word endings, such as articles and prepositions. Don't report a mistake that a recognition error could plausibly explain.",
-    "Punctuation and capitalization were added automatically: never comment on them.",
+    "Spelling, punctuation and capitalization come from the recognizer, not the learner: never comment on them, and never report a mistake that only shows in writing, such as a silent ending or a mixed-up homophone.",
     "Fillers, pauses and speed are measured separately: don't report them as mistakes.",
   ]);
 }

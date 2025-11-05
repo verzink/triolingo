@@ -94,6 +94,15 @@ test("the instructions name the practice language, the explanation language and 
   }
 });
 
+test("feedback is written in the explanation language and the learner's words stay in the practice language", () => {
+  const text = instructions({ practiceLanguage: "es", explanationLanguage: "ja" });
+
+  expect(text).toContain("addressed to the learner in Japanese");
+  expect(text).toContain("corrections, quotes and examples in Spanish");
+  expect(text).toContain("Quote only correct Spanish");
+  expect(text).toContain("a short Japanese name");
+});
+
 test("English is named only for the rule labels and the memory notes", () => {
   const text = instructions({ practiceLanguage: "es", explanationLanguage: "ja" });
 

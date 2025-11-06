@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 import { languageCodeSchema, languages } from "@triolingo/shared/languages";
 import { type Settings, defaultSettings, settingsSchema } from "@triolingo/shared/settings";
 import type { VoiceGender } from "@triolingo/shared/voices";
+import { linesOnlyIn, sections } from "../test-prompt";
 import { openingInstruction, partnerPrompt } from "./prompt";
 
 const personalities = settingsSchema.shape.personality.unwrap().options;
@@ -16,15 +17,6 @@ function prompt(
   voiceGender: VoiceGender | null = null,
 ): string {
   return partnerPrompt({ ...defaultSettings, ...changes }, memories, voiceGender);
-}
-
-function sections(text: string): string[] {
-  return text.split("\n\n");
-}
-
-function linesOnlyIn(text: string, base: string): string[] {
-  const baseLines = new Set(base.split("\n"));
-  return text.split("\n").filter((line) => !baseLines.has(line));
 }
 
 test("the prompt has no gaps or empty sections, with defaults and with everything filled in", () => {

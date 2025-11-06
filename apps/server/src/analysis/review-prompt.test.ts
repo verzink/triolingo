@@ -7,6 +7,7 @@ import {
   explanationLanguages,
   settingsSchema,
 } from "@triolingo/shared/settings";
+import { linesOnlyIn, sections } from "../test-prompt";
 import { type ReviewMaterial, reviewInstructions, reviewMessage } from "./review-prompt";
 
 const goals = settingsSchema.shape.goals.unwrap().element.options;
@@ -39,15 +40,6 @@ function message(changes: Partial<ReviewMaterial> = {}): string {
     targets: [],
     ...changes,
   });
-}
-
-function sections(text: string): string[] {
-  return text.split("\n\n");
-}
-
-function linesOnlyIn(text: string, base: string): string[] {
-  const baseLines = new Set(base.split("\n"));
-  return text.split("\n").filter((line) => !baseLines.has(line));
 }
 
 test("the instructions and the message have no gaps or empty sections, with defaults and with everything filled in", () => {

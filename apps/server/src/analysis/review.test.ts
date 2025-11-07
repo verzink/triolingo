@@ -151,6 +151,10 @@ function objectsIn(value: unknown): object[] {
   return [value, ...Object.values(value).flatMap(objectsIn)];
 }
 
+function hasProperties(node: object): node is { properties: object } {
+  return "properties" in node && typeof node.properties === "object" && node.properties !== null;
+}
+
 test("a review streamed after a thinking block comes back parsed", async () => {
   const { client } = replayingClient(reviewStream);
 
@@ -209,8 +213,11 @@ test("the schema sent with a review requires every field, has real enums, closed
     },
   });
   const objects = objectsIn(body);
-  for (const schema of objects.filter((node) => "properties" in node)) {
-    expect(schema).toHaveProperty("additionalProperties", false);
+  for (const schema of objects.filter(hasProperties)) {
+    expect(schema).toMatchObject({
+      required: Object.keys(schema.properties),
+      additionalProperties: false,
+    });
   }
   expect(objects.filter((node) => "minimum" in node || "maximum" in node)).toEqual([]);
 });

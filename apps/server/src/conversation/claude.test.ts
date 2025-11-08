@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
 import Anthropic, { APIUserAbortError } from "@anthropic-ai/sdk";
+import { replayingClient } from "../test-claude";
 import { type ConversationMessage, createClaudeConversation } from "./claude";
 
 const recordedStream = await Bun.file(new URL("./claude.fixture.sse", import.meta.url)).text();
@@ -8,22 +9,6 @@ const recordedStop = '"stop_reason":"end_turn","stop_sequence":null,"stop_detail
 
 const system = "Your name is Marta. Speak only Spanish.";
 const messages: ConversationMessage[] = [{ role: "user", content: "¿Y si vamos a Valencia?" }];
-
-function replayingClient(stream: string) {
-  const requests: Request[] = [];
-  const client = new Anthropic({
-    apiKey: "test",
-    fetch: (input, init) => {
-      requests.push(
-        input instanceof Request ? new Request(input, init) : new Request(String(input), init),
-      );
-      return Promise.resolve(
-        new Response(stream, { headers: { "Content-Type": "text/event-stream" } }),
-      );
-    },
-  });
-  return { client, requests };
-}
 
 function replyTo(client: Anthropic, signal = new AbortController().signal) {
   const conversation = createClaudeConversation(client);

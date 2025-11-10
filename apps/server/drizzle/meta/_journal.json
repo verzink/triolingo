@@ -8,6 +8,13 @@
       "when": 1791461398995,
       "tag": "0000_aromatic_madripoor",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "6",
+      "when": 1792140541882,
+      "tag": "0001_learning",
+      "breakpoints": true
     }
   ]
 }

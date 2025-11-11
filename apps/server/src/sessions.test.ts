@@ -10,8 +10,10 @@ import { type Settings, defaultSettings, patienceTurnEnd } from "@triolingo/shar
 import { encodeWav } from "@triolingo/shared/wav";
 import { eq } from "drizzle-orm";
 import * as z from "zod";
+import { sampleReview } from "./analysis/test-review";
 import { type Database, openDatabase } from "./db/client";
 import * as schema from "./db/schema";
+import { recordPatterns } from "./learning/patterns";
 import { recordingPath } from "./recording";
 import { abandonLiveSessions, createSession, sessionStart } from "./sessions";
 import { writeSettings } from "./settings";
@@ -291,6 +293,27 @@ test("DELETE /api/sessions/:id removes the session and its turns", async () => {
   expect(db.select({ sessionId: schema.turns.sessionId }).from(schema.turns).all()).toEqual([
     { sessionId: kept },
   ]);
+});
+
+test("DELETE /api/sessions/:id removes the patterns only that session hit", async () => {
+  const db = openDatabase(":memory:");
+  const removed = insertSession(db, 1000);
+  const kept = insertSession(db, 2000);
+  recordPatterns(db, removed, sampleReview);
+  recordPatterns(db, kept, { ...sampleReview, mistakes: sampleReview.mistakes.slice(0, 1) });
+
+  const response = await request(db, `/api/sessions/${removed}`, "DELETE");
+
+  expect(response.status).toBe(204);
+  expect(db.select({ title: schema.patterns.title }).from(schema.patterns).all()).toEqual([
+    { title: "Past tense for finished events" },
+  ]);
+  expect(
+    db
+      .select({ patternId: schema.patternHits.patternId, sessionId: schema.patternHits.sessionId })
+      .from(schema.patternHits)
+      .all(),
+  ).toEqual([{ patternId: 1, sessionId: kept }]);
 });
 
 test("GET and DELETE of an unknown session respond with 404", async () => {

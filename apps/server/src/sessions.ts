@@ -10,6 +10,7 @@ import { and, asc, desc, eq, lt } from "drizzle-orm";
 import * as z from "zod";
 import type { Database } from "./db/client";
 import * as schema from "./db/schema";
+import { pruneUnusedPatterns } from "./learning/patterns";
 import { deleteRecording, saveRecording } from "./recording";
 import { readSettings } from "./settings";
 
@@ -134,6 +135,7 @@ export function deleteSession(db: Database, dataDir: string, id: string): boolea
   if (deleted === undefined) {
     return false;
   }
+  pruneUnusedPatterns(db);
   deleteRecording(dataDir, id);
   return true;
 }

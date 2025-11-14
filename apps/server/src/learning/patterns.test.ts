@@ -6,7 +6,7 @@ import { asc, eq } from "drizzle-orm";
 import { sampleReview } from "../analysis/test-review";
 import { type Database, openDatabase } from "../db/client";
 import * as schema from "../db/schema";
-import { recordPatterns } from "./patterns";
+import { knownPatterns, recordPatterns } from "./patterns";
 
 type Mistake = Review["mistakes"][number];
 
@@ -47,10 +47,36 @@ const articles: Mistake = {
   patternTitle: "Articles with countable nouns",
 };
 
-function startSession(db: Database, language: LanguageCode = "en") {
+const onTheBus: Mistake = {
+  ...articles,
+  quote: "I came in the bus",
+  correction: "I came on the bus",
+  category: "prepositions",
+  rule: "On with buses and trains",
+  explanation: "You travel on a bus or a train, not in it.",
+  patternTitle: "Prepositions with transport",
+};
+
+const veryMuch: Mistake = {
+  ...articles,
+  quote: "I like very much coffee",
+  correction: "I like coffee very much",
+  category: "wordOrder",
+  rule: "Very much after the object",
+  explanation: "Very much comes after the thing you like, not before it.",
+  patternTitle: "Where very much goes",
+};
+
+function startSession(db: Database, language: LanguageCode = "en", startedAt = Date.now()) {
   const id = crypto.randomUUID();
   db.insert(schema.sessions)
-    .values({ id, language, status: "ended", startedAt: new Date(), settings: defaultSettings })
+    .values({
+      id,
+      language,
+      status: "ended",
+      startedAt: new Date(startedAt),
+      settings: defaultSettings,
+    })
     .run();
   return id;
 }
@@ -61,6 +87,10 @@ function reviewWith(mistakes: Mistake[], patternUses: Review["patternUses"] = []
 
 function example({ quote, correction }: Mistake) {
   return { quote, correction };
+}
+
+function patternNote(id: number, { patternTitle, rule }: Mistake) {
+  return { id, title: patternTitle, rule };
 }
 
 function patternTitles(db: Database) {
@@ -318,4 +348,51 @@ test("recording a conversation that no longer exists stores nothing", () => {
   recordPatterns(db, crypto.randomUUID(), sampleReview);
 
   expect(patternTitles(db)).toEqual([]);
+});
+
+test("known patterns are the ones other conversations hit, the most widely hit first, then the most recently hit", () => {
+  const db = openDatabase(":memory:");
+  const first = startSession(db, "en", 1000);
+  const second = startSession(db, "en", 2000);
+  const third = startSession(db, "en", 3000);
+  const current = startSession(db);
+  recordPatterns(db, third, reviewWith([articles, veryMuch]));
+  recordPatterns(db, first, reviewWith([yesterday, onTheBus]));
+  recordPatterns(db, second, reviewWith([lastWeek]));
+
+  expect(knownPatterns(db, current)).toEqual([
+    patternNote(3, yesterday),
+    patternNote(2, veryMuch),
+    patternNote(1, articles),
+    patternNote(4, onTheBus),
+  ]);
+});
+
+test("a conversation's own hits neither make a pattern known nor move it up, and other languages' patterns stay out", () => {
+  const db = openDatabase(":memory:");
+  const first = startSession(db, "en", 1000);
+  const second = startSession(db, "en", 2000);
+  const spanish = startSession(db, "es", 3000);
+  const current = startSession(db);
+  recordPatterns(db, first, reviewWith([yesterday]));
+  recordPatterns(db, second, reviewWith([articles]));
+  recordPatterns(db, spanish, reviewWith([ayer]));
+  recordPatterns(db, current, reviewWith([lastWeek, onTheBus]));
+
+  expect(knownPatterns(db, current)).toEqual([patternNote(2, articles), patternNote(1, yesterday)]);
+});
+
+test("a conversation knows at most 40 patterns, and one that doesn't exist knows none", () => {
+  const db = openDatabase(":memory:");
+  const earlier = startSession(db);
+  const current = startSession(db);
+  const mistakes = Array.from({ length: 41 }, (_, index) => ({
+    ...articles,
+    rule: `Rule ${index + 1}`,
+    patternTitle: `Pattern ${index + 1}`,
+  }));
+  recordPatterns(db, earlier, reviewWith(mistakes));
+
+  expect(knownPatterns(db, current)).toHaveLength(40);
+  expect(knownPatterns(db, crypto.randomUUID())).toEqual([]);
 });

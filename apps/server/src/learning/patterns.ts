@@ -1,6 +1,7 @@
 import type { LanguageCode } from "@triolingo/shared/languages";
 import type { Review } from "@triolingo/shared/review";
-import { eq, notInArray } from "drizzle-orm";
+import { and, count, desc, eq, max, ne, notInArray } from "drizzle-orm";
+import type { PatternNote } from "../analysis/review-prompt";
 import type { Database } from "../db/client";
 import * as schema from "../db/schema";
 
@@ -11,6 +12,8 @@ type Mistake = Review["mistakes"][number];
 type PatternNames = { id: number; title: string; rule: string };
 
 const examplesPerHit = 3;
+
+const knownPatternLimit = 40;
 
 function normalize(text: string): string {
   return text.toLowerCase().replace(/\s+/g, " ").trim();
@@ -91,4 +94,30 @@ export function recordPatterns(db: Database, sessionId: string, review: Review):
     }
     pruneUnusedPatterns(tx);
   });
+}
+
+export function knownPatterns(db: Database, sessionId: string): PatternNote[] {
+  const session = db
+    .select({ language: schema.sessions.language })
+    .from(schema.sessions)
+    .where(eq(schema.sessions.id, sessionId))
+    .get();
+  if (session === undefined) {
+    return [];
+  }
+  return db
+    .select({ id: schema.patterns.id, title: schema.patterns.title, rule: schema.patterns.rule })
+    .from(schema.patterns)
+    .innerJoin(schema.patternHits, eq(schema.patternHits.patternId, schema.patterns.id))
+    .innerJoin(schema.sessions, eq(schema.sessions.id, schema.patternHits.sessionId))
+    .where(
+      and(
+        eq(schema.patterns.language, session.language),
+        ne(schema.patternHits.sessionId, sessionId),
+      ),
+    )
+    .groupBy(schema.patterns.id)
+    .orderBy(desc(count()), desc(max(schema.sessions.startedAt)), desc(schema.patterns.id))
+    .limit(knownPatternLimit)
+    .all();
 }

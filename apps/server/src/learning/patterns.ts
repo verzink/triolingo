@@ -87,7 +87,7 @@ export function recordPatterns(db: Database, sessionId: string, review: Review):
     for (const { patternId, correctUses, example } of review.patternUses) {
       if (knownIds.has(patternId)) {
         tx.insert(schema.patternUses)
-          .values({ patternId, sessionId, correct: correctUses, example })
+          .values({ patternId, sessionId, correctUses, example })
           .onConflictDoNothing()
           .run();
       }

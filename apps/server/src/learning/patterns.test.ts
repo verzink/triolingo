@@ -293,7 +293,7 @@ test("correct uses are stored once per pattern, only for patterns the language h
   );
 
   expect(db.select().from(schema.patternUses).all()).toEqual([
-    { patternId: 1, sessionId: later, correct: 2, example: "I finished it on Monday." },
+    { patternId: 1, sessionId: later, correctUses: 2, example: "I finished it on Monday." },
   ]);
 });
 

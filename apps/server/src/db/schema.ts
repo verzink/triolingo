@@ -99,7 +99,7 @@ export const patternUses = sqliteTable(
     sessionId: text()
       .notNull()
       .references(() => sessions.id, { onDelete: "cascade" }),
-    correct: integer().notNull(),
+    correctUses: integer().notNull(),
     example: text().notNull(),
   },
   (table) => [

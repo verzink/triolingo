@@ -12,7 +12,7 @@ CREATE INDEX `pattern_hits_session_id_idx` ON `pattern_hits` (`session_id`);--> 
 CREATE TABLE `pattern_uses` (
 	`pattern_id` integer NOT NULL,
 	`session_id` text NOT NULL,
-	`correct` integer NOT NULL,
+	`correct_uses` integer NOT NULL,
 	`example` text NOT NULL,
 	PRIMARY KEY(`pattern_id`, `session_id`),
 	FOREIGN KEY (`pattern_id`) REFERENCES `patterns`(`id`) ON UPDATE no action ON DELETE cascade,

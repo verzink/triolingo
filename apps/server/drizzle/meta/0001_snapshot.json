@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "cfd85db9-e07b-4703-877a-76cdf19ae89b",
+  "id": "f0e488af-9ae8-4f94-8e07-0afbfea4c83c",
   "prevId": "726518ff-593e-4340-8231-e22557505fc1",
   "tables": {
     "memories": {
@@ -176,8 +176,8 @@
           "notNull": true,
           "autoincrement": false
         },
-        "correct": {
-          "name": "correct",
+        "correct_uses": {
+          "name": "correct_uses",
           "type": "integer",
           "primaryKey": false,
           "notNull": true,

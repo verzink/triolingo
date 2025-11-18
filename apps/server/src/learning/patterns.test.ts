@@ -297,6 +297,28 @@ test("correct uses are stored once per pattern, only for patterns the language h
   ]);
 });
 
+test("recording a conversation again replaces its correct uses", () => {
+  const db = openDatabase(":memory:");
+  const first = startSession(db);
+  const second = startSession(db);
+  recordPatterns(db, first, reviewWith([yesterday]));
+
+  recordPatterns(
+    db,
+    second,
+    reviewWith([], [{ patternId: 1, correctUses: 3, example: "I finished it on Monday." }]),
+  );
+  recordPatterns(
+    db,
+    second,
+    reviewWith([], [{ patternId: 1, correctUses: 1, example: "We left early." }]),
+  );
+
+  expect(db.select().from(schema.patternUses).all()).toEqual([
+    { patternId: 1, sessionId: second, correctUses: 1, example: "We left early." },
+  ]);
+});
+
 test("an existing pattern keeps its title, rule, category and explanation when a later mistake refers to it", () => {
   const db = openDatabase(":memory:");
   const first = startSession(db);

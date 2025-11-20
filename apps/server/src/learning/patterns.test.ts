@@ -248,6 +248,25 @@ test("a new pattern takes the trimmed title, or the rule when the title is blank
   ]);
 });
 
+test("new mistakes with blank rules don't share a pattern unless their titles match", () => {
+  const db = openDatabase(":memory:");
+  const sessionId = startSession(db);
+
+  recordPatterns(
+    db,
+    sessionId,
+    reviewWith([
+      { ...articles, rule: " " },
+      { ...onTheBus, rule: "" },
+    ]),
+  );
+
+  expect(patternTitles(db)).toEqual([
+    { id: 1, title: articles.patternTitle },
+    { id: 2, title: onTheBus.patternTitle },
+  ]);
+});
+
 test("a Spanish conversation doesn't hit an English pattern, even by its id", () => {
   const db = openDatabase(":memory:");
   const english = startSession(db);

@@ -27,7 +27,11 @@ function newPattern(language: LanguageCode, mistake: Mistake) {
 function patternFinder(tx: Transaction, language: LanguageCode, known: PatternNames[]) {
   const idsByName = new Map<string, number>();
   const remember = ({ id, title, rule }: PatternNames) => {
-    idsByName.set(normalize(title), id).set(normalize(rule), id);
+    for (const name of [normalize(title), normalize(rule)]) {
+      if (name !== "") {
+        idsByName.set(name, id);
+      }
+    }
   };
   for (const pattern of known) {
     remember(pattern);

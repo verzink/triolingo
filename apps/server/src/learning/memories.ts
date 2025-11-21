@@ -1,10 +1,8 @@
 import type { Review } from "@triolingo/shared/review";
 import type { Settings } from "@triolingo/shared/settings";
 import { and, desc, eq, isNull, ne, or } from "drizzle-orm";
-import type { Database } from "../db/client";
+import type { Database, Transaction } from "../db/client";
 import * as schema from "../db/schema";
-
-type Transaction = Parameters<Parameters<Database["transaction"]>[0]>[0];
 
 const memoryLimit = 20;
 

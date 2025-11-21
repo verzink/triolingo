@@ -2,10 +2,8 @@ import type { LanguageCode } from "@triolingo/shared/languages";
 import type { Review } from "@triolingo/shared/review";
 import { and, count, desc, eq, max, ne, notInArray } from "drizzle-orm";
 import type { PatternNote } from "../analysis/review-prompt";
-import type { Database } from "../db/client";
+import type { Database, Transaction } from "../db/client";
 import * as schema from "../db/schema";
-
-type Transaction = Parameters<Parameters<Database["transaction"]>[0]>[0];
 
 type Mistake = Review["mistakes"][number];
 

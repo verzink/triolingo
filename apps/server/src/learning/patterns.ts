@@ -7,8 +7,6 @@ import * as schema from "../db/schema";
 
 type Mistake = Review["mistakes"][number];
 
-type PatternNames = { id: number; title: string; rule: string };
-
 const examplesPerHit = 3;
 
 const knownPatternLimit = 40;
@@ -22,9 +20,9 @@ function newPattern(language: LanguageCode, mistake: Mistake) {
   return { language, title: patternTitle.trim() || rule, rule, category, explanation };
 }
 
-function patternFinder(tx: Transaction, language: LanguageCode, known: PatternNames[]) {
+function patternFinder(tx: Transaction, language: LanguageCode, known: PatternNote[]) {
   const idsByName = new Map<string, number>();
-  const remember = ({ id, title, rule }: PatternNames) => {
+  const remember = ({ id, title, rule }: PatternNote) => {
     for (const name of [normalize(title), normalize(rule)]) {
       if (name !== "") {
         idsByName.set(name, id);

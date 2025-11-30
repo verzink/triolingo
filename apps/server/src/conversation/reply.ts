@@ -2,12 +2,13 @@ import type { ReplyEvent, ReplyRequest } from "@triolingo/shared/reply";
 import type { Turn } from "@triolingo/shared/session";
 import type { Settings } from "@triolingo/shared/settings";
 import type { Voice, VoiceGender } from "@triolingo/shared/voices";
-import { asc, desc, eq } from "drizzle-orm";
+import { asc, eq } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
 import type { SSEStreamingApi } from "hono/streaming";
 import type { AppDeps } from "../app";
 import type { Database } from "../db/client";
 import * as schema from "../db/schema";
+import { recentMemories } from "../learning/memories";
 import type { VoiceCatalog } from "../voices";
 import type { ConversationModel } from "./claude";
 import { toClaudeMessages } from "./messages";
@@ -24,8 +25,6 @@ type AcceptedReply = {
 type ReplyRun = AcceptedReply & { system: Promise<string>; signal: AbortSignal };
 
 type NewTurn = typeof schema.turns.$inferInsert;
-
-const memoryLimit = 20;
 
 function findSessionState(db: Database, id: string) {
   return db
@@ -58,20 +57,6 @@ function conversationTurns(db: Database, sessionId: string) {
     .where(eq(schema.turns.sessionId, sessionId))
     .orderBy(asc(schema.turns.atMs), asc(schema.turns.id))
     .all();
-}
-
-function recentMemories(db: Database, settings: Settings): string[] {
-  if (!settings.memory) {
-    return [];
-  }
-  return db
-    .select({ text: schema.memories.text })
-    .from(schema.memories)
-    .where(eq(schema.memories.language, settings.practiceLanguage))
-    .orderBy(desc(schema.memories.createdAt), desc(schema.memories.id))
-    .limit(memoryLimit)
-    .all()
-    .map(({ text }) => text);
 }
 
 async function voiceGender(voices: VoiceCatalog, settings: Settings): Promise<VoiceGender | null> {

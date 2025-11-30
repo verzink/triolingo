@@ -7,22 +7,24 @@ const strengthSchema = z.object({
   quote: z.string(),
 });
 
+export const mistakeCategories = [
+  "tense",
+  "mood",
+  "articles",
+  "prepositions",
+  "agreement",
+  "wordOrder",
+  "vocabulary",
+  "collocation",
+  "grammarOther",
+  "register",
+] as const;
+
 const mistakeSchema = z.object({
   turn: z.int(),
   quote: z.string(),
   correction: z.string(),
-  category: z.enum([
-    "tense",
-    "mood",
-    "articles",
-    "prepositions",
-    "agreement",
-    "wordOrder",
-    "vocabulary",
-    "collocation",
-    "grammarOther",
-    "register",
-  ]),
+  category: z.enum(mistakeCategories),
   rule: z.string(),
   explanation: z.string(),
   severity: z.enum(["high", "medium", "low"]),

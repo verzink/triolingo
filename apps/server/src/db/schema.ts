@@ -1,8 +1,9 @@
 import type { LanguageCode } from "@triolingo/shared/languages";
+import { mistakeCategories } from "@triolingo/shared/review";
 import { sessionStatuses, speakers, turnTriggers } from "@triolingo/shared/session";
 import type { Settings } from "@triolingo/shared/settings";
 import { sql } from "drizzle-orm";
-import { check, index, integer, sqliteTable, text } from "drizzle-orm/sqlite-core";
+import { check, index, integer, primaryKey, sqliteTable, text } from "drizzle-orm/sqlite-core";
 
 export const settings = sqliteTable(
   "settings",
@@ -56,4 +57,53 @@ export const memories = sqliteTable(
     createdAt: integer({ mode: "timestamp_ms" }).notNull(),
   },
   (table) => [index("memories_session_id_idx").on(table.sessionId)],
+);
+
+export const patterns = sqliteTable(
+  "patterns",
+  {
+    id: integer().primaryKey({ autoIncrement: true }),
+    language: text().$type<LanguageCode>().notNull(),
+    title: text().notNull(),
+    rule: text().notNull(),
+    category: text({ enum: mistakeCategories }).notNull(),
+    explanation: text().notNull(),
+  },
+  (table) => [index("patterns_language_idx").on(table.language)],
+);
+
+export const patternHits = sqliteTable(
+  "pattern_hits",
+  {
+    patternId: integer()
+      .notNull()
+      .references(() => patterns.id, { onDelete: "cascade" }),
+    sessionId: text()
+      .notNull()
+      .references(() => sessions.id, { onDelete: "cascade" }),
+    count: integer().notNull(),
+    examples: text({ mode: "json" }).$type<{ quote: string; correction: string }[]>().notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.patternId, table.sessionId] }),
+    index("pattern_hits_session_id_idx").on(table.sessionId),
+  ],
+);
+
+export const patternUses = sqliteTable(
+  "pattern_uses",
+  {
+    patternId: integer()
+      .notNull()
+      .references(() => patterns.id, { onDelete: "cascade" }),
+    sessionId: text()
+      .notNull()
+      .references(() => sessions.id, { onDelete: "cascade" }),
+    correctUses: integer().notNull(),
+    example: text().notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.patternId, table.sessionId] }),
+    index("pattern_uses_session_id_idx").on(table.sessionId),
+  ],
 );

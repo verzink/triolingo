@@ -6,6 +6,8 @@ import * as schema from "./schema";
 
 export type Database = BunSQLiteDatabase<typeof schema> & { $client: SQLiteClient };
 
+export type Transaction = Parameters<Parameters<Database["transaction"]>[0]>[0];
+
 const migrationsFolder = join(import.meta.dirname, "..", "..", "drizzle");
 
 export function openDatabase(path: string): Database {

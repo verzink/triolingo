@@ -40,7 +40,7 @@ export function recentMemories(db: Database, settings: Settings): string[] {
     .map(({ text }) => text);
 }
 
-export function saveMemories(db: Database, sessionId: string, review: Review): void {
+export function saveMemories(db: Database | Transaction, sessionId: string, review: Review): void {
   db.transaction((tx) => {
     const conversation = findConversation(tx, sessionId);
     if (conversation === undefined) {

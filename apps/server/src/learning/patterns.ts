@@ -57,7 +57,11 @@ export function pruneUnusedPatterns(db: Database | Transaction): void {
   db.delete(schema.patterns).where(notInArray(schema.patterns.id, hitPatternIds)).run();
 }
 
-export function recordPatterns(db: Database, sessionId: string, review: Review): void {
+export function recordPatterns(
+  db: Database | Transaction,
+  sessionId: string,
+  review: Review,
+): void {
   db.transaction((tx) => {
     const session = tx
       .select({ language: schema.sessions.language })

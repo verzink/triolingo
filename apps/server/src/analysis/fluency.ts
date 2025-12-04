@@ -31,6 +31,10 @@ function sum(values: readonly number[]): number {
   return values.reduce((total, value) => total + value, 0);
 }
 
+export function per100Words(count: number, wordCount: number): number | null {
+  return wordCount > 0 ? roundToTenth((count / wordCount) * 100) : null;
+}
+
 export function findPauses(words: readonly Word[]): Pause[] {
   const pauses: Pause[] = [];
   for (const [after, word] of words.entries()) {
@@ -105,8 +109,6 @@ export function fluencyMetrics(
   const speakingMs = sum(spoken.map(spanMs));
   const pauses = spoken.flatMap(findPauses);
   const runLengths = spoken.flatMap(runs);
-  const per100Words = (count: number) =>
-    wordCount > 0 ? roundToTenth((count / wordCount) * 100) : null;
 
   return {
     wordCount,
@@ -115,9 +117,14 @@ export function fluencyMetrics(
     metrics: {
       wpm: speakingMs > 0 ? Math.round((wordCount / speakingMs) * minuteMs) : null,
       mlr: runLengths.length > 0 ? roundToTenth(sum(runLengths) / runLengths.length) : null,
-      midClausePauses: per100Words(pauses.filter((pause) => pause.midClause).length),
-      longPauses: per100Words(pauses.filter((pause) => pause.durationMs >= longPauseMs).length),
-      fillers: languages[language].fillerWords ? per100Words(words.length - wordCount) : null,
+      midClausePauses: per100Words(pauses.filter((pause) => pause.midClause).length, wordCount),
+      longPauses: per100Words(
+        pauses.filter((pause) => pause.durationMs >= longPauseMs).length,
+        wordCount,
+      ),
+      fillers: languages[language].fillerWords
+        ? per100Words(words.length - wordCount, wordCount)
+        : null,
       mtld: mtld(lexical.map((word) => normalizeToken(word.text))),
       wordsPerTurn: spoken.length > 0 ? roundToTenth(wordCount / spoken.length) : null,
     },

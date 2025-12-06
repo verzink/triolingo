@@ -67,6 +67,12 @@ export function sessionRoutes(deps: AppDeps) {
       const id = context.req.param("id");
       replies.stop(id);
       const ended = endSession(deps.db, deps.config.dataDir, id, recording);
-      return ended === undefined ? context.notFound() : context.json(ended);
+      if (ended === undefined) {
+        return context.notFound();
+      }
+      if (ended.kept) {
+        void deps.analysisQueue.wake();
+      }
+      return context.json(ended);
     });
 }

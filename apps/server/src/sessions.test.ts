@@ -1,4 +1,4 @@
-import { afterEach, expect, setSystemTime, test } from "bun:test";
+import { afterEach, expect, mock, setSystemTime, test } from "bun:test";
 import type { LanguageCode } from "@triolingo/shared/languages";
 import {
   type Turn,
@@ -10,6 +10,7 @@ import { type Settings, defaultSettings, patienceTurnEnd } from "@triolingo/shar
 import { encodeWav } from "@triolingo/shared/wav";
 import { eq } from "drizzle-orm";
 import * as z from "zod";
+import { findAnalysis } from "./analysis/queue";
 import { sampleReview } from "./analysis/test-review";
 import { type Database, openDatabase } from "./db/client";
 import * as schema from "./db/schema";
@@ -76,6 +77,10 @@ async function endState(db: Database, id: string) {
 
 function recordingFile(dataDir: string, id: string) {
   return Bun.file(recordingPath(dataDir, id));
+}
+
+function fakeQueue() {
+  return { wake: mock(() => Promise.resolve()) };
 }
 
 test("sessionStart for English uses the English model without a hint and keeps the speed", () => {
@@ -423,6 +428,47 @@ test("an abandoned session can still be ended and kept", async () => {
   expect(await response.json()).toEqual({ kept: true });
   expect(await endState(db, id)).toEqual({ status: "ended", endedAt: endTime.getTime() });
   expect(await recordingFile(dataDir.path, id).bytes()).toEqual(recording);
+});
+
+test("POST /api/sessions/:id/end queues the analysis of a kept session and wakes the queue once", async () => {
+  await using dataDir = await temporaryDataDir();
+  const db = openDatabase(":memory:");
+  const id = sessionWithTurn(db, "learner");
+  const analysisQueue = fakeQueue();
+
+  await postEnd(testApp({ db, dataDir: dataDir.path, analysisQueue }), id, recording);
+
+  expect(findAnalysis(db, id)).toEqual({ status: "queued" });
+  expect(analysisQueue.wake).toHaveBeenCalledTimes(1);
+});
+
+test("POST /api/sessions/:id/end of a session the learner never spoke in leaves no analysis and wakes nothing", async () => {
+  await using dataDir = await temporaryDataDir();
+  const db = openDatabase(":memory:");
+  const id = sessionWithTurn(db, "partner");
+  const analysisQueue = fakeQueue();
+
+  await postEnd(testApp({ db, dataDir: dataDir.path, analysisQueue }), id, recording);
+
+  expect(findAnalysis(db, id)).toBeUndefined();
+  expect(analysisQueue.wake).not.toHaveBeenCalled();
+});
+
+test("a repeated end leaves an analysis that is already running as it is", async () => {
+  await using dataDir = await temporaryDataDir();
+  const db = openDatabase(":memory:");
+  const id = sessionWithTurn(db, "learner");
+  const app = testApp({ db, dataDir: dataDir.path });
+  await postEnd(app, id, recording);
+  db.update(schema.analyses)
+    .set({ status: "reviewing" })
+    .where(eq(schema.analyses.sessionId, id))
+    .run();
+
+  const response = await postEnd(app, id, recording);
+
+  expect(await response.json()).toEqual({ kept: true });
+  expect(findAnalysis(db, id)).toEqual({ status: "reviewing" });
 });
 
 test("DELETE /api/sessions/:id also removes the recording", async () => {

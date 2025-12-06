@@ -2,6 +2,10 @@ import Anthropic from "@anthropic-ai/sdk";
 import { mkdir } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
+import { analyzeSession } from "./analysis/pipeline";
+import { createAnalysisQueue } from "./analysis/queue";
+import { createClaudeReviewer } from "./analysis/review";
+import { createTranscriber } from "./analysis/transcribe";
 import { createApp } from "./app";
 import { loadConfig } from "./config";
 import { createClaudeConversation } from "./conversation/claude";
@@ -15,16 +19,22 @@ await mkdir(config.dataDir, { recursive: true });
 const db = openDatabase(join(config.dataDir, "triolingo.db"));
 abandonLiveSessions(db);
 const voices = createVoiceCatalog(fetchDeepgramModels);
-const conversation =
-  config.anthropicApiKey === null
-    ? null
-    : createClaudeConversation(new Anthropic({ apiKey: config.anthropicApiKey }));
+const anthropic =
+  config.anthropicApiKey === null ? null : new Anthropic({ apiKey: config.anthropicApiKey });
+const conversation = anthropic === null ? null : createClaudeConversation(anthropic);
+const reviewer = anthropic === null ? null : createClaudeReviewer(anthropic);
+const transcriber =
+  config.deepgramApiKey === null ? null : createTranscriber(config.deepgramApiKey);
+const analysisQueue = createAnalysisQueue(db, (sessionId) =>
+  analyzeSession({ db, dataDir: config.dataDir, transcriber, reviewer }, sessionId),
+);
 
 const server = Bun.serve({
   hostname: "127.0.0.1",
   port: config.port,
-  fetch: createApp({ config, db, voices, conversation, deepgramUrl }).fetch,
+  fetch: createApp({ config, db, voices, conversation, analysisQueue, deepgramUrl }).fetch,
   websocket: relaySockets,
 });
 
 console.log(`Server listening on ${server.url.href}`);
+void analysisQueue.wake();

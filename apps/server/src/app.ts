@@ -4,6 +4,7 @@ import { Hono } from "hono";
 import { HTTPException } from "hono/http-exception";
 import { validator } from "hono/validator";
 import * as z from "zod";
+import type { AnalysisQueue } from "./analysis/queue";
 import type { Config } from "./config";
 import type { ConversationModel } from "./conversation/claude";
 import type { Database } from "./db/client";
@@ -19,6 +20,7 @@ export type AppDeps = {
   db: Database;
   voices: VoiceCatalog;
   conversation: ConversationModel | null;
+  analysisQueue: AnalysisQueue;
   deepgramUrl: string;
 };
 

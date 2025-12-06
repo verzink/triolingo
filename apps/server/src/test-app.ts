@@ -1,6 +1,7 @@
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import type { AnalysisQueue } from "./analysis/queue";
 import { createApp } from "./app";
 import type { Config } from "./config";
 import type { ConversationModel } from "./conversation/claude";
@@ -18,18 +19,22 @@ const config: Config = {
 
 const emptyCatalog: VoiceCatalog = { list: () => Promise.resolve([]) };
 
+const idleQueue: AnalysisQueue = { wake: () => Promise.resolve() };
+
 export const localHeaders = { Host: `127.0.0.1:${config.port}` };
 
 export function testApp({
   db = openDatabase(":memory:"),
   voices = emptyCatalog,
   conversation = null,
+  analysisQueue = idleQueue,
   deepgram,
   dataDir = config.dataDir,
 }: {
   db?: Database;
   voices?: VoiceCatalog;
   conversation?: ConversationModel | null;
+  analysisQueue?: AnalysisQueue;
   deepgram?: { apiKey: string; url: string };
   dataDir?: string;
 } = {}) {
@@ -38,6 +43,7 @@ export function testApp({
     db,
     voices,
     conversation,
+    analysisQueue,
     deepgramUrl: deepgram?.url ?? deepgramUrl,
   });
 }

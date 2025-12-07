@@ -1,4 +1,5 @@
 import { afterEach, expect, mock, setSystemTime, test } from "bun:test";
+import { type AnalysisState, analysisStateSchema } from "@triolingo/shared/analysis";
 import type { LanguageCode } from "@triolingo/shared/languages";
 import {
   type Turn,
@@ -18,13 +19,14 @@ import { recordPatterns } from "./learning/patterns";
 import { recordingPath } from "./recording";
 import { abandonLiveSessions, createSession, sessionStart } from "./sessions";
 import { writeSettings } from "./settings";
-import { localHeaders, postEnd, temporaryDataDir, testApp } from "./test-app";
+import { type TestApp, localHeaders, postEnd, temporaryDataDir, testApp } from "./test-app";
 
 afterEach(() => {
   setSystemTime();
 });
 
 const endTime = new Date("2026-10-11T12:30:00.000Z");
+const retryTime = new Date("2026-10-11T13:00:00.000Z");
 
 const recording = await encodeWav([Int16Array.of(0, 1200, -1200, 32767, -32768)], 16_000).bytes();
 
@@ -81,6 +83,27 @@ function recordingFile(dataDir: string, id: string) {
 
 function fakeQueue() {
   return { wake: mock(() => Promise.resolve()) };
+}
+
+function sessionWithAnalysis(db: Database, status: AnalysisState["status"], queuedAt: Date) {
+  const id = insertSession(db, 1000);
+  db.insert(schema.analyses).values({ sessionId: id, status, queuedAt }).run();
+  return id;
+}
+
+function storedAnalysis(db: Database, id: string) {
+  return db
+    .select({ status: schema.analyses.status, queuedAt: schema.analyses.queuedAt })
+    .from(schema.analyses)
+    .where(eq(schema.analyses.sessionId, id))
+    .get();
+}
+
+function postRetry(app: TestApp, id: string) {
+  return app.request(`/api/sessions/${id}/analysis/retry`, {
+    method: "POST",
+    headers: localHeaders,
+  });
 }
 
 test("sessionStart for English uses the English model without a hint and keeps the speed", () => {
@@ -469,6 +492,72 @@ test("a repeated end leaves an analysis that is already running as it is", async
 
   expect(await response.json()).toEqual({ kept: true });
   expect(findAnalysis(db, id)).toEqual({ status: "reviewing" });
+});
+
+test("GET /api/sessions/:id/analysis gives the status of the session's analysis", async () => {
+  const db = openDatabase(":memory:");
+  const id = sessionWithAnalysis(db, "reviewing", endTime);
+
+  const response = await request(db, `/api/sessions/${id}/analysis`);
+
+  expect(response.status).toBe(200);
+  expect(analysisStateSchema.parse(await response.json())).toEqual({ status: "reviewing" });
+});
+
+test("GET /api/sessions/:id/analysis of a session without an analysis or an unknown session responds with 404", async () => {
+  const db = openDatabase(":memory:");
+  const ended = insertSession(db, 1000);
+
+  const missing = await request(db, `/api/sessions/${ended}/analysis`);
+  const unknown = await request(db, `/api/sessions/${crypto.randomUUID()}/analysis`);
+
+  expect(missing.status).toBe(404);
+  expect(await missing.json()).toEqual({ error: "Not found" });
+  expect(unknown.status).toBe(404);
+  expect(await unknown.json()).toEqual({ error: "Not found" });
+});
+
+test("POST /api/sessions/:id/analysis/retry queues a failed analysis again dated now and wakes the queue once", async () => {
+  const db = openDatabase(":memory:");
+  const id = sessionWithAnalysis(db, "failed", endTime);
+  const analysisQueue = fakeQueue();
+  setSystemTime(retryTime);
+
+  const response = await postRetry(testApp({ db, analysisQueue }), id);
+
+  expect(response.status).toBe(202);
+  expect(analysisStateSchema.parse(await response.json())).toEqual({ status: "queued" });
+  expect(storedAnalysis(db, id)).toEqual({ status: "queued", queuedAt: retryTime });
+  expect(analysisQueue.wake).toHaveBeenCalledTimes(1);
+});
+
+test.each(["queued", "done"] as const)(
+  "POST /api/sessions/:id/analysis/retry of a %s analysis responds with 409, leaves it as it is and wakes nothing",
+  async (status) => {
+    const db = openDatabase(":memory:");
+    const id = sessionWithAnalysis(db, status, endTime);
+    const analysisQueue = fakeQueue();
+    setSystemTime(retryTime);
+
+    const response = await postRetry(testApp({ db, analysisQueue }), id);
+
+    expect(response.status).toBe(409);
+    expect(await response.json()).toEqual({ error: "Only a failed analysis can be retried" });
+    expect(storedAnalysis(db, id)).toEqual({ status, queuedAt: endTime });
+    expect(analysisQueue.wake).not.toHaveBeenCalled();
+  },
+);
+
+test("POST /api/sessions/:id/analysis/retry of a session without an analysis responds with 404 and wakes nothing", async () => {
+  const db = openDatabase(":memory:");
+  const id = insertSession(db, 1000);
+  const analysisQueue = fakeQueue();
+
+  const response = await postRetry(testApp({ db, analysisQueue }), id);
+
+  expect(response.status).toBe(404);
+  expect(await response.json()).toEqual({ error: "Not found" });
+  expect(analysisQueue.wake).not.toHaveBeenCalled();
 });
 
 test("DELETE /api/sessions/:id also removes the recording", async () => {

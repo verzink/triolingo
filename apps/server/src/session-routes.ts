@@ -1,9 +1,11 @@
+import type { AnalysisState } from "@triolingo/shared/analysis";
 import { interruptRequestSchema, replyRequestSchema } from "@triolingo/shared/reply";
 import type { Server } from "bun";
 import { Hono } from "hono";
 import { HTTPException } from "hono/http-exception";
 import { streamSSE } from "hono/streaming";
 import { validator } from "hono/validator";
+import { findAnalysis, retryAnalysis } from "./analysis/queue";
 import type { AppDeps } from "./app";
 import { createReplies } from "./conversation/reply";
 import { isRecordingWav } from "./recording";
@@ -74,5 +76,22 @@ export function sessionRoutes(deps: AppDeps) {
         void deps.analysisQueue.wake();
       }
       return context.json(ended);
+    })
+    .get("/:id/analysis", (context) => {
+      const analysis = findAnalysis(deps.db, context.req.param("id"));
+      return analysis === undefined ? context.notFound() : context.json(analysis);
+    })
+    .post("/:id/analysis/retry", (context) => {
+      const id = context.req.param("id");
+      const analysis = findAnalysis(deps.db, id);
+      if (analysis === undefined) {
+        return context.notFound();
+      }
+      if (analysis.status !== "failed") {
+        throw new HTTPException(409, { message: "Only a failed analysis can be retried" });
+      }
+      retryAnalysis(deps.db, id);
+      void deps.analysisQueue.wake();
+      return context.json({ status: "queued" } satisfies AnalysisState, 202);
     });
 }

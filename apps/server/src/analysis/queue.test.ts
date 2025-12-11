@@ -144,6 +144,29 @@ test("a run that fails leaves its analysis failed, logs the error and the queue 
   expect(consoleError).toHaveBeenCalledWith(failure);
 });
 
+test("a database error stops the queue without failing its wake, and the next wake runs the analysis it left", async () => {
+  const consoleError = spyOn(console, "error").mockImplementation(() => undefined);
+  const db = openDatabase(":memory:");
+  const stuck = sessionWithAnalysis(db, "queued", monday);
+  const { analyze } = fakeAnalyze(db);
+  const queue = createAnalysisQueue(db, analyze);
+  db.$client.exec(
+    "CREATE TRIGGER disk_full BEFORE UPDATE ON analyses BEGIN SELECT RAISE(ABORT, 'disk is full'); END",
+  );
+
+  await queue.wake();
+
+  expect(findAnalysis(db, stuck)).toEqual({ status: "queued" });
+  expect(consoleError).toHaveBeenLastCalledWith(
+    expect.objectContaining({ message: "disk is full" }),
+  );
+
+  db.$client.exec("DROP TRIGGER disk_full");
+  await queue.wake();
+
+  expect(findAnalysis(db, stuck)).toEqual({ status: "done" });
+});
+
 test("a run that ends without finishing leaves its analysis failed and it isn't run again", async () => {
   const db = openDatabase(":memory:");
   const unfinished = sessionWithAnalysis(db, "queued", monday);

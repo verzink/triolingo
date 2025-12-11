@@ -74,9 +74,10 @@ export function createAnalysisQueue(
         await run(sessionId);
         sessionId = oldestUnfinished(db);
       }
-    } finally {
-      running = false;
+    } catch (error) {
+      console.error(error);
     }
+    running = false;
   };
 
   return {

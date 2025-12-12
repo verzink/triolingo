@@ -62,7 +62,7 @@ export function createAnalysisQueue(
     try {
       await analyze(sessionId);
     } catch (error) {
-      console.error(error);
+      console.error(`Analysis of ${sessionId} failed`, error);
     }
     failIfUnfinished(db, sessionId);
   };

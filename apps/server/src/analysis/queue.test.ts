@@ -141,7 +141,7 @@ test("a run that fails leaves its analysis failed, logs the error and the queue 
   await createAnalysisQueue(db, analyze).wake();
 
   expect(statuses(db)).toEqual({ [failing]: "failed", [next]: "done" });
-  expect(consoleError).toHaveBeenCalledWith(failure);
+  expect(consoleError).toHaveBeenCalledWith(`Analysis of ${failing} failed`, failure);
 });
 
 test("a database error stops the queue without failing its wake, and the next wake runs the analysis it left", async () => {

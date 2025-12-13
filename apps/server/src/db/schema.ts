@@ -55,10 +55,10 @@ export const analyses = sqliteTable("analyses", {
     .references(() => sessions.id, { onDelete: "cascade" }),
   status: text({ enum: analysisStatuses }).notNull(),
   queuedAt: integer({ mode: "timestamp_ms" }).notNull(),
-  words: text({ mode: "json" }).$type<Word[]>(),
   speakingMs: integer(),
   metrics: text({ mode: "json" }).$type<Record<MetricKey, number | null>>(),
   review: text({ mode: "json" }).$type<Review>(),
+  words: text({ mode: "json" }).$type<Word[]>(),
 });
 
 export const memories = sqliteTable(

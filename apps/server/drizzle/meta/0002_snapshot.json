@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "9cd8c43e-9672-46bd-982a-b0dde577f171",
+  "id": "2b1791fa-a58c-4573-8911-50bb14d34989",
   "prevId": "f0e488af-9ae8-4f94-8e07-0afbfea4c83c",
   "tables": {
     "analyses": {
@@ -28,13 +28,6 @@
           "notNull": true,
           "autoincrement": false
         },
-        "words": {
-          "name": "words",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
         "speaking_ms": {
           "name": "speaking_ms",
           "type": "integer",
@@ -51,6 +44,13 @@
         },
         "review": {
           "name": "review",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "words": {
+          "name": "words",
           "type": "text",
           "primaryKey": false,
           "notNull": false,

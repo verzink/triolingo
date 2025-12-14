@@ -8,6 +8,7 @@ import type {
 import { type Settings, patienceTurnEnd } from "@triolingo/shared/settings";
 import { and, asc, desc, eq, lt } from "drizzle-orm";
 import * as z from "zod";
+import { queueAnalysis } from "./analysis/queue";
 import type { Database } from "./db/client";
 import * as schema from "./db/schema";
 import { pruneUnusedPatterns } from "./learning/patterns";
@@ -173,6 +174,7 @@ export function endSession(
     .set({ status: "ended", endedAt: session.endedAt ?? new Date() })
     .where(eq(schema.sessions.id, id))
     .run();
+  queueAnalysis(db, id);
   return { kept: true };
 }
 

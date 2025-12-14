@@ -1,9 +1,12 @@
+import { analysisStatuses } from "@triolingo/shared/analysis";
 import type { LanguageCode } from "@triolingo/shared/languages";
-import { mistakeCategories } from "@triolingo/shared/review";
+import type { MetricKey } from "@triolingo/shared/metrics";
+import { type Review, mistakeCategories } from "@triolingo/shared/review";
 import { sessionStatuses, speakers, turnTriggers } from "@triolingo/shared/session";
 import type { Settings } from "@triolingo/shared/settings";
 import { sql } from "drizzle-orm";
 import { check, index, integer, primaryKey, sqliteTable, text } from "drizzle-orm/sqlite-core";
+import type { Word } from "../analysis/words";
 
 export const settings = sqliteTable(
   "settings",
@@ -45,6 +48,18 @@ export const turns = sqliteTable(
   },
   (table) => [index("turns_session_id_idx").on(table.sessionId)],
 );
+
+export const analyses = sqliteTable("analyses", {
+  sessionId: text()
+    .primaryKey()
+    .references(() => sessions.id, { onDelete: "cascade" }),
+  status: text({ enum: analysisStatuses }).notNull(),
+  queuedAt: integer({ mode: "timestamp_ms" }).notNull(),
+  speakingMs: integer(),
+  metrics: text({ mode: "json" }).$type<Record<MetricKey, number | null>>(),
+  review: text({ mode: "json" }).$type<Review>(),
+  words: text({ mode: "json" }).$type<Word[]>(),
+});
 
 export const memories = sqliteTable(
   "memories",

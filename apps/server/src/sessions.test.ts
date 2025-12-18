@@ -1,6 +1,7 @@
 import { afterEach, expect, mock, setSystemTime, test } from "bun:test";
 import { type AnalysisState, analysisStateSchema } from "@triolingo/shared/analysis";
 import type { LanguageCode } from "@triolingo/shared/languages";
+import { reportSchema } from "@triolingo/shared/report";
 import {
   type Turn,
   sessionDetailSchema,
@@ -558,6 +559,57 @@ test("POST /api/sessions/:id/analysis/retry of a session without an analysis res
   expect(response.status).toBe(404);
   expect(await response.json()).toEqual({ error: "Not found" });
   expect(analysisQueue.wake).not.toHaveBeenCalled();
+});
+
+test("GET /api/sessions/:id/report gives the report of a done analysis", async () => {
+  const db = openDatabase(":memory:");
+  const id = insertSession(db, 1000);
+  db.insert(schema.analyses)
+    .values({
+      sessionId: id,
+      status: "done",
+      queuedAt: endTime,
+      speakingMs: 3900,
+      metrics: {
+        wpm: 154,
+        mlr: 3.3,
+        midClausePauses: 10,
+        longPauses: 0,
+        fillers: 10,
+        errors: 20,
+        mtld: null,
+        wordsPerTurn: 5,
+        correctSounds: null,
+        unreducedVowels: null,
+      },
+      review: sampleReview,
+      words: [],
+    })
+    .run();
+
+  const response = await request(db, `/api/sessions/${id}/report`);
+
+  expect(response.status).toBe(200);
+  expect(reportSchema.parse(await response.json())).toMatchObject({
+    sessionId: id,
+    practiceLanguage: "en",
+    startedAt: 1000,
+    speakingMs: 3900,
+    summary: sampleReview.summary,
+  });
+});
+
+test("GET /api/sessions/:id/report of an analysis that isn't done or an unknown session responds with 404", async () => {
+  const db = openDatabase(":memory:");
+  const id = sessionWithAnalysis(db, "reviewing", endTime);
+
+  const unfinished = await request(db, `/api/sessions/${id}/report`);
+  const unknown = await request(db, `/api/sessions/${crypto.randomUUID()}/report`);
+
+  expect(unfinished.status).toBe(404);
+  expect(await unfinished.json()).toEqual({ error: "Not found" });
+  expect(unknown.status).toBe(404);
+  expect(await unknown.json()).toEqual({ error: "Not found" });
 });
 
 test("DELETE /api/sessions/:id also removes the recording", async () => {

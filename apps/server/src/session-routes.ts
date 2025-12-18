@@ -6,6 +6,7 @@ import { HTTPException } from "hono/http-exception";
 import { streamSSE } from "hono/streaming";
 import { validator } from "hono/validator";
 import { findAnalysis, retryAnalysis } from "./analysis/queue";
+import { findReport } from "./analysis/report";
 import type { AppDeps } from "./app";
 import { createReplies } from "./conversation/reply";
 import { isRecordingWav } from "./recording";
@@ -80,6 +81,10 @@ export function sessionRoutes(deps: AppDeps) {
     .get("/:id/analysis", (context) => {
       const analysis = findAnalysis(deps.db, context.req.param("id"));
       return analysis === undefined ? context.notFound() : context.json(analysis);
+    })
+    .get("/:id/report", (context) => {
+      const report = findReport(deps.db, context.req.param("id"));
+      return report === undefined ? context.notFound() : context.json(report);
     })
     .post("/:id/analysis/retry", (context) => {
       const id = context.req.param("id");

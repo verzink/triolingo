@@ -1,3 +1,4 @@
+import { type AnalysisState, analysisStateSchema } from "@triolingo/shared/analysis";
 import type { InterruptRequest } from "@triolingo/shared/reply";
 import {
   type SessionEnd,
@@ -42,4 +43,10 @@ export async function endSession(
     }
     throw error;
   }
+}
+
+export function retryAnalysis(sessionId: string): Promise<AnalysisState> {
+  return fetchJson(`/api/sessions/${sessionId}/analysis/retry`, analysisStateSchema, {
+    method: "POST",
+  });
 }

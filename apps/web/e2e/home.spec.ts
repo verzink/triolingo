@@ -1,5 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
-import { mockBackend } from "./backend";
+import { mockBackend, sampleReport } from "./backend";
 
 const opening = "Hi, I'm Alex. What would you like to talk about?";
 
@@ -20,7 +20,7 @@ test("uploads the recording when the learner ends the conversation", async ({ pa
   await page.getByRole("button", { name: "End" }).click();
 
   await expect(page.getByRole("status")).toHaveText("Conversation saved");
-  await expect(page.getByText("Your feedback will show up here.")).toBeVisible();
+  await expect(page.getByText("Getting your feedback ready")).toBeVisible();
   await expect(page.getByRole("button", { name: "Start" })).toBeEnabled();
   expect(backend.uploads).toHaveLength(1);
   expect(backend.uploads[0]).toMatchObject({ method: "POST", contentType: "audio/wav" });
@@ -35,6 +35,32 @@ test("says there was nothing to save when the server keeps nothing", async ({ pa
 
   await expect(page.getByRole("status")).toHaveText("Nothing to save");
   await expect(page.getByText("You didn't say anything this time.")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Feedback" })).toBeHidden();
+});
+
+test("follows the analysis after the conversation until the summary is ready", async ({ page }) => {
+  await mockBackend(page, { analysis: ["transcribing", "reviewing", "done"] });
+  await startTalking(page);
+
+  await page.getByRole("button", { name: "End" }).click();
+
+  const feedback = page.getByRole("region", { name: "Feedback" });
+  await expect(feedback).toContainText("Transcribing what you said");
+  await expect(feedback).toContainText("Reviewing your language");
+  await expect(feedback).toContainText(sampleReport.summary);
+});
+
+test("retries a failed analysis from the feedback card", async ({ page }) => {
+  const backend = await mockBackend(page, { analysis: ["failed", "done"] });
+  await startTalking(page);
+  await page.getByRole("button", { name: "End" }).click();
+
+  const feedback = page.getByRole("region", { name: "Feedback" });
+  await expect(feedback).toContainText("Your feedback didn't come through.");
+  await feedback.getByRole("button", { name: "Try again" }).click();
+
+  await expect(feedback).toContainText(sampleReport.summary);
+  expect(backend.retries).toEqual(["POST"]);
 });
 
 test("blames the missing saved microphone, not the learner's silence", async ({ page }) => {

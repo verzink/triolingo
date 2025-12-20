@@ -1,0 +1,39 @@
+import type { Feedback } from "./feedback";
+
+type UnreadyFeedback = Exclude<Feedback, { state: "ready" }>;
+
+const lines: Record<UnreadyFeedback["state"], string> = {
+  loading: "Loading your feedback",
+  queued: "Getting your feedback ready",
+  transcribing: "Transcribing what you said",
+  reviewing: "Reviewing your language",
+  failed: "Your feedback didn't come through.",
+  missing: "There's no feedback for this conversation.",
+  unreachable: "Couldn't reach the server to get your feedback.",
+};
+
+const workingStates: ReadonlySet<UnreadyFeedback["state"]> = new Set([
+  "queued",
+  "transcribing",
+  "reviewing",
+]);
+
+export function FeedbackStatus({ feedback }: { feedback: UnreadyFeedback }) {
+  return (
+    <>
+      <p>{lines[feedback.state]}</p>
+      {workingStates.has(feedback.state) && (
+        <p className="text-sm text-muted">This usually takes a minute or two.</p>
+      )}
+      {feedback.state === "failed" && (
+        <button
+          type="button"
+          className="mt-3 rounded-md border border-line px-3 py-1 text-sm font-medium transition-colors hover:bg-canvas"
+          onClick={feedback.retry}
+        >
+          Try again
+        </button>
+      )}
+    </>
+  );
+}

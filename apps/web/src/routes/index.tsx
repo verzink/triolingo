@@ -5,6 +5,7 @@ import { settingsQuery } from "../api/queries";
 import { Avatar } from "../avatar/Avatar";
 import { Conversation, voiceLevels } from "../conversation/context";
 import { type ConversationStatus, conversationStatus, type Notice } from "../conversation/machine";
+import { Feedback } from "../home/Feedback";
 import { useHoldSpace } from "../home/hold-space";
 import { MainButton } from "../home/MainButton";
 import { SessionTimer } from "../home/SessionTimer";
@@ -33,7 +34,7 @@ const talkStatuses: ReadonlySet<ConversationStatus> = new Set([
 ]);
 
 const endings = {
-  saved: { line: "Conversation saved", detail: "Your feedback will show up here." },
+  saved: { line: "Conversation saved", detail: null },
   empty: { line: "Nothing to save", detail: "You didn't say anything this time." },
 };
 
@@ -51,6 +52,7 @@ function HomePage() {
   const kept = Conversation.useSelector(({ context }) => context.result?.kept === true);
   const notice = Conversation.useSelector(({ context }) => context.notice);
   const sessionMinutes = Conversation.useSelector(({ context }) => context.session?.sessionMinutes);
+  const sessionId = Conversation.useSelector(({ context }) => context.session?.id);
   const conversation = Conversation.useActorRef();
   const { data: settings } = useQuery(settingsQuery);
   const [subtitlesChoice, setSubtitlesChoice] = useState<boolean | null>(null);
@@ -72,7 +74,7 @@ function HomePage() {
           <output className="block text-lg font-medium">
             {status === "ended" ? ending.line : statusLines[status]}
           </output>
-          {status === "ended" && (kept || shownNotice === null) && (
+          {status === "ended" && ending.detail !== null && shownNotice === null && (
             <p className="text-muted">{ending.detail}</p>
           )}
         </div>
@@ -82,6 +84,9 @@ function HomePage() {
             <SessionTimer sessionMinutes={sessionMinutes} />
           )}
         </div>
+        {status === "ended" && kept && sessionId !== undefined && (
+          <Feedback sessionId={sessionId} />
+        )}
         {talking && (
           <div className="flex items-center gap-6 text-sm text-muted">
             <SubtitlesToggle on={subtitlesOn} onToggle={() => setSubtitlesChoice(!subtitlesOn)} />

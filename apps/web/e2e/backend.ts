@@ -15,7 +15,7 @@ type BackendOptions = {
   firstSpeaker?: SessionStart["firstSpeaker"];
   settings?: Partial<Settings>;
   replies?: string[];
-  analysis?: AnalysisState["status"][];
+  analysis?: AnalysisState["status"][] | null;
 };
 
 const session = {
@@ -145,7 +145,7 @@ export async function mockBackend(
   const replyRequests: ReplyRequest[] = [];
   const spoken: string[] = [];
   const retries: string[] = [];
-  const statuses = [...analysis];
+  const statuses = analysis === null ? null : [...analysis];
   let flux: WebSocketRoute | null = null;
 
   await page.route("**/api/**", (route) => route.abort());
@@ -181,7 +181,9 @@ export async function mockBackend(
       : route.fulfill({ json: { kept } });
   });
   await page.route("**/api/sessions/*/analysis", (route) =>
-    route.fulfill({ json: { status: statuses.length > 1 ? statuses.shift() : statuses[0] } }),
+    statuses === null
+      ? route.fulfill({ status: 404, json: { error: "Not found" } })
+      : route.fulfill({ json: { status: statuses.length > 1 ? statuses.shift() : statuses[0] } }),
   );
   await page.route("**/api/sessions/*/analysis/retry", (route) => {
     retries.push(route.request().method());

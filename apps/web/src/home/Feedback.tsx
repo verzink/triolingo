@@ -1,3 +1,4 @@
+import { Link } from "@tanstack/react-router";
 import { useId } from "react";
 import { useFeedback } from "../report/feedback";
 import { FeedbackStatus } from "../report/FeedbackStatus";
@@ -21,6 +22,17 @@ export function Feedback({ sessionId }: { sessionId: string }) {
           <FeedbackStatus feedback={feedback} />
         )}
       </div>
+      {feedback.state === "ready" && (
+        <p className="mt-3">
+          <Link
+            to="/stats/sessions/$sessionId"
+            params={{ sessionId }}
+            className="rounded-sm text-muted underline underline-offset-4 transition-colors hover:text-ink"
+          >
+            Read the full report
+          </Link>
+        </p>
+      )}
     </section>
   );
 }

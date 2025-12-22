@@ -45,9 +45,12 @@ test("follows the analysis after the conversation until the summary is ready", a
   await page.getByRole("button", { name: "End" }).click();
 
   const feedback = page.getByRole("region", { name: "Feedback" });
+  const fullReport = feedback.getByRole("link", { name: "Read the full report" });
   await expect(feedback).toContainText("Transcribing what you said");
+  await expect(fullReport).toBeHidden();
   await expect(feedback).toContainText("Reviewing your language");
   await expect(feedback).toContainText(sampleReport.summary);
+  await expect(fullReport).toBeVisible();
 });
 
 test("retries a failed analysis from the feedback card", async ({ page }) => {
@@ -61,6 +64,24 @@ test("retries a failed analysis from the feedback card", async ({ page }) => {
 
   await expect(feedback).toContainText(sampleReport.summary);
   expect(backend.retries).toEqual(["POST"]);
+});
+
+test("opens the full report from the feedback card", async ({ page }) => {
+  await mockBackend(page, { analysis: ["done"] });
+  await startTalking(page);
+  await page.getByRole("button", { name: "End" }).click();
+
+  const feedback = page.getByRole("region", { name: "Feedback" });
+  await expect(feedback).toContainText(sampleReport.summary);
+  await feedback.getByRole("link", { name: "Read the full report" }).click();
+
+  await expect(page).toHaveURL(`/stats/sessions/${sampleReport.sessionId}`);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Feedback");
+  await expect(page).toHaveTitle("Feedback · triolingo");
+  await expect(page.getByText(sampleReport.summary)).toBeVisible();
+  await expect(
+    page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Stats" }),
+  ).toHaveAttribute("aria-current", "page");
 });
 
 test("blames the missing saved microphone, not the learner's silence", async ({ page }) => {

@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
-import { mockBackend, sampleReport } from "./backend";
+import { sampleReport } from "../src/report/test-report";
+import { mockBackend } from "./backend";
 
 test.use({ timezoneId: "UTC" });
 

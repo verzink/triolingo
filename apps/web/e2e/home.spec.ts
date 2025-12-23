@@ -1,5 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
-import { mockBackend, sampleReport } from "./backend";
+import { sampleReport } from "../src/report/test-report";
+import { mockBackend } from "./backend";
 
 const opening = "Hi, I'm Alex. What would you like to talk about?";
 

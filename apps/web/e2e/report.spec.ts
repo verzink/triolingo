@@ -17,6 +17,10 @@ test("follows the analysis until the report is ready", async ({ page }) => {
     page.getByText("12 October 2026 at 18:30 · English · 3 min 34 s of speaking"),
   ).toBeVisible();
   await expect(page.getByText(sampleReport.summary)).toBeVisible();
+  for (const section of ["What went well", "Mistakes", "Your numbers"]) {
+    await expect(page.getByRole("heading", { level: 2, name: section })).toBeVisible();
+  }
+  await expect(page.getByText("Last year I worked on a big website")).toBeVisible();
   await expect(liveRegion).toBeEmpty();
 });
 

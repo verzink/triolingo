@@ -9,13 +9,14 @@ import { findAnalysis, retryAnalysis } from "./analysis/queue";
 import { findReport } from "./analysis/report";
 import type { AppDeps } from "./app";
 import { createReplies } from "./conversation/reply";
-import { isRecordingWav } from "./recording";
+import { isRecordingWav, readSnippet, snippetQuerySchema } from "./recording";
 import {
   createSession,
   deleteSession,
   endSession,
   findSession,
   listSessions,
+  sessionExists,
   sessionsQuerySchema,
 } from "./sessions";
 import { validate } from "./validate";
@@ -86,6 +87,18 @@ export function sessionRoutes(deps: AppDeps) {
       const report = findReport(deps.db, context.req.param("id"));
       return report === undefined ? context.notFound() : context.json(report);
     })
+    .get(
+      "/:id/audio",
+      validator("query", (query) => validate(snippetQuerySchema, query)),
+      async (context) => {
+        const id = context.req.param("id");
+        if (!sessionExists(deps.db, id)) {
+          return context.notFound();
+        }
+        const snippet = await readSnippet(deps.config.dataDir, id, context.req.valid("query"));
+        return snippet === undefined ? context.notFound() : new Response(snippet);
+      },
+    )
     .post("/:id/analysis/retry", (context) => {
       const id = context.req.param("id");
       const analysis = findAnalysis(deps.db, id);

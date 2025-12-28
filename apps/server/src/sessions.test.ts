@@ -17,7 +17,7 @@ import { sampleReview } from "./analysis/test-review";
 import { type Database, openDatabase } from "./db/client";
 import * as schema from "./db/schema";
 import { recordPatterns } from "./learning/patterns";
-import { recordingPath } from "./recording";
+import { recordingPath, saveRecording } from "./recording";
 import { abandonLiveSessions, createSession, sessionStart } from "./sessions";
 import { writeSettings } from "./settings";
 import { type TestApp, localHeaders, postEnd, temporaryDataDir, testApp } from "./test-app";
@@ -30,6 +30,8 @@ const endTime = new Date("2026-10-11T12:30:00.000Z");
 const retryTime = new Date("2026-10-11T13:00:00.000Z");
 
 const recording = await encodeWav([Int16Array.of(0, 1200, -1200, 32767, -32768)], 16_000).bytes();
+const ramp = Int16Array.from({ length: 16_000 }, (_, index) => index);
+const rampRecording = await encodeWav([ramp], 16_000).bytes();
 
 function request(db: Database, path: string, method = "GET") {
   return testApp({ db }).request(path, { method, headers: localHeaders });
@@ -105,6 +107,18 @@ function postRetry(app: TestApp, id: string) {
     method: "POST",
     headers: localHeaders,
   });
+}
+
+async function endedWithRamp(dataDir: string) {
+  const db = openDatabase(":memory:");
+  const id = sessionWithTurn(db, "learner");
+  const app = testApp({ db, dataDir });
+  await postEnd(app, id, rampRecording);
+  return { app, id };
+}
+
+function getAudio(app: TestApp, id: string, query: string) {
+  return app.request(`/api/sessions/${id}/audio${query}`, { headers: localHeaders });
 }
 
 test("sessionStart for English uses the English model without a hint and keeps the speed", () => {
@@ -610,6 +624,58 @@ test("GET /api/sessions/:id/report of an analysis that isn't done or an unknown 
   expect(await unfinished.json()).toEqual({ error: "Not found" });
   expect(unknown.status).toBe(404);
   expect(await unknown.json()).toEqual({ error: "Not found" });
+});
+
+test("GET /api/sessions/:id/audio gives the stretch of the recording as a WAV", async () => {
+  await using dataDir = await temporaryDataDir();
+  const { app, id } = await endedWithRamp(dataDir.path);
+
+  const response = await getAudio(app, id, "?startMs=10&endMs=20");
+
+  expect(response.status).toBe(200);
+  expect(response.headers.get("content-type")).toBe("audio/wav");
+  expect(await response.bytes()).toEqual(await encodeWav([ramp.slice(160, 320)], 16_000).bytes());
+});
+
+test("GET /api/sessions/:id/audio of an unknown session responds with 404 even with a recording under its id", async () => {
+  await using dataDir = await temporaryDataDir();
+  const id = crypto.randomUUID();
+  saveRecording(dataDir.path, id, rampRecording);
+
+  const response = await getAudio(testApp({ dataDir: dataDir.path }), id, "?startMs=10&endMs=20");
+
+  expect(response.status).toBe(404);
+  expect(await response.json()).toEqual({ error: "Not found" });
+});
+
+test("GET /api/sessions/:id/audio of a session without a recording responds with 404", async () => {
+  await using dataDir = await temporaryDataDir();
+  const db = openDatabase(":memory:");
+  const id = createSession(db).id;
+  const app = testApp({ db, dataDir: dataDir.path });
+
+  const response = await getAudio(app, id, "?startMs=10&endMs=20");
+
+  expect(response.status).toBe(404);
+  expect(await response.json()).toEqual({ error: "Not found" });
+});
+
+test.each([
+  ["", "startMs: Invalid input: expected number, received NaN"],
+  ["?startMs=10", "endMs: Invalid input: expected number, received NaN"],
+  ["?startMs=10&endMs=10", "endMs: endMs must be after startMs"],
+  ["?startMs=20&endMs=10", "endMs: endMs must be after startMs"],
+  ["?startMs=-10&endMs=20", "startMs: Too small: expected number to be >=0"],
+  ["?startMs=10.5&endMs=20", "startMs: Invalid input: expected int, received number"],
+  ["?startMs=10&endMs=later", "endMs: Invalid input: expected number, received NaN"],
+])("GET /api/sessions/:id/audio%s responds with 400", async (query, error) => {
+  await using dataDir = await temporaryDataDir();
+  const { app, id } = await endedWithRamp(dataDir.path);
+
+  const response = await getAudio(app, id, query);
+
+  expect(response.status).toBe(400);
+  expect(await response.json()).toEqual({ error });
 });
 
 test("DELETE /api/sessions/:id also removes the recording", async () => {

@@ -1,13 +1,16 @@
 import { type LanguageCode, languages } from "@triolingo/shared/languages";
 import type { Report as ReportData } from "@triolingo/shared/report";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, Play, Square } from "lucide-react";
 import { type ReactNode, useId } from "react";
+import { snippetUrl } from "../api/sessions";
 import { speakingTime } from "./format";
 import { MetricTable } from "./MetricTable";
+import { useSnippetPlayer } from "./snippet-player";
 
 const dateTime = new Intl.DateTimeFormat("en-GB", { dateStyle: "long", timeStyle: "short" });
 
 export function Report({ report }: { report: ReportData }) {
+  const player = useSnippetPlayer();
   const details = [
     dateTime.format(report.startedAt),
     languages[report.practiceLanguage].name,
@@ -61,9 +64,20 @@ export function Report({ report }: { report: ReportData }) {
           <p>No mistakes worth mentioning this time.</p>
         ) : (
           <ul className="space-y-4">
-            {report.mistakes.map((mistake, index) => (
-              <Mistake key={index} mistake={mistake} lang={lang} />
-            ))}
+            {report.mistakes.map((mistake, index) => {
+              const src =
+                mistake.snippet === null ? null : snippetUrl(report.sessionId, mistake.snippet);
+              return (
+                <Mistake
+                  key={index}
+                  mistake={mistake}
+                  lang={lang}
+                  src={src}
+                  playing={src !== null && src === player.playing}
+                  onToggle={player.toggle}
+                />
+              );
+            })}
           </ul>
         )}
       </Section>
@@ -113,9 +127,15 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
 function Mistake({
   mistake,
   lang,
+  src,
+  playing,
+  onToggle,
 }: {
   mistake: ReportData["mistakes"][number];
   lang: LanguageCode;
+  src: string | null;
+  playing: boolean;
+  onToggle: (src: string) => void;
 }) {
   return (
     <li>
@@ -126,9 +146,34 @@ function Mistake({
             minor
           </span>
         )}
+        {src !== null && (
+          <SnippetButton quote={mistake.quote} playing={playing} onToggle={() => onToggle(src)} />
+        )}
       </div>
       <p className="mt-1 text-muted">{mistake.explanation}</p>
     </li>
+  );
+}
+
+function SnippetButton({
+  quote,
+  playing,
+  onToggle,
+}: {
+  quote: string;
+  playing: boolean;
+  onToggle: () => void;
+}) {
+  const Icon = playing ? Square : Play;
+  return (
+    <button
+      type="button"
+      aria-label={`${playing ? "Stop" : "Play"} “${quote}”`}
+      className="grid size-6 shrink-0 place-items-center self-start rounded-full text-muted transition-colors hover:text-ink"
+      onClick={onToggle}
+    >
+      <Icon aria-hidden className="size-4" />
+    </button>
   );
 }
 

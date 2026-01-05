@@ -3,10 +3,13 @@ import type { AnalysisState } from "@triolingo/shared/analysis";
 import { type ReplyRequest, replyRequestSchema } from "@triolingo/shared/reply";
 import type { SessionStart } from "@triolingo/shared/session";
 import { defaultSettings, type Settings } from "@triolingo/shared/settings";
+import { encodeWav, recordingSampleRate } from "@triolingo/shared/wav";
 import * as z from "zod";
 import { sampleReport } from "../src/report/test-report";
 
 type Upload = { method: string; contentType: string | null; body: Buffer | null };
+
+type SnippetRequest = { startMs: string | null; endMs: string | null };
 
 type BackendOptions = {
   startFails?: boolean;
@@ -35,6 +38,8 @@ const auraCommandSchema = z.discriminatedUnion("type", [
 
 const quietFrame = Buffer.alloc(1920);
 const framesPerFlush = 25;
+
+const silentSecond = encodeWav([new Int16Array(recordingSampleRate)], recordingSampleRate);
 
 function replyStream(text: string, turnId: number): string {
   const events = [
@@ -82,6 +87,7 @@ export async function mockBackend(
   const replyRequests: ReplyRequest[] = [];
   const spoken: string[] = [];
   const retries: string[] = [];
+  const snippets: SnippetRequest[] = [];
   const statuses = analysis === null ? null : [...analysis];
   let flux: WebSocketRoute | null = null;
 
@@ -127,6 +133,17 @@ export async function mockBackend(
     return route.fulfill({ status: 202, json: { status: "queued" } satisfies AnalysisState });
   });
   await page.route("**/api/sessions/*/report", (route) => route.fulfill({ json: sampleReport }));
+  await page.route(
+    (url) => url.pathname === `/api/sessions/${sampleReport.sessionId}/audio`,
+    async (route) => {
+      const query = new URL(route.request().url()).searchParams;
+      snippets.push({ startMs: query.get("startMs"), endMs: query.get("endMs") });
+      return route.fulfill({
+        contentType: "audio/wav",
+        body: Buffer.from(await silentSecond.arrayBuffer()),
+      });
+    },
+  );
   await page.routeWebSocket(
     (url) => url.pathname === "/api/deepgram/listen",
     (socket) => {
@@ -159,6 +176,7 @@ export async function mockBackend(
     replyRequests,
     spoken,
     retries,
+    snippets,
     learnerSays: (text: string) => {
       if (flux === null) {
         throw new Error("The page hasn't connected to speech recognition yet");

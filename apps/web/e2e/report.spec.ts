@@ -30,3 +30,28 @@ test("says there's no feedback for a conversation without an analysis", async ({
 
   await expect(page.getByText("There's no feedback for this conversation.")).toBeVisible();
 });
+
+test("plays what the learner said for a mistake until the clip ends", async ({ page }) => {
+  const backend = await mockBackend(page, { analysis: ["done"] });
+  await page.goto(reportPath);
+
+  const play = page.getByRole("button", { name: "Play “Last year I work on a big website”" });
+  const stop = page.getByRole("button", { name: "Stop “Last year I work on a big website”" });
+  await expect(page.getByRole("button", { name: /^Play/ })).toHaveCount(1);
+  await play.click();
+
+  await expect(stop).toBeVisible();
+  await expect.poll(() => backend.snippets).toEqual([{ startMs: "41200", endMs: "43900" }]);
+  await expect(play).toBeVisible();
+});
+
+test("stops the clip when the learner presses stop", async ({ page }) => {
+  await mockBackend(page, { analysis: ["done"] });
+  await page.goto(reportPath);
+
+  const play = page.getByRole("button", { name: "Play “Last year I work on a big website”" });
+  await play.click();
+  await page.getByRole("button", { name: "Stop “Last year I work on a big website”" }).click();
+
+  await expect(play).toBeVisible();
+});

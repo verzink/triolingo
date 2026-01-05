@@ -1,5 +1,6 @@
 import { type AnalysisState, analysisStateSchema } from "@triolingo/shared/analysis";
 import type { InterruptRequest } from "@triolingo/shared/reply";
+import type { Report } from "@triolingo/shared/report";
 import {
   type SessionEnd,
   sessionEndSchema,
@@ -7,6 +8,8 @@ import {
   sessionStartSchema,
 } from "@triolingo/shared/session";
 import { ApiError, fetchJson, fetchOk } from "./client";
+
+type Snippet = NonNullable<Report["mistakes"][number]["snippet"]>;
 
 export function createSession(signal: AbortSignal): Promise<SessionStart> {
   return fetchJson("/api/sessions", sessionStartSchema, { method: "POST", signal });
@@ -49,4 +52,9 @@ export function retryAnalysis(sessionId: string): Promise<AnalysisState> {
   return fetchJson(`/api/sessions/${sessionId}/analysis/retry`, analysisStateSchema, {
     method: "POST",
   });
+}
+
+export function snippetUrl(sessionId: string, { startMs, endMs }: Snippet): string {
+  const params = new URLSearchParams({ startMs: String(startMs), endMs: String(endMs) });
+  return `/api/sessions/${sessionId}/audio?${params.toString()}`;
 }

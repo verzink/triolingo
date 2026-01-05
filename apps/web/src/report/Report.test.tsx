@@ -1,9 +1,13 @@
 import { cleanup, render, screen, within } from "@testing-library/react";
-import { afterEach, expect, test } from "vitest";
+import { userEvent } from "@testing-library/user-event";
+import { afterEach, expect, test, vi } from "vitest";
 import { Report } from "./Report";
 import { sampleReport } from "./test-report";
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
 
 const sampleSections = [
   "What went well",
@@ -90,6 +94,30 @@ test("lists the mistakes and tags only the low-severity ones as minor", () => {
     .map((item) => within(item).queryByText("minor") !== null);
   expect(minor).toEqual([false, false, true]);
   expect(mistakes.queryByText("No mistakes worth mentioning this time.")).toBeNull();
+});
+
+test("plays what the learner said for the mistakes found in the recording", async () => {
+  vi.stubGlobal(
+    "Audio",
+    class extends EventTarget {
+      play() {
+        return Promise.resolve();
+      }
+
+      pause() {}
+    },
+  );
+  const user = userEvent.setup();
+  render(<Report report={sampleReport} />);
+
+  expect(screen.getAllByRole("button", { name: /^Play/ })).toHaveLength(1);
+  await user.click(
+    screen.getByRole("button", { name: "Play “Last year I work on a big website”" }),
+  );
+
+  expect(
+    screen.queryByRole("button", { name: "Stop “Last year I work on a big website”" }),
+  ).not.toBeNull();
 });
 
 test("sets this conversation's numbers against the 14-day averages", () => {

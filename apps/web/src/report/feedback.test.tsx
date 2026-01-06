@@ -80,6 +80,7 @@ test("polls the analysis until it is done, then loads the report", async () => {
   expect(result.current).toEqual({ state: "reviewing" });
   await advance(2_000);
   expect(result.current).toEqual({ state: "ready", report });
+  await advance(10_000);
   expect(fetchMock.mock.calls.map(([path]) => path)).toEqual([
     analysisPath,
     analysisPath,

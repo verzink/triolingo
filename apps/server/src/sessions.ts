@@ -132,7 +132,6 @@ export function sessionExists(db: Database, id: string): boolean {
     .select({ id: schema.sessions.id })
     .from(schema.sessions)
     .where(eq(schema.sessions.id, id))
-    .limit(1)
     .get();
   return session !== undefined;
 }

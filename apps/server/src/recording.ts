@@ -43,7 +43,8 @@ export function isRecordingWav(bytes: Uint8Array): boolean {
     view.getUint32(24, true) === recordingSampleRate &&
     view.getUint16(34, true) === bitsPerSample &&
     hasTag(bytes, 36, "data") &&
-    view.getUint32(40, true) === bytes.length - headerSize
+    view.getUint32(40, true) === bytes.length - headerSize &&
+    (bytes.length - headerSize) % Int16Array.BYTES_PER_ELEMENT === 0
   );
 }
 

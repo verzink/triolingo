@@ -21,6 +21,12 @@ function cut(length: number): Uint8Array {
   return bytes;
 }
 
+function oddSized(): Uint8Array {
+  const bytes = cut(recording.length - 1);
+  new DataView(bytes.buffer).setUint32(40, bytes.length - 44, true);
+  return bytes;
+}
+
 function tagged(offset: number, tag: string): Uint8Array {
   const bytes = recording.slice();
   bytes.set(new TextEncoder().encode(tag), offset);
@@ -53,6 +59,7 @@ test.each([
   ["8-bit samples", edited((view) => view.setUint16(34, 8, true))],
   ["a LIST chunk in place of data", tagged(36, "LIST")],
   ["a data size that doesn't match the body", edited((view) => view.setUint32(40, 0, true))],
+  ["an odd number of sample bytes", oddSized()],
 ])("isRecordingWav rejects %s", (_, bytes) => {
   expect(isRecordingWav(bytes)).toBe(false);
 });

@@ -1,5 +1,9 @@
 import { queryOptions } from "@tanstack/react-query";
-import { type AnalysisState, analysisStateSchema } from "@triolingo/shared/analysis";
+import {
+  type AnalysisState,
+  analysisStateSchema,
+  unfinishedStatuses,
+} from "@triolingo/shared/analysis";
 import { reportSchema } from "@triolingo/shared/report";
 import { settingsSchema } from "@triolingo/shared/settings";
 import { ApiError, fetchJson } from "./client";
@@ -7,11 +11,7 @@ import { ApiError, fetchJson } from "./client";
 const defaultRetries = 3;
 const analysisPollInterval = 2_000;
 
-const workingStatuses: ReadonlySet<AnalysisState["status"]> = new Set([
-  "queued",
-  "transcribing",
-  "reviewing",
-]);
+const unfinished: ReadonlySet<AnalysisState["status"]> = new Set(unfinishedStatuses);
 
 function retryUnlessMissing(failureCount: number, error: Error): boolean {
   return failureCount < defaultRetries && !(error instanceof ApiError && error.status === 404);
@@ -28,9 +28,7 @@ export function analysisQuery(sessionId: string) {
     queryFn: ({ signal }) =>
       fetchJson(`/api/sessions/${sessionId}/analysis`, analysisStateSchema, { signal }),
     refetchInterval: ({ state }) =>
-      state.data !== undefined && workingStatuses.has(state.data.status)
-        ? analysisPollInterval
-        : false,
+      state.data !== undefined && unfinished.has(state.data.status) ? analysisPollInterval : false,
     retry: retryUnlessMissing,
   });
 }

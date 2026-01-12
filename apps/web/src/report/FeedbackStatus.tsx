@@ -1,3 +1,4 @@
+import { unfinishedStatuses } from "@triolingo/shared/analysis";
 import type { Feedback } from "./feedback";
 
 type UnreadyFeedback = Exclude<Feedback, { state: "ready" }>;
@@ -12,17 +13,13 @@ const lines: Record<UnreadyFeedback["state"], string> = {
   unreachable: "Couldn't reach the server to get your feedback.",
 };
 
-const workingStates: ReadonlySet<UnreadyFeedback["state"]> = new Set([
-  "queued",
-  "transcribing",
-  "reviewing",
-]);
+const unfinished: ReadonlySet<UnreadyFeedback["state"]> = new Set(unfinishedStatuses);
 
 export function FeedbackStatus({ feedback }: { feedback: UnreadyFeedback }) {
   return (
     <>
       <p>{lines[feedback.state]}</p>
-      {workingStates.has(feedback.state) && (
+      {unfinished.has(feedback.state) && (
         <p className="text-sm text-muted">This usually takes a minute or two.</p>
       )}
       {feedback.state === "failed" && (

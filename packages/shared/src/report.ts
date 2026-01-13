@@ -3,6 +3,8 @@ import { languageCodeSchema } from "./languages";
 import { metricKeys } from "./metrics";
 import { reviewSchema } from "./review";
 
+export const baselineDays = 14;
+
 const { summary, contextFeedback, strengths, nextFocus, keyIssues, mistakes, betterPhrasing } =
   reviewSchema.shape;
 

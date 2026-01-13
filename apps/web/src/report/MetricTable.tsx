@@ -1,6 +1,6 @@
 import { languages } from "@triolingo/shared/languages";
 import { type MetricDefinition, metrics, trendOf } from "@triolingo/shared/metrics";
-import type { Report } from "@triolingo/shared/report";
+import { baselineDays, type Report } from "@triolingo/shared/report";
 import { ArrowDown, ArrowUp, Minus } from "lucide-react";
 
 const numberFormat = new Intl.NumberFormat("en-GB", { maximumFractionDigits: 1 });
@@ -30,7 +30,7 @@ export function MetricTable({
           {compared && (
             <>
               <th scope="col" className="pb-2 pl-3 text-right font-medium">
-                14-day average
+                {baselineDays}-day average
               </th>
               <th scope="col" className="pb-2 pl-3 text-left font-medium">
                 Change
@@ -50,10 +50,10 @@ export function MetricTable({
 
 function captionText(conversations: number, language: string): string {
   if (conversations === 0) {
-    return `Nothing to compare with yet: no ${language} conversations in the 14 days before this one.`;
+    return `Nothing to compare with yet: no ${language} conversations in the ${baselineDays} days before this one.`;
   }
   const noun = conversations === 1 ? "conversation" : "conversations";
-  return `Averages come from ${conversations} ${language} ${noun} in the 14 days before this one.`;
+  return `Averages come from ${conversations} ${language} ${noun} in the ${baselineDays} days before this one.`;
 }
 
 function MetricRow({

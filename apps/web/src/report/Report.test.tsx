@@ -125,6 +125,8 @@ test("sets this conversation's numbers against the 14-day averages", () => {
 
   const caption = "Averages come from 3 English conversations in the 14 days before this one.";
   expect(screen.queryByRole("table", { name: caption })).not.toBeNull();
+  const headers = screen.getAllByRole("columnheader").map((header) => header.textContent);
+  expect(headers).toEqual(["Measure", "This time", "14-day average", "Change"]);
   expect(cellsOf(/Speaking pace/)).toEqual(["112.4", "104.9", "better"]);
   expect(cellsOf(/Mistakes/)).toEqual(["3.1", "4.6", "better"]);
   const sounds = within(screen.getByRole("row", { name: /Correct sounds/ }));

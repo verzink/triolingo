@@ -1,6 +1,6 @@
 import type { LanguageCode } from "@triolingo/shared/languages";
 import { type MetricKey, metricKeys } from "@triolingo/shared/metrics";
-import type { Report } from "@triolingo/shared/report";
+import { baselineDays, type Report } from "@triolingo/shared/report";
 import type { Review } from "@triolingo/shared/review";
 import { and, eq, gte, lt } from "drizzle-orm";
 import type { Database } from "../db/client";
@@ -10,7 +10,6 @@ import { locateQuote, type TurnWords } from "./turns";
 
 type Metrics = Record<MetricKey, number | null>;
 
-const baselineDays = 14;
 const dayMs = 86_400_000;
 
 function findDoneAnalysis(db: Database, sessionId: string) {

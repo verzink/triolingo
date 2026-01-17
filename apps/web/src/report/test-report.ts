@@ -3,6 +3,7 @@ import type { Report } from "@triolingo/shared/report";
 export const sampleReport = {
   sessionId: "5b2f0c8e-3d41-4a7b-9e16-0f8a2c4d6b13",
   practiceLanguage: "en",
+  explanationLanguage: "en",
   startedAt: Date.UTC(2026, 9, 12, 18, 30),
   speakingMs: 214_000,
   metrics: [

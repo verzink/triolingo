@@ -2,6 +2,7 @@ import * as z from "zod";
 import { languageCodeSchema } from "./languages";
 import { metricKeys } from "./metrics";
 import { reviewSchema } from "./review";
+import { settingsSchema } from "./settings";
 
 export const baselineDays = 14;
 
@@ -21,6 +22,7 @@ const mistakeSchema = mistakes.element
 export const reportSchema = z.object({
   sessionId: z.uuid(),
   practiceLanguage: languageCodeSchema,
+  explanationLanguage: settingsSchema.shape.explanationLanguage.unwrap(),
   startedAt: z.int(),
   speakingMs: z.int(),
   metrics: z.array(metricSchema),

@@ -16,6 +16,7 @@ function findDoneAnalysis(db: Database, sessionId: string) {
   return db
     .select({
       language: schema.sessions.language,
+      settings: schema.sessions.settings,
       startedAt: schema.sessions.startedAt,
       speakingMs: schema.analyses.speakingMs,
       metrics: schema.analyses.metrics,
@@ -85,7 +86,7 @@ export function findReport(db: Database, sessionId: string): Report | undefined 
   if (analysis === undefined) {
     return undefined;
   }
-  const { language, startedAt, speakingMs, metrics, review, words } = analysis;
+  const { language, settings, startedAt, speakingMs, metrics, review, words } = analysis;
   if (speakingMs === null || metrics === null || review === null || words === null) {
     return undefined;
   }
@@ -93,6 +94,7 @@ export function findReport(db: Database, sessionId: string): Report | undefined 
   return {
     sessionId,
     practiceLanguage: language,
+    explanationLanguage: settings.explanationLanguage,
     startedAt: startedAt.getTime(),
     speakingMs,
     metrics: compareMetrics(metrics, earlier),

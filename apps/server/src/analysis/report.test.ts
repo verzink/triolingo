@@ -3,7 +3,7 @@ import type { AnalysisState } from "@triolingo/shared/analysis";
 import type { LanguageCode } from "@triolingo/shared/languages";
 import type { MetricKey } from "@triolingo/shared/metrics";
 import type { Review } from "@triolingo/shared/review";
-import { defaultSettings } from "@triolingo/shared/settings";
+import { defaultSettings, type Settings } from "@triolingo/shared/settings";
 import { type Database, openDatabase } from "../db/client";
 import * as schema from "../db/schema";
 import { compareMetrics, findReport } from "./report";
@@ -17,6 +17,7 @@ type TurnRow = Omit<typeof schema.turns.$inferInsert, "sessionId">;
 type ConversationOptions = {
   startedAt?: Date;
   language?: LanguageCode;
+  explanationLanguage?: Settings["explanationLanguage"];
   status?: AnalysisState["status"];
   metrics?: Metrics;
   review?: Review;
@@ -64,11 +65,14 @@ const pastTense: Review["mistakes"][number] = {
   patternTitle: "Past tense for finished events",
 };
 
-function startSession(db: Database, startedAt: Date, language: LanguageCode = "en") {
+function startSession(
+  db: Database,
+  startedAt: Date,
+  language: LanguageCode = "en",
+  settings: Settings = defaultSettings,
+) {
   const id = crypto.randomUUID();
-  db.insert(schema.sessions)
-    .values({ id, language, status: "ended", startedAt, settings: defaultSettings })
-    .run();
+  db.insert(schema.sessions).values({ id, language, status: "ended", startedAt, settings }).run();
   return id;
 }
 
@@ -77,12 +81,13 @@ function analyzedConversation(
   {
     startedAt = start,
     language = "en",
+    explanationLanguage = "en",
     status = "done",
     metrics = noMetrics,
     review = sampleReview,
   }: ConversationOptions = {},
 ) {
-  const id = startSession(db, startedAt, language);
+  const id = startSession(db, startedAt, language, { ...defaultSettings, explanationLanguage });
   db.insert(schema.turns)
     .values(weekend.map((turn) => ({ ...turn, sessionId: id })))
     .run();
@@ -153,12 +158,14 @@ test("a done analysis gives the conversation, its metrics against the baseline a
     metrics: { ...noMetrics, wpm: 120, mlr: 4, mtld: 52 },
   });
   const id = analyzedConversation(db, {
+    explanationLanguage: "uk",
     metrics: { ...noMetrics, wpm: 154, mlr: 3.3, errors: 20 },
   });
 
   expect(findReport(db, id)).toEqual({
     sessionId: id,
     practiceLanguage: "en",
+    explanationLanguage: "uk",
     startedAt: start.getTime(),
     speakingMs: 3900,
     metrics: [

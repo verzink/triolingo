@@ -16,26 +16,28 @@ export function Report({ report }: { report: ReportData }) {
     languages[report.practiceLanguage].name,
     `${speakingTime(report.speakingMs)} of speaking`,
   ];
-  const lang = report.practiceLanguage;
+  const { practiceLanguage, explanationLanguage } = report;
 
   return (
     <>
       <p className="mt-4 text-muted">{details.join(" · ")}</p>
-      <p className="mt-6">{report.summary}</p>
+      <p lang={explanationLanguage} className="mt-6">
+        {report.summary}
+      </p>
       {report.contextFeedback.trim() !== "" && (
         <Section title="How the task went">
-          <p>{report.contextFeedback}</p>
+          <p lang={explanationLanguage}>{report.contextFeedback}</p>
         </Section>
       )}
       {report.strengths.length > 0 && (
         <Section title="What went well">
-          <ul className="space-y-4">
+          <ul lang={explanationLanguage} className="space-y-4">
             {report.strengths.map(({ title, detail, quote }, index) => (
               <li key={index}>
                 <p className="font-medium">{title}</p>
                 <p>{detail}</p>
                 {quote.trim() !== "" && (
-                  <p lang={lang} className="mt-1 text-muted">
+                  <p lang={practiceLanguage} className="mt-1 text-muted">
                     “{quote}”
                   </p>
                 )}
@@ -49,10 +51,13 @@ export function Report({ report }: { report: ReportData }) {
           <ul className="space-y-4">
             {report.keyIssues.map(({ title, why, tip }, index) => (
               <li key={index}>
-                <p className="font-medium">{title}</p>
-                <p>{why}</p>
+                <p lang={explanationLanguage} className="font-medium">
+                  {title}
+                </p>
+                <p lang={explanationLanguage}>{why}</p>
                 <p className="mt-1">
-                  <span className="font-medium">Tip:</span> {tip}
+                  <span className="font-medium">Tip:</span>{" "}
+                  <span lang={explanationLanguage}>{tip}</span>
                 </p>
               </li>
             ))}
@@ -71,7 +76,8 @@ export function Report({ report }: { report: ReportData }) {
                 <Mistake
                   key={index}
                   mistake={mistake}
-                  lang={lang}
+                  practiceLanguage={practiceLanguage}
+                  explanationLanguage={explanationLanguage}
                   src={src}
                   playing={src !== null && src === player.playing}
                   onToggle={player.toggle}
@@ -86,8 +92,10 @@ export function Report({ report }: { report: ReportData }) {
           <ul className="space-y-4">
             {report.betterPhrasing.map(({ original, natural, why }, index) => (
               <li key={index}>
-                <Rewrite said={original} better={natural} lang={lang} />
-                <p className="mt-1 text-muted">{why}</p>
+                <Rewrite said={original} better={natural} lang={practiceLanguage} />
+                <p lang={explanationLanguage} className="mt-1 text-muted">
+                  {why}
+                </p>
               </li>
             ))}
           </ul>
@@ -100,7 +108,7 @@ export function Report({ report }: { report: ReportData }) {
       )}
       {report.nextFocus.length > 0 && (
         <Section title="Next time">
-          <ul className="list-disc space-y-2 pl-5">
+          <ul lang={explanationLanguage} className="list-disc space-y-2 pl-5">
             {report.nextFocus.map((focus, index) => (
               <li key={index}>{focus}</li>
             ))}
@@ -126,13 +134,15 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
 
 function Mistake({
   mistake,
-  lang,
+  practiceLanguage,
+  explanationLanguage,
   src,
   playing,
   onToggle,
 }: {
   mistake: ReportData["mistakes"][number];
-  lang: LanguageCode;
+  practiceLanguage: LanguageCode;
+  explanationLanguage: ReportData["explanationLanguage"];
   src: string | null;
   playing: boolean;
   onToggle: (src: string) => void;
@@ -140,7 +150,7 @@ function Mistake({
   return (
     <li>
       <div className="flex items-baseline gap-3">
-        <Rewrite said={mistake.quote} better={mistake.correction} lang={lang} />
+        <Rewrite said={mistake.quote} better={mistake.correction} lang={practiceLanguage} />
         {mistake.severity === "low" && (
           <span className="shrink-0 rounded border border-line px-1.5 text-xs text-muted">
             minor
@@ -150,7 +160,9 @@ function Mistake({
           <SnippetButton quote={mistake.quote} playing={playing} onToggle={() => onToggle(src)} />
         )}
       </div>
-      <p className="mt-1 text-muted">{mistake.explanation}</p>
+      <p lang={explanationLanguage} className="mt-1 text-muted">
+        {mistake.explanation}
+      </p>
     </li>
   );
 }

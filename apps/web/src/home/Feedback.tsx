@@ -17,7 +17,7 @@ export function Feedback({ sessionId }: { sessionId: string }) {
       </h2>
       <div aria-live="polite" className="mt-1">
         {feedback.state === "ready" ? (
-          <p>{feedback.report.summary}</p>
+          <p lang={feedback.report.explanationLanguage}>{feedback.report.summary}</p>
         ) : (
           <FeedbackStatus feedback={feedback} />
         )}

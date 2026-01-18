@@ -51,6 +51,10 @@ test("follows the analysis after the conversation until the summary is ready", a
   await expect(fullReport).toBeHidden();
   await expect(feedback).toContainText("Reviewing your language");
   await expect(feedback).toContainText(sampleReport.summary);
+  await expect(feedback.getByText(sampleReport.summary)).toHaveAttribute(
+    "lang",
+    sampleReport.explanationLanguage,
+  );
   await expect(fullReport).toBeVisible();
 });
 

@@ -22,6 +22,10 @@ function sectionTitles() {
   return screen.getAllByRole("heading", { level: 2 }).map((heading) => heading.textContent);
 }
 
+function languageOf(text: string) {
+  return screen.getByText(text).closest("[lang]")?.getAttribute("lang") ?? null;
+}
+
 function cellsOf(measure: RegExp) {
   return within(screen.getByRole("row", { name: measure }))
     .getAllByRole("cell")
@@ -118,6 +122,30 @@ test("plays what the learner said for the mistakes found in the recording", asyn
   expect(
     screen.queryByRole("button", { name: "Stop “Last year I work on a big website”" }),
   ).not.toBeNull();
+});
+
+test("marks the feedback with the language it is written in and the learner's words with theirs", () => {
+  render(
+    <Report report={{ ...sampleReport, practiceLanguage: "es", explanationLanguage: "uk" }} />,
+  );
+
+  const feedback = [
+    sampleReport.summary,
+    "You asked your partner questions too instead of only answering.",
+    "Before you describe a project, ask yourself if it's finished. If it is, start with a past verb like worked or made.",
+    "Short adjectives add -er instead of taking more: easier, faster, cheaper.",
+    "Design works as a verb on its own, which is shorter and sounds more natural.",
+    "Tell the story of a past project and check that every verb is in the past.",
+  ];
+  const learnersWords = [
+    "“What about you, do you like your job?”",
+    "“it was more easy”",
+    "it was easier",
+    "I design the screens.",
+  ];
+  expect(feedback.map(languageOf)).toEqual(feedback.map(() => "uk"));
+  expect(learnersWords.map(languageOf)).toEqual(learnersWords.map(() => "es"));
+  expect(languageOf("Tip:")).toBeNull();
 });
 
 test("sets this conversation's numbers against the 14-day averages", () => {

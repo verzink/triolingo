@@ -5,7 +5,7 @@ import { settingsQuery } from "../api/queries";
 import { Avatar } from "../avatar/Avatar";
 import { Conversation, voiceLevels } from "../conversation/context";
 import { type ConversationStatus, conversationStatus, type Notice } from "../conversation/machine";
-import { Feedback } from "../home/Feedback";
+import { FeedbackCard } from "../home/FeedbackCard";
 import { useHoldSpace } from "../home/hold-space";
 import { MainButton } from "../home/MainButton";
 import { SessionTimer } from "../home/SessionTimer";
@@ -85,7 +85,7 @@ function HomePage() {
           )}
         </div>
         {status === "ended" && kept && sessionId !== undefined && (
-          <Feedback sessionId={sessionId} />
+          <FeedbackCard sessionId={sessionId} />
         )}
         {talking && (
           <div className="flex items-center gap-6 text-sm text-muted">

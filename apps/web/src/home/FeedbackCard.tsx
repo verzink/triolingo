@@ -3,7 +3,7 @@ import { useId } from "react";
 import { useFeedback } from "../report/feedback";
 import { FeedbackStatus } from "../report/FeedbackStatus";
 
-export function Feedback({ sessionId }: { sessionId: string }) {
+export function FeedbackCard({ sessionId }: { sessionId: string }) {
   const feedback = useFeedback(sessionId);
   const headingId = useId();
 

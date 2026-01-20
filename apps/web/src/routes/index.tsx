@@ -33,11 +33,6 @@ const talkStatuses: ReadonlySet<ConversationStatus> = new Set([
   "speaking",
 ]);
 
-const endings = {
-  saved: { line: "Conversation saved", detail: null },
-  empty: { line: "Nothing to save", detail: "You didn't say anything this time." },
-};
-
 const notices: Record<Notice, string> = {
   startFailed: "Couldn't start the conversation. Check that the server is running and try again.",
   microphoneFailed: "Couldn't use the microphone. Allow access to it in the browser and try again.",
@@ -59,7 +54,7 @@ function HomePage() {
   const subtitlesOn = subtitlesChoice ?? settings?.subtitles ?? true;
   const talking = talkStatuses.has(status);
   const shownNotice = talking || notice !== "replyFailed" ? notice : null;
-  const ending = kept ? endings.saved : endings.empty;
+  const endedLine = kept ? "Conversation saved" : "Nothing to save";
   useHoldSpace(talking, (event) => conversation.send(event));
 
   return (
@@ -72,10 +67,10 @@ function HomePage() {
         </div>
         <div className="min-h-13">
           <output className="block text-lg font-medium">
-            {status === "ended" ? ending.line : statusLines[status]}
+            {status === "ended" ? endedLine : statusLines[status]}
           </output>
-          {status === "ended" && ending.detail !== null && shownNotice === null && (
-            <p className="text-muted">{ending.detail}</p>
+          {status === "ended" && !kept && shownNotice === null && (
+            <p className="text-muted">You didn't say anything this time.</p>
           )}
         </div>
         <div className="relative mb-6 flex size-24 items-center justify-center">

@@ -1,4 +1,5 @@
 import { unfinishedStatuses } from "@triolingo/shared/analysis";
+import type { RefObject } from "react";
 import type { Feedback } from "./feedback";
 
 type UnreadyFeedback = Exclude<Feedback, { state: "ready" }>;
@@ -15,7 +16,13 @@ const lines: Record<UnreadyFeedback["state"], string> = {
 
 const unfinished: ReadonlySet<UnreadyFeedback["state"]> = new Set(unfinishedStatuses);
 
-export function FeedbackStatus({ feedback }: { feedback: UnreadyFeedback }) {
+export function FeedbackStatus({
+  feedback,
+  region,
+}: {
+  feedback: UnreadyFeedback;
+  region: RefObject<HTMLElement | null>;
+}) {
   return (
     <>
       <p>{lines[feedback.state]}</p>
@@ -26,7 +33,10 @@ export function FeedbackStatus({ feedback }: { feedback: UnreadyFeedback }) {
         <button
           type="button"
           className="mt-3 rounded-md border border-line px-3 py-1 text-sm font-medium transition-colors hover:bg-canvas"
-          onClick={feedback.retry}
+          onClick={() => {
+            region.current?.focus();
+            feedback.retry();
+          }}
         >
           Try again
         </button>

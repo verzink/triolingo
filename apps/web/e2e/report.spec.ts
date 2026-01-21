@@ -31,6 +31,19 @@ test("says there's no feedback for a conversation without an analysis", async ({
   await expect(page.getByText("There's no feedback for this conversation.")).toBeVisible();
 });
 
+test("keeps the focus on the status while a retried analysis runs", async ({ page }) => {
+  const backend = await mockBackend(page, { analysis: ["failed", "done"] });
+  await page.goto(reportPath);
+
+  const status = page.locator("[aria-live=polite]");
+  await page.getByRole("button", { name: "Try again" }).click();
+
+  await expect(status).toBeFocused();
+  await expect(page.getByText(sampleReport.summary)).toBeVisible();
+  await expect(status).toBeFocused();
+  expect(backend.retries).toEqual(["POST"]);
+});
+
 test("plays what the learner said for a mistake until the clip ends", async ({ page }) => {
   const backend = await mockBackend(page, { analysis: ["done"] });
   await page.goto(reportPath);

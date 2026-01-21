@@ -1,11 +1,12 @@
 import { Link } from "@tanstack/react-router";
-import { useId } from "react";
+import { useId, useRef } from "react";
 import { useFeedback } from "../report/feedback";
 import { FeedbackStatus } from "../report/FeedbackStatus";
 
 export function FeedbackCard({ sessionId }: { sessionId: string }) {
   const feedback = useFeedback(sessionId);
   const headingId = useId();
+  const region = useRef<HTMLDivElement>(null);
 
   return (
     <section
@@ -15,11 +16,11 @@ export function FeedbackCard({ sessionId }: { sessionId: string }) {
       <h2 id={headingId} className="text-sm font-medium text-muted">
         Feedback
       </h2>
-      <div aria-live="polite" className="mt-1">
+      <div ref={region} tabIndex={-1} aria-live="polite" className="mt-1">
         {feedback.state === "ready" ? (
           <p lang={feedback.report.explanationLanguage}>{feedback.report.summary}</p>
         ) : (
-          <FeedbackStatus feedback={feedback} />
+          <FeedbackStatus feedback={feedback} region={region} />
         )}
       </div>
       {feedback.state === "ready" && (

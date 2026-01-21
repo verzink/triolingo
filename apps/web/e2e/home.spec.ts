@@ -64,10 +64,13 @@ test("retries a failed analysis from the feedback card", async ({ page }) => {
   await page.getByRole("button", { name: "End" }).click();
 
   const feedback = page.getByRole("region", { name: "Feedback" });
+  const status = feedback.locator("[aria-live=polite]");
   await expect(feedback).toContainText("Your feedback didn't come through.");
   await feedback.getByRole("button", { name: "Try again" }).click();
 
+  await expect(status).toBeFocused();
   await expect(feedback).toContainText(sampleReport.summary);
+  await expect(status).toBeFocused();
   expect(backend.retries).toEqual(["POST"]);
 });
 

@@ -104,6 +104,27 @@ test("retries a failed analysis and polls again from the state the server return
   expect(result.current).toEqual({ state: "transcribing" });
 });
 
+test("says when a retry couldn't reach the server and keeps offering it", async () => {
+  serve({ [analysisPath]: inTurn(["failed"]) });
+  const { result } = renderFeedback();
+  await advance(1_000);
+  const failed = result.current;
+  assert(failed.state === "failed");
+
+  act(() => failed.retry());
+  await advance(1_000);
+  const retryFailed = result.current;
+  assert(retryFailed.state === "retryFailed");
+
+  serve({
+    [analysisPath]: inTurn(["transcribing"]),
+    [retryPath]: () => Response.json({ status: "queued" }, { status: 202 }),
+  });
+  act(() => retryFailed.retry());
+  await advance(1_000);
+  expect(result.current).toEqual({ state: "queued" });
+});
+
 test("gives up on an unreachable server after a few retries", async () => {
   const fetchMock = serve({});
   const { result } = renderFeedback();

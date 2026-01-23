@@ -10,6 +10,7 @@ const lines: Record<UnreadyFeedback["state"], string> = {
   transcribing: "Transcribing what you said",
   reviewing: "Reviewing your language",
   failed: "Your feedback didn't come through.",
+  retryFailed: "Couldn't reach the server to try again.",
   missing: "There's no feedback for this conversation.",
   unreachable: "Couldn't reach the server to get your feedback.",
 };
@@ -29,7 +30,7 @@ export function FeedbackStatus({
       {unfinished.has(feedback.state) && (
         <p className="text-sm text-muted">This usually takes a minute or two.</p>
       )}
-      {feedback.state === "failed" && (
+      {"retry" in feedback && (
         <button
           type="button"
           className="mt-3 rounded-md border border-line px-3 py-1 text-sm font-medium transition-colors hover:bg-canvas"

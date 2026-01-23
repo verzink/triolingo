@@ -6,7 +6,7 @@ import { retryAnalysis } from "../api/sessions";
 
 export type Feedback =
   | { state: "loading" | "queued" | "transcribing" | "reviewing" | "missing" | "unreachable" }
-  | { state: "failed"; retry: () => void }
+  | { state: "failed" | "retryFailed"; retry: () => void }
   | { state: "ready"; report: Report };
 
 export function useFeedback(sessionId: string): Feedback {
@@ -28,7 +28,7 @@ export function useFeedback(sessionId: string): Feedback {
     return { state: missing ? "missing" : "unreachable" };
   }
   if (status === "failed") {
-    return { state: "failed", retry: () => retry.mutate() };
+    return { state: retry.isError ? "retryFailed" : "failed", retry: () => retry.mutate() };
   }
   if (status !== "done") {
     return { state: status };

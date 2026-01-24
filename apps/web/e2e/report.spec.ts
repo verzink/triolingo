@@ -21,7 +21,7 @@ test("follows the analysis until the report is ready", async ({ page }) => {
     await expect(page.getByRole("heading", { level: 2, name: section })).toBeVisible();
   }
   await expect(page.getByText("Last year I worked on a big website")).toBeVisible();
-  await expect(liveRegion).toBeEmpty();
+  await expect(liveRegion).toHaveText("Your feedback is ready.");
 });
 
 test("says there's no feedback for a conversation without an analysis", async ({ page }) => {

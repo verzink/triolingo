@@ -19,6 +19,7 @@ type BackendOptions = {
   settings?: Partial<Settings>;
   replies?: string[];
   analysis?: AnalysisState["status"][] | null;
+  clipSeconds?: number;
 };
 
 const session = {
@@ -38,8 +39,6 @@ const auraCommandSchema = z.discriminatedUnion("type", [
 
 const quietFrame = Buffer.alloc(1920);
 const framesPerFlush = 25;
-
-const silentSecond = encodeWav([new Int16Array(recordingSampleRate)], recordingSampleRate);
 
 function replyStream(text: string, turnId: number): string {
   const events = [
@@ -81,6 +80,7 @@ export async function mockBackend(
     settings,
     replies = [],
     analysis = ["queued"],
+    clipSeconds = 1,
   }: BackendOptions = {},
 ) {
   const uploads: Upload[] = [];
@@ -89,6 +89,7 @@ export async function mockBackend(
   const retries: string[] = [];
   const snippets: SnippetRequest[] = [];
   const statuses = analysis === null ? null : [...analysis];
+  const clip = encodeWav([new Int16Array(recordingSampleRate * clipSeconds)], recordingSampleRate);
   let flux: WebSocketRoute | null = null;
 
   await page.route("**/api/**", (route) => route.abort());
@@ -140,7 +141,7 @@ export async function mockBackend(
       snippets.push({ startMs: query.get("startMs"), endMs: query.get("endMs") });
       return route.fulfill({
         contentType: "audio/wav",
-        body: Buffer.from(await silentSecond.arrayBuffer()),
+        body: Buffer.from(await clip.arrayBuffer()),
       });
     },
   );

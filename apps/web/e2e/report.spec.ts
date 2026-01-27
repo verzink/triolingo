@@ -59,7 +59,7 @@ test("plays what the learner said for a mistake until the clip ends", async ({ p
 });
 
 test("stops the clip when the learner presses stop", async ({ page }) => {
-  await mockBackend(page, { analysis: ["done"] });
+  await mockBackend(page, { analysis: ["done"], clipSeconds: 30 });
   await page.goto(reportPath);
 
   const play = page.getByRole("button", { name: "Play “Last year I work on a big website”" });

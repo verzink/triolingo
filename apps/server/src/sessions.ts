@@ -127,6 +127,15 @@ export function findSession(db: Database, id: string): SessionDetail | undefined
   return { ...toSummary(session), turns };
 }
 
+export function sessionExists(db: Database, id: string): boolean {
+  const session = db
+    .select({ id: schema.sessions.id })
+    .from(schema.sessions)
+    .where(eq(schema.sessions.id, id))
+    .get();
+  return session !== undefined;
+}
+
 export function deleteSession(db: Database, dataDir: string, id: string): boolean {
   const deleted = db
     .delete(schema.sessions)

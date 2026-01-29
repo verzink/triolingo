@@ -1,7 +1,7 @@
 import type { SessionStart } from "@triolingo/shared/session";
 import { afterEach, expect, test, vi } from "vitest";
 import { ApiError } from "./client";
-import { createSession, endSession, interruptReply } from "./sessions";
+import { createSession, endSession, interruptReply, retryAnalysis, snippetUrl } from "./sessions";
 
 const session: SessionStart = {
   id: "8d3f1a62-5c7e-4b90-a2d4-6e1f0b9c3a75",
@@ -74,5 +74,20 @@ test("ending a session throws the server's error for any other failure", async (
 
   await expect(endSession(session.id, recording, signal)).rejects.toThrow(
     new ApiError(400, "The recording must be a mono 16-bit PCM WAV"),
+  );
+});
+
+test("retrying an analysis posts to its retry route and returns the new state", async () => {
+  const fetchSpy = respondWith(Response.json({ status: "queued" }, { status: 202 }));
+
+  await expect(retryAnalysis(session.id)).resolves.toEqual({ status: "queued" });
+  expect(fetchSpy).toHaveBeenCalledWith(`/api/sessions/${session.id}/analysis/retry`, {
+    method: "POST",
+  });
+});
+
+test("a snippet's URL asks for that stretch of the conversation's audio", () => {
+  expect(snippetUrl(session.id, { startMs: 41_200, endMs: 43_900 })).toBe(
+    `/api/sessions/${session.id}/audio?startMs=41200&endMs=43900`,
   );
 });

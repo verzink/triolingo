@@ -1,4 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
+import { sampleReport } from "../src/report/test-report";
 import { mockBackend } from "./backend";
 
 const opening = "Hi, I'm Alex. What would you like to talk about?";
@@ -20,7 +21,7 @@ test("uploads the recording when the learner ends the conversation", async ({ pa
   await page.getByRole("button", { name: "End" }).click();
 
   await expect(page.getByRole("status")).toHaveText("Conversation saved");
-  await expect(page.getByText("Your feedback will show up here.")).toBeVisible();
+  await expect(page.getByText("Getting your feedback ready")).toBeVisible();
   await expect(page.getByRole("button", { name: "Start" })).toBeEnabled();
   expect(backend.uploads).toHaveLength(1);
   expect(backend.uploads[0]).toMatchObject({ method: "POST", contentType: "audio/wav" });
@@ -35,6 +36,60 @@ test("says there was nothing to save when the server keeps nothing", async ({ pa
 
   await expect(page.getByRole("status")).toHaveText("Nothing to save");
   await expect(page.getByText("You didn't say anything this time.")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Feedback" })).toBeHidden();
+});
+
+test("follows the analysis after the conversation until the summary is ready", async ({ page }) => {
+  await mockBackend(page, { analysis: ["transcribing", "reviewing", "done"] });
+  await startTalking(page);
+
+  await page.getByRole("button", { name: "End" }).click();
+
+  const feedback = page.getByRole("region", { name: "Feedback" });
+  const fullReport = feedback.getByRole("link", { name: "Read the full report" });
+  await expect(feedback).toContainText("Transcribing what you said");
+  await expect(fullReport).toBeHidden();
+  await expect(feedback).toContainText("Reviewing your language");
+  await expect(feedback).toContainText(sampleReport.summary);
+  await expect(feedback.getByText(sampleReport.summary)).toHaveAttribute(
+    "lang",
+    sampleReport.explanationLanguage,
+  );
+  await expect(fullReport).toBeVisible();
+});
+
+test("retries a failed analysis from the feedback card", async ({ page }) => {
+  const backend = await mockBackend(page, { analysis: ["failed", "done"] });
+  await startTalking(page);
+  await page.getByRole("button", { name: "End" }).click();
+
+  const feedback = page.getByRole("region", { name: "Feedback" });
+  const status = feedback.locator("[aria-live=polite]");
+  await expect(feedback).toContainText("Your feedback didn't come through.");
+  await feedback.getByRole("button", { name: "Try again" }).click();
+
+  await expect(status).toBeFocused();
+  await expect(feedback).toContainText(sampleReport.summary);
+  await expect(status).toBeFocused();
+  expect(backend.retries).toEqual(["POST"]);
+});
+
+test("opens the full report from the feedback card", async ({ page }) => {
+  await mockBackend(page, { analysis: ["done"] });
+  await startTalking(page);
+  await page.getByRole("button", { name: "End" }).click();
+
+  const feedback = page.getByRole("region", { name: "Feedback" });
+  await expect(feedback).toContainText(sampleReport.summary);
+  await feedback.getByRole("link", { name: "Read the full report" }).click();
+
+  await expect(page).toHaveURL(`/stats/sessions/${sampleReport.sessionId}`);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Feedback");
+  await expect(page).toHaveTitle("Feedback · triolingo");
+  await expect(page.getByText(sampleReport.summary)).toBeVisible();
+  await expect(
+    page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Stats" }),
+  ).toHaveAttribute("aria-current", "page");
 });
 
 test("blames the missing saved microphone, not the learner's silence", async ({ page }) => {

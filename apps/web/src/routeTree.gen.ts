@@ -11,7 +11,8 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as SettingsRouteImport } from './routes/settings'
-import { Route as StatsRouteImport } from './routes/stats'
+import { Route as StatsIndexRouteImport } from './routes/stats.index'
+import { Route as StatsSessionsSessionIdRouteImport } from './routes/stats.sessions.$sessionId'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -23,40 +24,49 @@ const SettingsRoute = SettingsRouteImport.update({
   path: '/settings',
   getParentRoute: () => rootRouteImport,
 } as any)
-const StatsRoute = StatsRouteImport.update({
-  id: '/stats',
-  path: '/stats',
+const StatsIndexRoute = StatsIndexRouteImport.update({
+  id: '/stats/',
+  path: '/stats/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const StatsSessionsSessionIdRoute = StatsSessionsSessionIdRouteImport.update({
+  id: '/stats/sessions/$sessionId',
+  path: '/stats/sessions/$sessionId',
   getParentRoute: () => rootRouteImport,
 } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/settings': typeof SettingsRoute
-  '/stats': typeof StatsRoute
+  '/stats/': typeof StatsIndexRoute
+  '/stats/sessions/$sessionId': typeof StatsSessionsSessionIdRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/settings': typeof SettingsRoute
-  '/stats': typeof StatsRoute
+  '/stats': typeof StatsIndexRoute
+  '/stats/sessions/$sessionId': typeof StatsSessionsSessionIdRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/settings': typeof SettingsRoute
-  '/stats': typeof StatsRoute
+  '/stats/': typeof StatsIndexRoute
+  '/stats/sessions/$sessionId': typeof StatsSessionsSessionIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/settings' | '/stats'
+  fullPaths: '/' | '/settings' | '/stats/' | '/stats/sessions/$sessionId'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/settings' | '/stats'
-  id: '__root__' | '/' | '/settings' | '/stats'
+  to: '/' | '/settings' | '/stats' | '/stats/sessions/$sessionId'
+  id: '__root__' | '/' | '/settings' | '/stats/' | '/stats/sessions/$sessionId'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   SettingsRoute: typeof SettingsRoute
-  StatsRoute: typeof StatsRoute
+  StatsIndexRoute: typeof StatsIndexRoute
+  StatsSessionsSessionIdRoute: typeof StatsSessionsSessionIdRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -75,11 +85,18 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SettingsRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/stats': {
-      id: '/stats'
+    '/stats/': {
+      id: '/stats/'
       path: '/stats'
-      fullPath: '/stats'
-      preLoaderRoute: typeof StatsRouteImport
+      fullPath: '/stats/'
+      preLoaderRoute: typeof StatsIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/stats/sessions/$sessionId': {
+      id: '/stats/sessions/$sessionId'
+      path: '/stats/sessions/$sessionId'
+      fullPath: '/stats/sessions/$sessionId'
+      preLoaderRoute: typeof StatsSessionsSessionIdRouteImport
       parentRoute: typeof rootRouteImport
     }
   }
@@ -88,7 +105,8 @@ declare module '@tanstack/react-router' {
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   SettingsRoute: SettingsRoute,
-  StatsRoute: StatsRoute,
+  StatsIndexRoute: StatsIndexRoute,
+  StatsSessionsSessionIdRoute: StatsSessionsSessionIdRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

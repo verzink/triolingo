@@ -12,7 +12,7 @@ import type { Reviewer } from "./review";
 import { reviewInstructions, reviewMessage } from "./review-prompt";
 import type { Transcriber } from "./transcribe";
 import { dialogue } from "./transcript";
-import { assignWords, type LiveTurn, mergeLearnerRuns } from "./turns";
+import { assignWords, type LiveTurn, mergeLearnerRuns, type TurnWords } from "./turns";
 import { findSilences, trimToSpeech } from "./vad";
 import type { Word } from "./words";
 
@@ -52,6 +52,16 @@ function conversationTurns(db: Database, sessionId: string): LiveTurn[] {
     .where(eq(schema.turns.sessionId, sessionId))
     .orderBy(asc(schema.turns.atMs), asc(schema.turns.id))
     .all();
+}
+
+export function turnsWithWords(
+  db: Database,
+  sessionId: string,
+  words: Word[],
+): { turns: LiveTurn[]; turnWords: TurnWords[] } {
+  const turns = mergeLearnerRuns(conversationTurns(db, sessionId));
+  const learnerTurns = turns.filter(({ speaker }) => speaker === "learner");
+  return { turns, turnWords: assignWords(words, learnerTurns) };
 }
 
 function updateAnalysis(
@@ -96,9 +106,7 @@ export async function analyzeSession(deps: AnalysisDeps, sessionId: string): Pro
   if (reviewer === null) {
     throw new Error("ANTHROPIC_API_KEY is not set");
   }
-  const turns = mergeLearnerRuns(conversationTurns(db, sessionId));
-  const learnerTurns = turns.filter(({ speaker }) => speaker === "learner");
-  const turnWords = assignWords(words, learnerTurns);
+  const { turns, turnWords } = turnsWithWords(db, sessionId, words);
   const fluency = fluencyMetrics(
     turnWords.map((turn) => turn.words),
     language,

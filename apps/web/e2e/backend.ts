@@ -1,10 +1,15 @@
 import type { Page, WebSocketRoute } from "@playwright/test";
+import type { AnalysisState } from "@triolingo/shared/analysis";
 import { type ReplyRequest, replyRequestSchema } from "@triolingo/shared/reply";
 import type { SessionStart } from "@triolingo/shared/session";
 import { defaultSettings, type Settings } from "@triolingo/shared/settings";
+import { encodeWav, recordingSampleRate } from "@triolingo/shared/wav";
 import * as z from "zod";
+import { sampleReport } from "../src/report/test-report";
 
 type Upload = { method: string; contentType: string | null; body: Buffer | null };
+
+type SnippetRequest = { startMs: string | null; endMs: string | null };
 
 type BackendOptions = {
   startFails?: boolean;
@@ -13,10 +18,12 @@ type BackendOptions = {
   firstSpeaker?: SessionStart["firstSpeaker"];
   settings?: Partial<Settings>;
   replies?: string[];
+  analysis?: AnalysisState["status"][] | null;
+  clipSeconds?: number;
 };
 
 const session = {
-  id: "5b2f0c8e-3d41-4a7b-9e16-0f8a2c4d6b13",
+  id: sampleReport.sessionId,
   practiceLanguage: "en",
   flux: { model: "flux-general-en", languageHint: null, eotThreshold: 0.8, eotTimeoutMs: 7000 },
   tts: { voice: "aura-2-thalia-en", speed: 1 },
@@ -72,11 +79,17 @@ export async function mockBackend(
     firstSpeaker = "learner",
     settings,
     replies = [],
+    analysis = ["queued"],
+    clipSeconds = 1,
   }: BackendOptions = {},
 ) {
   const uploads: Upload[] = [];
   const replyRequests: ReplyRequest[] = [];
   const spoken: string[] = [];
+  const retries: string[] = [];
+  const snippets: SnippetRequest[] = [];
+  const statuses = analysis === null ? null : [...analysis];
+  const clip = encodeWav([new Int16Array(recordingSampleRate * clipSeconds)], recordingSampleRate);
   let flux: WebSocketRoute | null = null;
 
   await page.route("**/api/**", (route) => route.abort());
@@ -111,6 +124,27 @@ export async function mockBackend(
       ? route.abort()
       : route.fulfill({ json: { kept } });
   });
+  await page.route("**/api/sessions/*/analysis", (route) =>
+    statuses === null
+      ? route.fulfill({ status: 404, json: { error: "Not found" } })
+      : route.fulfill({ json: { status: statuses.length > 1 ? statuses.shift() : statuses[0] } }),
+  );
+  await page.route("**/api/sessions/*/analysis/retry", (route) => {
+    retries.push(route.request().method());
+    return route.fulfill({ status: 202, json: { status: "queued" } satisfies AnalysisState });
+  });
+  await page.route("**/api/sessions/*/report", (route) => route.fulfill({ json: sampleReport }));
+  await page.route(
+    (url) => url.pathname === `/api/sessions/${sampleReport.sessionId}/audio`,
+    async (route) => {
+      const query = new URL(route.request().url()).searchParams;
+      snippets.push({ startMs: query.get("startMs"), endMs: query.get("endMs") });
+      return route.fulfill({
+        contentType: "audio/wav",
+        body: Buffer.from(await clip.arrayBuffer()),
+      });
+    },
+  );
   await page.routeWebSocket(
     (url) => url.pathname === "/api/deepgram/listen",
     (socket) => {
@@ -142,6 +176,8 @@ export async function mockBackend(
     uploads,
     replyRequests,
     spoken,
+    retries,
+    snippets,
     learnerSays: (text: string) => {
       if (flux === null) {
         throw new Error("The page hasn't connected to speech recognition yet");

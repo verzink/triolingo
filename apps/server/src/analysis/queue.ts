@@ -1,11 +1,9 @@
-import type { AnalysisState } from "@triolingo/shared/analysis";
+import { type AnalysisState, unfinishedStatuses } from "@triolingo/shared/analysis";
 import { and, asc, eq, inArray } from "drizzle-orm";
 import type { Database } from "../db/client";
 import * as schema from "../db/schema";
 
 export type AnalysisQueue = { wake(): Promise<void> };
-
-const unfinishedStatuses = ["queued", "transcribing", "reviewing"] as const;
 
 export function queueAnalysis(db: Database, sessionId: string): void {
   db.insert(schema.analyses)

@@ -121,6 +121,16 @@ function getAudio(app: TestApp, id: string, query: string) {
   return app.request(`/api/sessions/${id}/audio${query}`, { headers: localHeaders });
 }
 
+async function targetsOfNewSession(db: Database) {
+  const response = await request(db, "/api/sessions", "POST");
+  const { id } = sessionStartSchema.parse(await response.json());
+  return db
+    .select({ targets: schema.sessions.targets })
+    .from(schema.sessions)
+    .where(eq(schema.sessions.id, id))
+    .get()?.targets;
+}
+
 test("sessionStart for English uses the English model without a hint and keeps the speed", () => {
   const id = crypto.randomUUID();
 
@@ -185,6 +195,21 @@ test("POST /api/sessions starts a live session from a snapshot of the settings",
   const stored = db.select().from(schema.sessions).where(eq(schema.sessions.id, start.id)).get();
   expect(stored).toMatchObject({ language: "fr", status: "live", endedAt: null, settings });
   expect(stored?.startedAt.getTime()).toBeGreaterThanOrEqual(requestedAt);
+});
+
+test("POST /api/sessions stores the practice targets chosen from earlier conversations, and none once they're off", async () => {
+  const db = openDatabase(":memory:");
+  const earlier = insertSession(db, 1000);
+  recordPatterns(db, earlier, { ...sampleReview, mistakes: sampleReview.mistakes.slice(0, 1) });
+
+  const targets = await targetsOfNewSession(db);
+  writeSettings(db, { ...defaultSettings, practiceTargets: false });
+  const targetsWhenOff = await targetsOfNewSession(db);
+
+  expect(targets).toEqual([
+    { id: 1, title: "Past tense for finished events", rule: "Past simple" },
+  ]);
+  expect(targetsWhenOff).toEqual([]);
 });
 
 test("GET /api/sessions lists summaries newest first", async () => {

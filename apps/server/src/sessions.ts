@@ -12,6 +12,7 @@ import { queueAnalysis } from "./analysis/queue";
 import type { Database } from "./db/client";
 import * as schema from "./db/schema";
 import { pruneUnusedPatterns } from "./learning/patterns";
+import { chooseTargets } from "./learning/targets";
 import { deleteRecording, saveRecording } from "./recording";
 import { readSettings } from "./settings";
 
@@ -23,7 +24,7 @@ export const sessionsQuerySchema = z.object({
 
 type SessionsQuery = z.output<typeof sessionsQuerySchema>;
 
-type SummaryRow = Omit<typeof schema.sessions.$inferSelect, "settings">;
+type SummaryRow = Omit<typeof schema.sessions.$inferSelect, "settings" | "targets">;
 
 const summaryColumns = {
   id: schema.sessions.id,
@@ -85,6 +86,7 @@ export function createSession(db: Database): SessionStart {
       status: "live",
       startedAt: new Date(),
       settings,
+      targets: settings.practiceTargets ? chooseTargets(db, settings.practiceLanguage) : [],
     })
     .run();
   return sessionStart(id, settings);

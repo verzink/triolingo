@@ -89,6 +89,7 @@ test("a session reads back with its turns in the order they were added", () => {
     startedAt,
     endedAt: null,
     settings: defaultSettings,
+    targets: [],
   });
   expect(
     db.select().from(turns).where(eq(turns.sessionId, sessionId)).orderBy(asc(turns.id)).all(),

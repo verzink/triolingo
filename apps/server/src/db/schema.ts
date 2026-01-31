@@ -6,6 +6,7 @@ import { sessionStatuses, speakers, turnTriggers } from "@triolingo/shared/sessi
 import type { Settings } from "@triolingo/shared/settings";
 import { sql } from "drizzle-orm";
 import { check, index, integer, primaryKey, sqliteTable, text } from "drizzle-orm/sqlite-core";
+import type { PatternNote } from "../analysis/review-prompt";
 import type { Word } from "../analysis/words";
 
 export const settings = sqliteTable(
@@ -27,6 +28,7 @@ export const sessions = sqliteTable(
     startedAt: integer({ mode: "timestamp_ms" }).notNull(),
     endedAt: integer({ mode: "timestamp_ms" }),
     settings: text({ mode: "json" }).$type<Settings>().notNull(),
+    targets: text({ mode: "json" }).$type<PatternNote[]>().notNull().default([]),
   },
   (table) => [index("sessions_language_started_at_idx").on(table.language, table.startedAt)],
 );

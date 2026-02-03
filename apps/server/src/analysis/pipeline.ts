@@ -9,7 +9,7 @@ import { knownPatterns, recordPatterns } from "../learning/patterns";
 import { recordingPath, wavSamples } from "../recording";
 import { fluencyMetrics, per100Words } from "./fluency";
 import type { Reviewer } from "./review";
-import { reviewInstructions, reviewMessage } from "./review-prompt";
+import { type PatternNote, reviewInstructions, reviewMessage } from "./review-prompt";
 import type { Transcriber } from "./transcribe";
 import { dialogue } from "./transcript";
 import { assignWords, type LiveTurn, mergeLearnerRuns, type TurnWords } from "./turns";
@@ -23,7 +23,12 @@ export type AnalysisDeps = {
   reviewer: Reviewer | null;
 };
 
-type Conversation = { language: LanguageCode; settings: Settings; words: Word[] | null };
+type Conversation = {
+  language: LanguageCode;
+  settings: Settings;
+  targets: PatternNote[];
+  words: Word[] | null;
+};
 
 type AnalysisChanges = Partial<typeof schema.analyses.$inferInsert>;
 
@@ -32,6 +37,7 @@ function findConversation(db: Database, sessionId: string): Conversation | undef
     .select({
       language: schema.sessions.language,
       settings: schema.sessions.settings,
+      targets: schema.sessions.targets,
       words: schema.analyses.words,
     })
     .from(schema.analyses)
@@ -98,7 +104,7 @@ export async function analyzeSession(deps: AnalysisDeps, sessionId: string): Pro
   if (conversation === undefined) {
     return;
   }
-  const { language, settings } = conversation;
+  const { language, settings, targets } = conversation;
   const words = conversation.words ?? (await transcribeRecording(deps, sessionId, language));
   if (!updateAnalysis(db, sessionId, { status: "reviewing", words })) {
     return;
@@ -118,7 +124,7 @@ export async function analyzeSession(deps: AnalysisDeps, sessionId: string): Pro
       dialogue: dialogue(turns, turnWords, settings.partnerName),
       knownPatterns: knownPatterns(db, sessionId),
       knownFacts: knownFacts(db, sessionId),
-      targets: [],
+      targets,
     }),
   });
   const noticeableMistakes = review.mistakes.filter(({ severity }) => severity !== "low");

@@ -151,7 +151,7 @@ async function loadPartnerPrompt(
 ): Promise<string> {
   const memories = recentMemories(db, settings);
   const gender = await voiceGender(voices, settings);
-  return partnerPrompt(settings, memories, gender);
+  return partnerPrompt({ settings, memories, voiceGender: gender });
 }
 
 async function streamReply(stream: SSEStreamingApi, db: Database, run: ReplyRun): Promise<void> {

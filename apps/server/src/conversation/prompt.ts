@@ -3,6 +3,12 @@ import type { Settings } from "@triolingo/shared/settings";
 import type { VoiceGender } from "@triolingo/shared/voices";
 import { bulletList, cleanLine, cleanText } from "../prompt-text";
 
+export type PartnerMaterial = {
+  settings: Settings;
+  memories: string[];
+  voiceGender: VoiceGender | null;
+};
+
 const personas: Record<Settings["personality"], string> = {
   friendly: "You're warm and relaxed, and people find it easy to talk to you.",
   curious: "You're curious about people and like hearing the small details of their lives.",
@@ -140,11 +146,8 @@ function lengthSection(settings: Settings): string {
   return `The conversation is planned for about ${settings.sessionMinutes} minutes. Don't rush, and don't end it yourself unless you're told that time is up.`;
 }
 
-export function partnerPrompt(
-  settings: Settings,
-  memories: string[],
-  voiceGender: VoiceGender | null,
-): string {
+export function partnerPrompt(material: PartnerMaterial): string {
+  const { settings, memories, voiceGender } = material;
   return [
     personaSection(settings, voiceGender),
     conversationSection(settings),

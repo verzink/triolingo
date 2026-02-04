@@ -1,9 +1,8 @@
 import { expect, test } from "bun:test";
 import { languageCodeSchema, languages } from "@triolingo/shared/languages";
 import { type Settings, defaultSettings, settingsSchema } from "@triolingo/shared/settings";
-import type { VoiceGender } from "@triolingo/shared/voices";
 import { linesOnlyIn, sections } from "../test-prompt";
-import { openingInstruction, partnerPrompt } from "./prompt";
+import { type PartnerMaterial, openingInstruction, partnerPrompt } from "./prompt";
 
 const personalities = settingsSchema.shape.personality.unwrap().options;
 const levels = settingsSchema.shape.level.unwrap().options;
@@ -13,10 +12,14 @@ const sessionLengths = [...settingsSchema.shape.sessionMinutes.unwrap().values];
 
 function prompt(
   changes: Partial<Settings> = {},
-  memories: string[] = [],
-  voiceGender: VoiceGender | null = null,
+  material: Partial<Omit<PartnerMaterial, "settings">> = {},
 ): string {
-  return partnerPrompt({ ...defaultSettings, ...changes }, memories, voiceGender);
+  return partnerPrompt({
+    settings: { ...defaultSettings, ...changes },
+    memories: [],
+    voiceGender: null,
+    ...material,
+  });
 }
 
 test("the prompt has no gaps or empty sections, with defaults and with everything filled in", () => {
@@ -32,8 +35,7 @@ test("the prompt has no gaps or empty sections, with defaults and with everythin
       personality: "curious",
       corrections: "often",
     },
-    ["They have a cat called Miso"],
-    "feminine",
+    { memories: ["They have a cat called Miso"], voiceGender: "feminine" },
   );
 
   for (const text of [prompt(), filled]) {
@@ -73,8 +75,8 @@ test("each personality gives its own persona line and changes nothing else", () 
 test("a voice gender extends the persona line, and no gender leaves it as it is", () => {
   const neutral = prompt();
   const personaLine = neutral.slice(0, neutral.indexOf("\n"));
-  const feminine = prompt({}, [], "feminine");
-  const masculine = prompt({}, [], "masculine");
+  const feminine = prompt({}, { voiceGender: "feminine" });
+  const masculine = prompt({}, { voiceGender: "masculine" });
 
   expect(feminine).not.toBe(masculine);
   for (const gendered of [feminine, masculine]) {
@@ -153,14 +155,14 @@ test("each corrections setting gives its own rule and changes nothing else", () 
 test("memories appear only when memory is on and there is something to remember", () => {
   const memories = ["Their sister just had a baby", "They're training for a half marathon"];
   const plain = prompt({ memory: true });
-  const remembered = prompt({ memory: true }, memories);
+  const remembered = prompt({ memory: true }, { memories });
 
   for (const memory of memories) {
     expect(remembered).toContain(memory);
   }
   expect(sections(remembered)).toHaveLength(sections(plain).length + 1);
-  expect(prompt({ memory: false }, memories)).toBe(plain);
-  expect(prompt({ memory: true }, ["", "  "])).toBe(plain);
+  expect(prompt({ memory: false }, { memories })).toBe(plain);
+  expect(prompt({ memory: true }, { memories: ["", "  "] })).toBe(plain);
 });
 
 test("the planned length follows sessionMinutes", () => {

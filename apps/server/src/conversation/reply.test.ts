@@ -13,7 +13,12 @@ import { type TestApp, localHeaders, postEnd, temporaryDataDir, testApp } from "
 import { type VoiceCatalog, createVoiceCatalog } from "../voices";
 import fixture from "../voices.fixture.json";
 import type { ConversationModel, ConversationRequest } from "./claude";
-import { openingInstruction, partnerPrompt, wrapUpInstruction } from "./prompt";
+import {
+  type PartnerMaterial,
+  openingInstruction,
+  partnerPrompt,
+  wrapUpInstruction,
+} from "./prompt";
 
 afterEach(() => {
   mock.restore();
@@ -55,6 +60,13 @@ function fakeModel(deltas: string[]) {
     },
   };
   return { model, requests };
+}
+
+function systemPrompt(
+  settings: Settings,
+  material: Partial<Omit<PartnerMaterial, "settings">> = {},
+): string {
+  return partnerPrompt({ settings, memories: [], voiceGender: null, ...material });
 }
 
 function bunServer() {
@@ -230,7 +242,7 @@ test("the model gets the earlier turns and a prompt from the session's settings 
 
   expect(second.requests).toEqual([
     {
-      system: partnerPrompt(learnerFirst, [], null),
+      system: systemPrompt(learnerFirst),
       messages: [
         { role: "user", content: hiking.text },
         { role: "assistant", content: "Where did you go?" },
@@ -280,8 +292,8 @@ test("the 20 latest memories in the session language reach the prompt only with 
   await replyEvents(await postReply(app, withoutMemory, { learnerTurns: [hiking] }));
 
   expect(requests.map(({ system }) => system)).toEqual([
-    partnerPrompt(learnerFirst, facts.slice(1).toReversed(), null),
-    partnerPrompt({ ...learnerFirst, memory: false }, [], null),
+    systemPrompt(learnerFirst, { memories: facts.slice(1).toReversed() }),
+    systemPrompt({ ...learnerFirst, memory: false }),
   ]);
 });
 
@@ -301,7 +313,7 @@ test("the prompt carries the gender of the session's voice", async () => {
     }),
   );
 
-  expect(requests[0]?.system).toBe(partnerPrompt(settings, [], "masculine"));
+  expect(requests[0]?.system).toBe(systemPrompt(settings, { voiceGender: "masculine" }));
 });
 
 test("a failed voice catalog leaves the gender out and the partner still replies", async () => {
@@ -318,7 +330,7 @@ test("a failed voice catalog leaves the gender out and the partner still replies
     }),
   );
 
-  expect(requests[0]?.system).toBe(partnerPrompt(learnerFirst, [], null));
+  expect(requests[0]?.system).toBe(systemPrompt(learnerFirst));
   expect(events.at(-1)).toEqual({ type: "done", turnId: 2, text: "Where did you go?" });
   expect(consoleError).toHaveBeenCalledWith(failure);
 });
@@ -609,9 +621,9 @@ test("the system prompt is built once per session", async () => {
   await replyEvents(await postReply(app, nextSessionId, { learnerTurns: [hiking] }));
 
   expect(requests.map(({ system }) => system)).toEqual([
-    partnerPrompt(settings, ["Fact 1"], null),
-    partnerPrompt(settings, ["Fact 1"], null),
-    partnerPrompt(settings, ["Fact 2", "Fact 1"], "masculine"),
+    systemPrompt(settings, { memories: ["Fact 1"] }),
+    systemPrompt(settings, { memories: ["Fact 1"] }),
+    systemPrompt(settings, { memories: ["Fact 2", "Fact 1"], voiceGender: "masculine" }),
   ]);
 });
 

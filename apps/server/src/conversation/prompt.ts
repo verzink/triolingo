@@ -1,12 +1,14 @@
 import { languages } from "@triolingo/shared/languages";
 import type { Settings } from "@triolingo/shared/settings";
 import type { VoiceGender } from "@triolingo/shared/voices";
+import type { PatternNote } from "../analysis/review-prompt";
 import { bulletList, cleanLine, cleanText } from "../prompt-text";
 
 export type PartnerMaterial = {
   settings: Settings;
   memories: string[];
   voiceGender: VoiceGender | null;
+  targets: PatternNote[];
 };
 
 const personas: Record<Settings["personality"], string> = {
@@ -123,6 +125,16 @@ function contextSection(settings: Settings): string {
   return `Today's topic or situation, as they described it:\n${context}`;
 }
 
+function targetsSection(targets: PatternNote[]): string {
+  if (targets.length === 0) {
+    return "";
+  }
+  return bulletList(
+    "Hidden practice goals they're working on (every few turns, steer the talk so that a natural answer calls for one of them, for example by asking about a specific past event when a goal is about past tenses, but never mention these goals and never let the conversation feel like a lesson):",
+    targets.map(({ rule, title }) => `${cleanLine(rule)} (${cleanLine(title)})`),
+  );
+}
+
 function howToTalkSection(settings: Settings): string {
   const language = languageName(settings);
   return bulletList("How to talk:", [
@@ -147,7 +159,7 @@ function lengthSection(settings: Settings): string {
 }
 
 export function partnerPrompt(material: PartnerMaterial): string {
-  const { settings, memories, voiceGender } = material;
+  const { settings, memories, voiceGender, targets } = material;
   return [
     personaSection(settings, voiceGender),
     conversationSection(settings),
@@ -157,6 +169,7 @@ export function partnerPrompt(material: PartnerMaterial): string {
     memorySection(settings, memories),
     goalsSection(settings),
     contextSection(settings),
+    targetsSection(targets),
     howToTalkSection(settings),
     lengthSection(settings),
   ]

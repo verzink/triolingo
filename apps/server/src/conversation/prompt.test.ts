@@ -10,6 +10,13 @@ const goals = settingsSchema.shape.goals.unwrap().element.options;
 const correctionLevels = settingsSchema.shape.corrections.unwrap().options;
 const sessionLengths = [...settingsSchema.shape.sessionMinutes.unwrap().values];
 
+const pastTense = { id: 1, title: "Past tense for finished events", rule: "Past simple" };
+const comparatives = {
+  id: 2,
+  title: "Comparatives with -er",
+  rule: "Comparative of short adjectives",
+};
+
 function prompt(
   changes: Partial<Settings> = {},
   material: Partial<Omit<PartnerMaterial, "settings">> = {},
@@ -18,6 +25,7 @@ function prompt(
     settings: { ...defaultSettings, ...changes },
     memories: [],
     voiceGender: null,
+    targets: [],
     ...material,
   });
 }
@@ -35,7 +43,11 @@ test("the prompt has no gaps or empty sections, with defaults and with everythin
       personality: "curious",
       corrections: "often",
     },
-    { memories: ["They have a cat called Miso"], voiceGender: "feminine" },
+    {
+      memories: ["They have a cat called Miso"],
+      voiceGender: "feminine",
+      targets: [pastTense, comparatives],
+    },
   );
 
   for (const text of [prompt(), filled]) {
@@ -163,6 +175,29 @@ test("memories appear only when memory is on and there is something to remember"
   expect(sections(remembered)).toHaveLength(sections(plain).length + 1);
   expect(prompt({ memory: false }, { memories })).toBe(plain);
   expect(prompt({ memory: true }, { memories: ["", "  "] })).toBe(plain);
+});
+
+test("practice targets get a section of their own before how to talk, one line each, and no targets leave no trace", () => {
+  const plain = sections(prompt());
+  const steered = sections(prompt({}, { targets: [pastTense, comparatives] }));
+  const howToTalk = plain.findIndex((section) => section.startsWith("How to talk:"));
+
+  expect(steered.toSpliced(howToTalk, 1)).toEqual(plain);
+  expect(steered.at(howToTalk)?.split("\n")).toEqual([
+    expect.stringContaining("never mention"),
+    "- Past simple (Past tense for finished events)",
+    "- Comparative of short adjectives (Comparatives with -er)",
+  ]);
+});
+
+test("a practice target's rule and title stay on one line", () => {
+  const broken = {
+    ...pastTense,
+    title: " Past tense\nfor finished events ",
+    rule: "Past\n  simple",
+  };
+
+  expect(prompt({}, { targets: [broken] })).toBe(prompt({}, { targets: [pastTense] }));
 });
 
 test("the planned length follows sessionMinutes", () => {

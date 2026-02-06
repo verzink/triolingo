@@ -1,12 +1,15 @@
 import { afterEach, expect, mock, spyOn, test } from "bun:test";
 import type { LanguageCode } from "@triolingo/shared/languages";
 import { type ReplyEvent, type ReplyRequest, replyEventSchema } from "@triolingo/shared/reply";
+import type { Review } from "@triolingo/shared/review";
 import { type Turn, sessionDetailSchema } from "@triolingo/shared/session";
 import { type Settings, defaultSettings } from "@triolingo/shared/settings";
 import { encodeWav } from "@triolingo/shared/wav";
 import { eq } from "drizzle-orm";
+import { sampleReview } from "../analysis/test-review";
 import { type Database, openDatabase } from "../db/client";
 import * as schema from "../db/schema";
+import { recordPatterns } from "../learning/patterns";
 import { createSession } from "../sessions";
 import { writeSettings } from "../settings";
 import { type TestApp, localHeaders, postEnd, temporaryDataDir, testApp } from "../test-app";
@@ -66,7 +69,7 @@ function systemPrompt(
   settings: Settings,
   material: Partial<Omit<PartnerMaterial, "settings">> = {},
 ): string {
-  return partnerPrompt({ settings, memories: [], voiceGender: null, ...material });
+  return partnerPrompt({ settings, memories: [], voiceGender: null, targets: [], ...material });
 }
 
 function bunServer() {
@@ -152,6 +155,24 @@ function insertMemories(db: Database, language: LanguageCode, texts: string[], f
       })),
     )
     .run();
+}
+
+function endedSession(db: Database, startedAt: number): string {
+  const id = crypto.randomUUID();
+  db.insert(schema.sessions)
+    .values({
+      id,
+      language: "en",
+      status: "ended",
+      startedAt: new Date(startedAt),
+      settings: defaultSettings,
+    })
+    .run();
+  return id;
+}
+
+function recordMistakes(db: Database, startedAt: number, mistakes: Review["mistakes"]): void {
+  recordPatterns(db, endedSession(db, startedAt), { ...sampleReview, mistakes });
 }
 
 test("a reply streams each delta and then the stored partner turn", async () => {
@@ -294,6 +315,26 @@ test("the 20 latest memories in the session language reach the prompt only with 
   expect(requests.map(({ system }) => system)).toEqual([
     systemPrompt(learnerFirst, { memories: facts.slice(1).toReversed() }),
     systemPrompt({ ...learnerFirst, memory: false }),
+  ]);
+});
+
+test("the prompt gets the targets stored when the conversation started, not a fresh choice, and none with practice targets off", async () => {
+  const db = openDatabase(":memory:");
+  recordMistakes(db, 1000, sampleReview.mistakes.slice(0, 1));
+  const steered = liveSession(db, learnerFirst);
+  const unsteered = liveSession(db, { ...learnerFirst, practiceTargets: false });
+  recordMistakes(db, 2000, sampleReview.mistakes.slice(1));
+  const { model, requests } = fakeModel(["Where did you go?"]);
+  const app = testApp({ db, conversation: model });
+
+  await replyEvents(await postReply(app, steered, { learnerTurns: [hiking] }));
+  await replyEvents(await postReply(app, unsteered, { learnerTurns: [hiking] }));
+
+  expect(requests.map(({ system }) => system)).toEqual([
+    systemPrompt(learnerFirst, {
+      targets: [{ id: 1, title: "Past tense for finished events", rule: "Past simple" }],
+    }),
+    systemPrompt({ ...learnerFirst, practiceTargets: false }),
   ]);
 });
 

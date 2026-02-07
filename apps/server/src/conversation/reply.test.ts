@@ -69,7 +69,14 @@ function systemPrompt(
   settings: Settings,
   material: Partial<Omit<PartnerMaterial, "settings">> = {},
 ): string {
-  return partnerPrompt({ settings, memories: [], voiceGender: null, targets: [], ...material });
+  return partnerPrompt({
+    settings,
+    memories: [],
+    voiceGender: null,
+    targets: [],
+    estimatedLevel: null,
+    ...material,
+  });
 }
 
 function bunServer() {
@@ -336,6 +343,27 @@ test("the prompt gets the targets stored when the conversation started, not a fr
     }),
     systemPrompt({ ...learnerFirst, practiceTargets: false }),
   ]);
+});
+
+test("on auto the prompt gets the level the latest review estimated", async () => {
+  const db = openDatabase(":memory:");
+  db.insert(schema.analyses)
+    .values({
+      sessionId: endedSession(db, 1000),
+      status: "done",
+      queuedAt: new Date(1000),
+      review: { ...sampleReview, speakingLevel: "B2" },
+    })
+    .run();
+  const settings: Settings = { ...learnerFirst, level: "auto" };
+  const sessionId = liveSession(db, settings);
+  const { model, requests } = fakeModel(["Where did you go?"]);
+
+  await replyEvents(
+    await postReply(testApp({ db, conversation: model }), sessionId, { learnerTurns: [hiking] }),
+  );
+
+  expect(requests[0]?.system).toBe(systemPrompt(settings, { estimatedLevel: "B2" }));
 });
 
 test("the prompt carries the gender of the session's voice", async () => {

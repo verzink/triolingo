@@ -1,5 +1,5 @@
 import { languages } from "@triolingo/shared/languages";
-import type { Settings } from "@triolingo/shared/settings";
+import type { Settings, SpeakingLevel } from "@triolingo/shared/settings";
 import type { VoiceGender } from "@triolingo/shared/voices";
 import type { PatternNote } from "../analysis/review-prompt";
 import { bulletList, cleanLine, cleanText } from "../prompt-text";
@@ -9,6 +9,7 @@ export type PartnerMaterial = {
   memories: string[];
   voiceGender: VoiceGender | null;
   targets: PatternNote[];
+  estimatedLevel: SpeakingLevel | null;
 };
 
 const personas: Record<Settings["personality"], string> = {
@@ -55,20 +56,21 @@ function personaSection(settings: Settings, voiceGender: VoiceGender | null): st
   return voiceGender === null ? persona : `${persona} ${voiceGenderNotes[voiceGender]}`;
 }
 
-function levelNote(settings: Settings): string {
-  if (settings.level === "auto") {
+function levelNote(settings: Settings, estimatedLevel: SpeakingLevel | null): string {
+  const level = settings.level === "auto" ? estimatedLevel : settings.level;
+  if (level === null) {
     return "You don't know their level yet, so assume an intermediate level and adjust as you go.";
   }
-  return `Their spoken ${languageName(settings)} is around ${settings.level} (CEFR): talk naturally, but pick words and idioms they're likely to know.`;
+  return `Their spoken ${languageName(settings)} is around ${level} (CEFR): talk naturally, but pick words and idioms they're likely to know.`;
 }
 
-function conversationSection(settings: Settings): string {
+function conversationSection(settings: Settings, estimatedLevel: SpeakingLevel | null): string {
   const language = languageName(settings);
   return [
     `You're having a voice conversation with someone who is practicing their spoken ${language}.`,
     "This is a real conversation between two people, not a lesson.",
     `Speak only ${language}, even if they switch to another language, unless you're giving them a word they asked for.`,
-    levelNote(settings),
+    levelNote(settings, estimatedLevel),
   ].join(" ");
 }
 
@@ -159,10 +161,10 @@ function lengthSection(settings: Settings): string {
 }
 
 export function partnerPrompt(material: PartnerMaterial): string {
-  const { settings, memories, voiceGender, targets } = material;
+  const { settings, memories, voiceGender, targets, estimatedLevel } = material;
   return [
     personaSection(settings, voiceGender),
-    conversationSection(settings),
+    conversationSection(settings, estimatedLevel),
     nativeLanguageSection(settings),
     nameSection(settings),
     aboutSection(settings),

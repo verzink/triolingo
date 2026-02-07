@@ -37,6 +37,8 @@ export const explanationLanguages: Record<(typeof explanationLanguageCodes)[numb
 
 export const speakingLevelSchema = z.enum(["A2", "B1", "B2", "C1", "C2"]);
 
+export type SpeakingLevel = z.infer<typeof speakingLevelSchema>;
+
 export const settingsSchema = z.object({
   name: z.string().max(60).default(""),
   aboutMe: z.string().max(1000).default(""),

@@ -9,6 +9,7 @@ import type { PatternNote } from "../analysis/review-prompt";
 import type { AppDeps } from "../app";
 import type { Database } from "../db/client";
 import * as schema from "../db/schema";
+import { latestLevel } from "../learning/level";
 import { recentMemories } from "../learning/memories";
 import type { VoiceCatalog } from "../voices";
 import type { ConversationModel } from "./claude";
@@ -157,8 +158,9 @@ async function loadPartnerPrompt(
   { settings, targets }: AcceptedReply,
 ): Promise<string> {
   const memories = recentMemories(db, settings);
+  const estimatedLevel = latestLevel(db, settings.practiceLanguage);
   const gender = await voiceGender(voices, settings);
-  return partnerPrompt({ settings, memories, voiceGender: gender, targets });
+  return partnerPrompt({ settings, memories, voiceGender: gender, targets, estimatedLevel });
 }
 
 async function streamReply(stream: SSEStreamingApi, db: Database, run: ReplyRun): Promise<void> {

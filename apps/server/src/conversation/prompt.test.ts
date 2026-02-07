@@ -26,6 +26,7 @@ function prompt(
     memories: [],
     voiceGender: null,
     targets: [],
+    estimatedLevel: null,
     ...material,
   });
 }
@@ -97,15 +98,21 @@ test("a voice gender extends the persona line, and no gender leaves it as it is"
   }
 });
 
-test("a CEFR level is named, and auto names none", () => {
+test("a picked CEFR level is named, and auto without an estimate names none", () => {
   const auto = prompt({ level: "auto" });
   const cefrLevels = levels.filter((level) => level !== "auto");
 
+  expect(auto).toContain("You don't know their level yet");
   for (const level of cefrLevels) {
     expect(prompt({ level })).toContain(level);
     expect(auto).not.toContain(level);
   }
   expect(new Set(levels.map((level) => prompt({ level }))).size).toBe(levels.length);
+});
+
+test("on auto the estimated level reads like a picked one, and a picked level beats the estimate", () => {
+  expect(prompt({ level: "auto" }, { estimatedLevel: "B2" })).toBe(prompt({ level: "B2" }));
+  expect(prompt({ level: "C1" }, { estimatedLevel: "B2" })).toBe(prompt({ level: "C1" }));
 });
 
 test("a native language gets its own section, and an empty one leaves no trace", () => {

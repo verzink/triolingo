@@ -116,6 +116,14 @@ test("among patterns with the same status, those with mistakes in more conversat
   expect(chooseTargets(db, "en")).toEqual([patternNote(1, yesterday), patternNote(2, articles)]);
 });
 
+test("within one conversation, the pattern with more mistakes comes first", () => {
+  const db = openDatabase(":memory:");
+  const lastWeek = { ...yesterday, turn: 3, quote: "I have seen him last week" };
+  analyzedConversation(db, 1000, reviewWith([yesterday, articles, lastWeek, onTheBus]));
+
+  expect(chooseTargets(db, "en")).toEqual([patternNote(1, yesterday), patternNote(3, onTheBus)]);
+});
+
 test("patterns that tie on status and mistakes come newest first", () => {
   const db = openDatabase(":memory:");
   analyzedConversation(db, 1000, reviewWith([yesterday, articles]));

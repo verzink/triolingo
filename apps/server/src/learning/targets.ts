@@ -8,8 +8,9 @@ import { type PatternStatus, patternStatus } from "./pattern-status";
 type Candidate = {
   note: PatternNote;
   status: PatternStatus;
-  mistakeCount: number;
+  mistakeConversations: number;
   latestMistake: number;
+  mistakeTotal: number;
 };
 
 const targetLimit = 2;
@@ -30,7 +31,11 @@ function languagePatterns(db: Database, language: LanguageCode): PatternNote[] {
 
 function hitsByPattern(db: Database, language: LanguageCode) {
   const hits = db
-    .select({ patternId: schema.patternHits.patternId, startedAt: schema.sessions.startedAt })
+    .select({
+      patternId: schema.patternHits.patternId,
+      count: schema.patternHits.count,
+      startedAt: schema.sessions.startedAt,
+    })
     .from(schema.patternHits)
     .innerJoin(schema.sessions, eq(schema.sessions.id, schema.patternHits.sessionId))
     .where(eq(schema.sessions.language, language))
@@ -60,8 +65,9 @@ function doneAnalyses(db: Database, language: LanguageCode) {
 function byPriority(a: Candidate, b: Candidate): number {
   return (
     targetStatuses.indexOf(a.status) - targetStatuses.indexOf(b.status) ||
-    b.mistakeCount - a.mistakeCount ||
+    b.mistakeConversations - a.mistakeConversations ||
     b.latestMistake - a.latestMistake ||
+    b.mistakeTotal - a.mistakeTotal ||
     b.note.id - a.note.id
   );
 }
@@ -72,13 +78,15 @@ export function chooseTargets(db: Database, language: LanguageCode): PatternNote
   const analyzedTimes = startTimes(doneAnalyses(db, language));
   return languagePatterns(db, language)
     .map((note): Candidate => {
-      const mistakeTimes = startTimes(hits.get(note.id) ?? []);
+      const patternHits = hits.get(note.id) ?? [];
+      const mistakeTimes = startTimes(patternHits);
       const correctUseTimes = startTimes(correctUses.get(note.id) ?? []);
       return {
         note,
         status: patternStatus({ mistakeTimes, correctUseTimes, analyzedTimes }),
-        mistakeCount: mistakeTimes.length,
+        mistakeConversations: mistakeTimes.length,
         latestMistake: Math.max(...mistakeTimes),
+        mistakeTotal: patternHits.reduce((total, { count }) => total + count, 0),
       };
     })
     .filter(({ status }) => targetStatuses.includes(status))

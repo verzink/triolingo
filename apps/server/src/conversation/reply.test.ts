@@ -3,7 +3,7 @@ import type { LanguageCode } from "@triolingo/shared/languages";
 import { type ReplyEvent, type ReplyRequest, replyEventSchema } from "@triolingo/shared/reply";
 import type { Review } from "@triolingo/shared/review";
 import { type Turn, sessionDetailSchema } from "@triolingo/shared/session";
-import { type Settings, defaultSettings } from "@triolingo/shared/settings";
+import { type Settings, type SpeakingLevel, defaultSettings } from "@triolingo/shared/settings";
 import { encodeWav } from "@triolingo/shared/wav";
 import { eq } from "drizzle-orm";
 import { sampleReview } from "../analysis/test-review";
@@ -164,12 +164,12 @@ function insertMemories(db: Database, language: LanguageCode, texts: string[], f
     .run();
 }
 
-function endedSession(db: Database, startedAt: number): string {
+function endedSession(db: Database, startedAt: number, language: LanguageCode = "en"): string {
   const id = crypto.randomUUID();
   db.insert(schema.sessions)
     .values({
       id,
-      language: "en",
+      language,
       status: "ended",
       startedAt: new Date(startedAt),
       settings: defaultSettings,
@@ -180,6 +180,22 @@ function endedSession(db: Database, startedAt: number): string {
 
 function recordMistakes(db: Database, startedAt: number, mistakes: Review["mistakes"]): void {
   recordPatterns(db, endedSession(db, startedAt), { ...sampleReview, mistakes });
+}
+
+function recordLevel(
+  db: Database,
+  startedAt: number,
+  language: LanguageCode,
+  speakingLevel: SpeakingLevel,
+): void {
+  db.insert(schema.analyses)
+    .values({
+      sessionId: endedSession(db, startedAt, language),
+      status: "done",
+      queuedAt: new Date(startedAt),
+      review: { ...sampleReview, speakingLevel },
+    })
+    .run();
 }
 
 test("a reply streams each delta and then the stored partner turn", async () => {
@@ -345,17 +361,11 @@ test("the prompt gets the targets stored when the conversation started, not a fr
   ]);
 });
 
-test("on auto the prompt gets the level the latest review estimated", async () => {
+test("on auto the prompt gets the level the latest review in the practice language estimated", async () => {
   const db = openDatabase(":memory:");
-  db.insert(schema.analyses)
-    .values({
-      sessionId: endedSession(db, 1000),
-      status: "done",
-      queuedAt: new Date(1000),
-      review: { ...sampleReview, speakingLevel: "B2" },
-    })
-    .run();
-  const settings: Settings = { ...learnerFirst, level: "auto" };
+  recordLevel(db, 1000, "es", "B2");
+  recordLevel(db, 2000, "en", "C1");
+  const settings: Settings = { ...learnerFirst, practiceLanguage: "es", level: "auto" };
   const sessionId = liveSession(db, settings);
   const { model, requests } = fakeModel(["Where did you go?"]);
 

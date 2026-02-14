@@ -197,17 +197,34 @@ test("POST /api/sessions starts a live session from a snapshot of the settings",
   expect(stored?.startedAt.getTime()).toBeGreaterThanOrEqual(requestedAt);
 });
 
-test("POST /api/sessions stores the practice targets chosen from earlier conversations, and none once they're off", async () => {
+test("POST /api/sessions stores the practice targets chosen from earlier conversations in its language, and none once they're off", async () => {
   const db = openDatabase(":memory:");
-  const earlier = insertSession(db, 1000);
-  recordPatterns(db, earlier, { ...sampleReview, mistakes: sampleReview.mistakes.slice(0, 1) });
+  const spanish: Settings = { ...defaultSettings, practiceLanguage: "es" };
+  recordPatterns(db, insertSession(db, 1000), sampleReview);
+  recordPatterns(db, insertSession(db, 2000, "es"), {
+    ...sampleReview,
+    mistakes: [
+      {
+        turn: 1,
+        quote: "Ayer he comido paella",
+        correction: "Ayer comí paella",
+        category: "tense",
+        rule: "Preterite for a finished time",
+        explanation: "Ayer is over, so the verb takes the preterite: comí.",
+        severity: "high",
+        patternId: 0,
+        patternTitle: "The preterite with ayer",
+      },
+    ],
+  });
+  writeSettings(db, spanish);
 
   const targets = await targetsOfNewSession(db);
-  writeSettings(db, { ...defaultSettings, practiceTargets: false });
+  writeSettings(db, { ...spanish, practiceTargets: false });
   const targetsWhenOff = await targetsOfNewSession(db);
 
   expect(targets).toEqual([
-    { id: 1, title: "Past tense for finished events", rule: "Past simple" },
+    { id: 3, title: "The preterite with ayer", rule: "Preterite for a finished time" },
   ]);
   expect(targetsWhenOff).toEqual([]);
 });

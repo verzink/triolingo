@@ -1,19 +1,27 @@
 import { afterEach, expect, mock, spyOn, test } from "bun:test";
 import type { LanguageCode } from "@triolingo/shared/languages";
 import { type ReplyEvent, type ReplyRequest, replyEventSchema } from "@triolingo/shared/reply";
+import type { Review } from "@triolingo/shared/review";
 import { type Turn, sessionDetailSchema } from "@triolingo/shared/session";
-import { type Settings, defaultSettings } from "@triolingo/shared/settings";
+import { type Settings, type SpeakingLevel, defaultSettings } from "@triolingo/shared/settings";
 import { encodeWav } from "@triolingo/shared/wav";
 import { eq } from "drizzle-orm";
+import { sampleReview } from "../analysis/test-review";
 import { type Database, openDatabase } from "../db/client";
 import * as schema from "../db/schema";
+import { recordPatterns } from "../learning/patterns";
 import { createSession } from "../sessions";
 import { writeSettings } from "../settings";
 import { type TestApp, localHeaders, postEnd, temporaryDataDir, testApp } from "../test-app";
 import { type VoiceCatalog, createVoiceCatalog } from "../voices";
 import fixture from "../voices.fixture.json";
 import type { ConversationModel, ConversationRequest } from "./claude";
-import { openingInstruction, partnerPrompt, wrapUpInstruction } from "./prompt";
+import {
+  type PartnerMaterial,
+  openingInstruction,
+  partnerPrompt,
+  wrapUpInstruction,
+} from "./prompt";
 
 afterEach(() => {
   mock.restore();
@@ -55,6 +63,20 @@ function fakeModel(deltas: string[]) {
     },
   };
   return { model, requests };
+}
+
+function systemPrompt(
+  settings: Settings,
+  material: Partial<Omit<PartnerMaterial, "settings">> = {},
+): string {
+  return partnerPrompt({
+    settings,
+    memories: [],
+    voiceGender: null,
+    targets: [],
+    estimatedLevel: null,
+    ...material,
+  });
 }
 
 function bunServer() {
@@ -139,6 +161,40 @@ function insertMemories(db: Database, language: LanguageCode, texts: string[], f
         createdAt: new Date(fromMs + index * 1000),
       })),
     )
+    .run();
+}
+
+function endedSession(db: Database, startedAt: number, language: LanguageCode = "en"): string {
+  const id = crypto.randomUUID();
+  db.insert(schema.sessions)
+    .values({
+      id,
+      language,
+      status: "ended",
+      startedAt: new Date(startedAt),
+      settings: defaultSettings,
+    })
+    .run();
+  return id;
+}
+
+function recordMistakes(db: Database, startedAt: number, mistakes: Review["mistakes"]): void {
+  recordPatterns(db, endedSession(db, startedAt), { ...sampleReview, mistakes });
+}
+
+function recordLevel(
+  db: Database,
+  startedAt: number,
+  language: LanguageCode,
+  speakingLevel: SpeakingLevel,
+): void {
+  db.insert(schema.analyses)
+    .values({
+      sessionId: endedSession(db, startedAt, language),
+      status: "done",
+      queuedAt: new Date(startedAt),
+      review: { ...sampleReview, speakingLevel },
+    })
     .run();
 }
 
@@ -230,7 +286,7 @@ test("the model gets the earlier turns and a prompt from the session's settings 
 
   expect(second.requests).toEqual([
     {
-      system: partnerPrompt(learnerFirst, [], null),
+      system: systemPrompt(learnerFirst),
       messages: [
         { role: "user", content: hiking.text },
         { role: "assistant", content: "Where did you go?" },
@@ -280,9 +336,44 @@ test("the 20 latest memories in the session language reach the prompt only with 
   await replyEvents(await postReply(app, withoutMemory, { learnerTurns: [hiking] }));
 
   expect(requests.map(({ system }) => system)).toEqual([
-    partnerPrompt(learnerFirst, facts.slice(1).toReversed(), null),
-    partnerPrompt({ ...learnerFirst, memory: false }, [], null),
+    systemPrompt(learnerFirst, { memories: facts.slice(1).toReversed() }),
+    systemPrompt({ ...learnerFirst, memory: false }),
   ]);
+});
+
+test("the prompt gets the targets stored when the conversation started, not a fresh choice, and none with practice targets off", async () => {
+  const db = openDatabase(":memory:");
+  recordMistakes(db, 1000, sampleReview.mistakes.slice(0, 1));
+  const steered = liveSession(db, learnerFirst);
+  const unsteered = liveSession(db, { ...learnerFirst, practiceTargets: false });
+  recordMistakes(db, 2000, sampleReview.mistakes.slice(1));
+  const { model, requests } = fakeModel(["Where did you go?"]);
+  const app = testApp({ db, conversation: model });
+
+  await replyEvents(await postReply(app, steered, { learnerTurns: [hiking] }));
+  await replyEvents(await postReply(app, unsteered, { learnerTurns: [hiking] }));
+
+  expect(requests.map(({ system }) => system)).toEqual([
+    systemPrompt(learnerFirst, {
+      targets: [{ id: 1, title: "Past tense for finished events", rule: "Past simple" }],
+    }),
+    systemPrompt({ ...learnerFirst, practiceTargets: false }),
+  ]);
+});
+
+test("on auto the prompt gets the level the latest review in the practice language estimated", async () => {
+  const db = openDatabase(":memory:");
+  recordLevel(db, 1000, "es", "B2");
+  recordLevel(db, 2000, "en", "C1");
+  const settings: Settings = { ...learnerFirst, practiceLanguage: "es", level: "auto" };
+  const sessionId = liveSession(db, settings);
+  const { model, requests } = fakeModel(["Where did you go?"]);
+
+  await replyEvents(
+    await postReply(testApp({ db, conversation: model }), sessionId, { learnerTurns: [hiking] }),
+  );
+
+  expect(requests[0]?.system).toBe(systemPrompt(settings, { estimatedLevel: "B2" }));
 });
 
 test("the prompt carries the gender of the session's voice", async () => {
@@ -301,7 +392,7 @@ test("the prompt carries the gender of the session's voice", async () => {
     }),
   );
 
-  expect(requests[0]?.system).toBe(partnerPrompt(settings, [], "masculine"));
+  expect(requests[0]?.system).toBe(systemPrompt(settings, { voiceGender: "masculine" }));
 });
 
 test("a failed voice catalog leaves the gender out and the partner still replies", async () => {
@@ -318,7 +409,7 @@ test("a failed voice catalog leaves the gender out and the partner still replies
     }),
   );
 
-  expect(requests[0]?.system).toBe(partnerPrompt(learnerFirst, [], null));
+  expect(requests[0]?.system).toBe(systemPrompt(learnerFirst));
   expect(events.at(-1)).toEqual({ type: "done", turnId: 2, text: "Where did you go?" });
   expect(consoleError).toHaveBeenCalledWith(failure);
 });
@@ -609,9 +700,9 @@ test("the system prompt is built once per session", async () => {
   await replyEvents(await postReply(app, nextSessionId, { learnerTurns: [hiking] }));
 
   expect(requests.map(({ system }) => system)).toEqual([
-    partnerPrompt(settings, ["Fact 1"], null),
-    partnerPrompt(settings, ["Fact 1"], null),
-    partnerPrompt(settings, ["Fact 2", "Fact 1"], "masculine"),
+    systemPrompt(settings, { memories: ["Fact 1"] }),
+    systemPrompt(settings, { memories: ["Fact 1"] }),
+    systemPrompt(settings, { memories: ["Fact 2", "Fact 1"], voiceGender: "masculine" }),
   ]);
 });
 

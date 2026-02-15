@@ -1,0 +1,1 @@
+ALTER TABLE `sessions` ADD `targets` text DEFAULT '[]' NOT NULL;

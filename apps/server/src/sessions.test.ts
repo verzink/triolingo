@@ -121,6 +121,16 @@ function getAudio(app: TestApp, id: string, query: string) {
   return app.request(`/api/sessions/${id}/audio${query}`, { headers: localHeaders });
 }
 
+async function targetsOfNewSession(db: Database) {
+  const response = await request(db, "/api/sessions", "POST");
+  const { id } = sessionStartSchema.parse(await response.json());
+  return db
+    .select({ targets: schema.sessions.targets })
+    .from(schema.sessions)
+    .where(eq(schema.sessions.id, id))
+    .get()?.targets;
+}
+
 test("sessionStart for English uses the English model without a hint and keeps the speed", () => {
   const id = crypto.randomUUID();
 
@@ -185,6 +195,38 @@ test("POST /api/sessions starts a live session from a snapshot of the settings",
   const stored = db.select().from(schema.sessions).where(eq(schema.sessions.id, start.id)).get();
   expect(stored).toMatchObject({ language: "fr", status: "live", endedAt: null, settings });
   expect(stored?.startedAt.getTime()).toBeGreaterThanOrEqual(requestedAt);
+});
+
+test("POST /api/sessions stores the practice targets chosen from earlier conversations in its language, and none once they're off", async () => {
+  const db = openDatabase(":memory:");
+  const spanish: Settings = { ...defaultSettings, practiceLanguage: "es" };
+  recordPatterns(db, insertSession(db, 1000), sampleReview);
+  recordPatterns(db, insertSession(db, 2000, "es"), {
+    ...sampleReview,
+    mistakes: [
+      {
+        turn: 1,
+        quote: "Ayer he comido paella",
+        correction: "Ayer comí paella",
+        category: "tense",
+        rule: "Preterite for a finished time",
+        explanation: "Ayer is over, so the verb takes the preterite: comí.",
+        severity: "high",
+        patternId: 0,
+        patternTitle: "The preterite with ayer",
+      },
+    ],
+  });
+  writeSettings(db, spanish);
+
+  const targets = await targetsOfNewSession(db);
+  writeSettings(db, { ...spanish, practiceTargets: false });
+  const targetsWhenOff = await targetsOfNewSession(db);
+
+  expect(targets).toEqual([
+    { id: 3, title: "The preterite with ayer", rule: "Preterite for a finished time" },
+  ]);
+  expect(targetsWhenOff).toEqual([]);
 });
 
 test("GET /api/sessions lists summaries newest first", async () => {

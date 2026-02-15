@@ -12,14 +12,19 @@ import { writeSettings } from "../settings";
 import { temporaryDataDir } from "../test-app";
 import { analyzeSession } from "./pipeline";
 import { findAnalysis, queueAnalysis } from "./queue";
-import { reviewInstructions, reviewMessage } from "./review-prompt";
+import { type PatternNote, reviewInstructions, reviewMessage } from "./review-prompt";
 import { sampleReview } from "./test-review";
 import { speech, word } from "./test-speech";
 import type { Word } from "./words";
 
 type TurnRow = Omit<typeof schema.turns.$inferInsert, "sessionId">;
 
-type ConversationOptions = { settings?: Settings; turns?: TurnRow[]; recording?: Uint8Array };
+type ConversationOptions = {
+  settings?: Settings;
+  targets?: PatternNote[];
+  turns?: TurnRow[];
+  recording?: Uint8Array;
+};
 
 const weekend: TurnRow[] = [
   { speaker: "partner", text: "How was your weekend?", atMs: 0 },
@@ -51,7 +56,19 @@ const preterite: Review["mistakes"][number] = {
   patternTitle: "The preterite with ayer",
 };
 
-function startSession(db: Database, settings: Settings) {
+const farAway: Review["mistakes"][number] = {
+  turn: 2,
+  quote: "Es muy lejos",
+  correction: "Está muy lejos",
+  category: "grammarOther",
+  rule: "Estar for location",
+  explanation: "Where something is takes estar: está lejos.",
+  severity: "medium",
+  patternId: 0,
+  patternTitle: "Ser and estar",
+};
+
+function startSession(db: Database, settings: Settings, targets: PatternNote[] = []) {
   const id = crypto.randomUUID();
   db.insert(schema.sessions)
     .values({
@@ -60,6 +77,7 @@ function startSession(db: Database, settings: Settings) {
       status: "ended",
       startedAt: new Date(),
       settings,
+      targets,
     })
     .run();
   return id;
@@ -68,9 +86,14 @@ function startSession(db: Database, settings: Settings) {
 function keptConversation(
   db: Database,
   dataDir: string,
-  { settings = defaultSettings, turns = weekend, recording = silence }: ConversationOptions = {},
+  {
+    settings = defaultSettings,
+    targets = [],
+    turns = weekend,
+    recording = silence,
+  }: ConversationOptions = {},
 ) {
-  const id = startSession(db, settings);
+  const id = startSession(db, settings, targets);
   db.insert(schema.turns)
     .values(turns.map((turn) => ({ ...turn, sessionId: id })))
     .run();
@@ -208,7 +231,7 @@ test("the stored words are trimmed to the sound in the recording", async () => {
   expect(progress(db, id)?.words).toEqual([{ ...stretched, endMs: 1024 }]);
 });
 
-test("the review is built from the conversation's own settings and what is known in its language", async () => {
+test("the review is built from the conversation's own settings and targets, and what is known in its language", async () => {
   await using dataDir = await temporaryDataDir();
   const db = openDatabase(":memory:");
   const snapshot: Settings = { ...defaultSettings, practiceLanguage: "es", partnerName: "Lucía" };
@@ -216,13 +239,15 @@ test("the review is built from the conversation's own settings and what is known
   const earlier = startSession(db, snapshot);
   const earlierReview = {
     ...sampleReview,
-    mistakes: [preterite],
+    mistakes: [preterite, farAway],
     learnerFacts: ["They live in Valencia."],
   };
   recordPatterns(db, earlier, earlierReview);
   saveMemories(db, earlier, earlierReview);
+  const targets = [{ id: 1, title: preterite.patternTitle, rule: preterite.rule }];
   const id = keptConversation(db, dataDir.path, {
     settings: snapshot,
+    targets,
     turns: [
       { speaker: "partner", text: "¿Qué hiciste el fin de semana?", atMs: 0 },
       { speaker: "learner", text: "Fui a la playa.", atMs: 2500, startMs: 1000, endMs: 2200 },
@@ -239,9 +264,12 @@ test("the review is built from the conversation's own settings and what is known
     message: reviewMessage({
       settings: snapshot,
       dialogue: "Lucía (partner): ¿Qué hiciste el fin de semana?\nU1: Fui a la playa.",
-      knownPatterns: [{ id: 1, title: preterite.patternTitle, rule: preterite.rule }],
+      knownPatterns: [
+        { id: 2, title: farAway.patternTitle, rule: farAway.rule },
+        { id: 1, title: preterite.patternTitle, rule: preterite.rule },
+      ],
       knownFacts: ["They live in Valencia."],
-      targets: [],
+      targets,
     }),
   });
   expect(storedAnalysis(db, id)?.metrics?.fillers).toBeNull();

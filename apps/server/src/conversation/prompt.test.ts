@@ -1,9 +1,8 @@
 import { expect, test } from "bun:test";
 import { languageCodeSchema, languages } from "@triolingo/shared/languages";
 import { type Settings, defaultSettings, settingsSchema } from "@triolingo/shared/settings";
-import type { VoiceGender } from "@triolingo/shared/voices";
 import { linesOnlyIn, sections } from "../test-prompt";
-import { openingInstruction, partnerPrompt } from "./prompt";
+import { type PartnerMaterial, openingInstruction, partnerPrompt } from "./prompt";
 
 const personalities = settingsSchema.shape.personality.unwrap().options;
 const levels = settingsSchema.shape.level.unwrap().options;
@@ -11,12 +10,25 @@ const goals = settingsSchema.shape.goals.unwrap().element.options;
 const correctionLevels = settingsSchema.shape.corrections.unwrap().options;
 const sessionLengths = [...settingsSchema.shape.sessionMinutes.unwrap().values];
 
+const pastTense = { id: 1, title: "Past tense for finished events", rule: "Past simple" };
+const comparatives = {
+  id: 2,
+  title: "Comparatives with -er",
+  rule: "Comparative of short adjectives",
+};
+
 function prompt(
   changes: Partial<Settings> = {},
-  memories: string[] = [],
-  voiceGender: VoiceGender | null = null,
+  material: Partial<Omit<PartnerMaterial, "settings">> = {},
 ): string {
-  return partnerPrompt({ ...defaultSettings, ...changes }, memories, voiceGender);
+  return partnerPrompt({
+    settings: { ...defaultSettings, ...changes },
+    memories: [],
+    voiceGender: null,
+    targets: [],
+    estimatedLevel: null,
+    ...material,
+  });
 }
 
 test("the prompt has no gaps or empty sections, with defaults and with everything filled in", () => {
@@ -32,8 +44,11 @@ test("the prompt has no gaps or empty sections, with defaults and with everythin
       personality: "curious",
       corrections: "often",
     },
-    ["They have a cat called Miso"],
-    "feminine",
+    {
+      memories: ["They have a cat called Miso"],
+      voiceGender: "feminine",
+      targets: [pastTense, comparatives],
+    },
   );
 
   for (const text of [prompt(), filled]) {
@@ -73,8 +88,8 @@ test("each personality gives its own persona line and changes nothing else", () 
 test("a voice gender extends the persona line, and no gender leaves it as it is", () => {
   const neutral = prompt();
   const personaLine = neutral.slice(0, neutral.indexOf("\n"));
-  const feminine = prompt({}, [], "feminine");
-  const masculine = prompt({}, [], "masculine");
+  const feminine = prompt({}, { voiceGender: "feminine" });
+  const masculine = prompt({}, { voiceGender: "masculine" });
 
   expect(feminine).not.toBe(masculine);
   for (const gendered of [feminine, masculine]) {
@@ -83,15 +98,21 @@ test("a voice gender extends the persona line, and no gender leaves it as it is"
   }
 });
 
-test("a CEFR level is named, and auto names none", () => {
+test("a picked CEFR level is named, and auto without an estimate names none", () => {
   const auto = prompt({ level: "auto" });
   const cefrLevels = levels.filter((level) => level !== "auto");
 
+  expect(auto).toContain("You don't know their level yet");
   for (const level of cefrLevels) {
     expect(prompt({ level })).toContain(level);
     expect(auto).not.toContain(level);
   }
   expect(new Set(levels.map((level) => prompt({ level }))).size).toBe(levels.length);
+});
+
+test("on auto the estimated level reads like a picked one, and a picked level beats the estimate", () => {
+  expect(prompt({ level: "auto" }, { estimatedLevel: "B2" })).toBe(prompt({ level: "B2" }));
+  expect(prompt({ level: "C1" }, { estimatedLevel: "B2" })).toBe(prompt({ level: "C1" }));
 });
 
 test("a native language gets its own section, and an empty one leaves no trace", () => {
@@ -153,14 +174,37 @@ test("each corrections setting gives its own rule and changes nothing else", () 
 test("memories appear only when memory is on and there is something to remember", () => {
   const memories = ["Their sister just had a baby", "They're training for a half marathon"];
   const plain = prompt({ memory: true });
-  const remembered = prompt({ memory: true }, memories);
+  const remembered = prompt({ memory: true }, { memories });
 
   for (const memory of memories) {
     expect(remembered).toContain(memory);
   }
   expect(sections(remembered)).toHaveLength(sections(plain).length + 1);
-  expect(prompt({ memory: false }, memories)).toBe(plain);
-  expect(prompt({ memory: true }, ["", "  "])).toBe(plain);
+  expect(prompt({ memory: false }, { memories })).toBe(plain);
+  expect(prompt({ memory: true }, { memories: ["", "  "] })).toBe(plain);
+});
+
+test("practice targets get a section of their own before how to talk, one line each, and no targets leave no trace", () => {
+  const plain = sections(prompt());
+  const steered = sections(prompt({}, { targets: [pastTense, comparatives] }));
+  const howToTalk = plain.findIndex((section) => section.startsWith("How to talk:"));
+
+  expect(steered.toSpliced(howToTalk, 1)).toEqual(plain);
+  expect(steered.at(howToTalk)?.split("\n")).toEqual([
+    expect.stringContaining("never mention"),
+    "- Past simple (Past tense for finished events)",
+    "- Comparative of short adjectives (Comparatives with -er)",
+  ]);
+});
+
+test("a practice target's rule and title stay on one line", () => {
+  const broken = {
+    ...pastTense,
+    title: " Past tense\nfor finished events ",
+    rule: "Past\n  simple",
+  };
+
+  expect(prompt({}, { targets: [broken] })).toBe(prompt({}, { targets: [pastTense] }));
 });
 
 test("the planned length follows sessionMinutes", () => {

@@ -5,9 +5,11 @@ import type { Voice, VoiceGender } from "@triolingo/shared/voices";
 import { asc, eq } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
 import type { SSEStreamingApi } from "hono/streaming";
+import type { PatternNote } from "../analysis/review-prompt";
 import type { AppDeps } from "../app";
 import type { Database } from "../db/client";
 import * as schema from "../db/schema";
+import { latestLevel } from "../learning/level";
 import { recentMemories } from "../learning/memories";
 import type { VoiceCatalog } from "../voices";
 import type { ConversationModel } from "./claude";
@@ -17,6 +19,7 @@ import { partnerPrompt, wrapUpInstruction } from "./prompt";
 type AcceptedReply = {
   sessionId: string;
   settings: Settings;
+  targets: PatternNote[];
   conversation: ConversationModel;
   request: ReplyRequest;
   atMs: number;
@@ -28,7 +31,11 @@ type NewTurn = typeof schema.turns.$inferInsert;
 
 function findSessionState(db: Database, id: string) {
   return db
-    .select({ status: schema.sessions.status, settings: schema.sessions.settings })
+    .select({
+      status: schema.sessions.status,
+      settings: schema.sessions.settings,
+      targets: schema.sessions.targets,
+    })
     .from(schema.sessions)
     .where(eq(schema.sessions.id, id))
     .get();
@@ -131,6 +138,7 @@ function acceptReply(deps: AppDeps, sessionId: string, request: ReplyRequest): A
   return {
     sessionId,
     settings: session.settings,
+    targets: session.targets,
     conversation: deps.conversation,
     request,
     atMs: latestAtMs([...storedTurns, ...request.learnerTurns]),
@@ -147,11 +155,12 @@ function storeRequestTurns(db: Database, reply: AcceptedReply): void {
 async function loadPartnerPrompt(
   db: Database,
   voices: VoiceCatalog,
-  settings: Settings,
+  { settings, targets }: AcceptedReply,
 ): Promise<string> {
   const memories = recentMemories(db, settings);
+  const estimatedLevel = latestLevel(db, settings.practiceLanguage);
   const gender = await voiceGender(voices, settings);
-  return partnerPrompt(settings, memories, gender);
+  return partnerPrompt({ settings, memories, voiceGender: gender, targets, estimatedLevel });
 }
 
 async function streamReply(stream: SSEStreamingApi, db: Database, run: ReplyRun): Promise<void> {
@@ -202,9 +211,10 @@ export function createReplies(deps: AppDeps) {
   const inFlightReplies = new Map<string, AbortController>();
   let latestPrompt: { sessionId: string; system: Promise<string> } | undefined;
 
-  function sessionPrompt({ sessionId, settings }: AcceptedReply): Promise<string> {
+  function sessionPrompt(reply: AcceptedReply): Promise<string> {
+    const { sessionId } = reply;
     if (latestPrompt?.sessionId !== sessionId) {
-      latestPrompt = { sessionId, system: loadPartnerPrompt(deps.db, deps.voices, settings) };
+      latestPrompt = { sessionId, system: loadPartnerPrompt(deps.db, deps.voices, reply) };
     }
     return latestPrompt.system;
   }

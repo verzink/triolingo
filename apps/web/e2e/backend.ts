@@ -2,7 +2,7 @@ import type { Page, WebSocketRoute } from "@playwright/test";
 import type { AnalysisState } from "@triolingo/shared/analysis";
 import { type ReplyRequest, replyRequestSchema } from "@triolingo/shared/reply";
 import type { SessionStart } from "@triolingo/shared/session";
-import { defaultSettings, type Settings } from "@triolingo/shared/settings";
+import { defaultSettings, type Settings, settingsSchema } from "@triolingo/shared/settings";
 import { encodeWav, recordingSampleRate } from "@triolingo/shared/wav";
 import * as z from "zod";
 import { sampleReport } from "../src/report/test-report";
@@ -36,6 +36,8 @@ const auraCommandSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("Flush") }),
   z.object({ type: z.literal("Clear") }),
 ]);
+
+const settingsPatchSchema = z.record(z.string(), z.unknown());
 
 const quietFrame = Buffer.alloc(1920);
 const framesPerFlush = 25;
@@ -185,6 +187,35 @@ export async function mockBackend(
       for (const message of turnMessages(text)) {
         flux.send(message);
       }
+    },
+  };
+}
+
+export async function mockSettings(page: Page, initial: Partial<Settings> = {}) {
+  let settings: Settings = { ...defaultSettings, ...initial };
+  let nextSaveFails = false;
+  const patches: Record<string, unknown>[] = [];
+
+  await page.route("**/api/**", (route) => route.abort());
+  await page.route("**/api/settings", (route) => {
+    const request = route.request();
+    if (request.method() === "GET") {
+      return route.fulfill({ json: settings });
+    }
+    const patch = settingsPatchSchema.parse(request.postDataJSON());
+    patches.push(patch);
+    if (nextSaveFails) {
+      nextSaveFails = false;
+      return route.fulfill({ status: 500, json: { error: "Something went wrong" } });
+    }
+    settings = settingsSchema.parse({ ...settings, ...patch });
+    return route.fulfill({ json: settings });
+  });
+
+  return {
+    patches,
+    failNextSave: () => {
+      nextSaveFails = true;
     },
   };
 }

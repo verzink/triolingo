@@ -87,7 +87,7 @@ export function ChoiceField<Value extends string | number>({
         const id = `${name}${index}`;
         const hintId = `${id}hint`;
         return (
-          <div key={option.value} className="grid grid-cols-[auto_1fr] gap-x-2">
+          <div key={option.value} className="grid grid-cols-[auto_1fr] gap-x-3">
             <input
               id={id}
               type="radio"
@@ -179,7 +179,7 @@ export function CheckboxGroupField<Value extends string>({
   return (
     <Fieldset legend={legend} help={help}>
       {options.map((option) => (
-        <label key={option.value} className="flex gap-2">
+        <label key={option.value} className="flex gap-3">
           <input
             type="checkbox"
             checked={values.includes(option.value)}

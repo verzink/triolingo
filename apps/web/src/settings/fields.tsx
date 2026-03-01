@@ -1,4 +1,5 @@
-import { type ReactNode, useId } from "react";
+import { Switch } from "@base-ui/react/switch";
+import { type ReactNode, useId, useState } from "react";
 
 const box = "mt-2 w-full max-w-md rounded-md border border-muted bg-surface px-3 py-2";
 const tick = "mt-1 size-4 accent-accent";
@@ -9,6 +10,7 @@ export function TextField({
   value,
   maxLength,
   multiline,
+  emptyMessage,
   onSave,
 }: {
   label: string;
@@ -16,14 +18,21 @@ export function TextField({
   value: string;
   maxLength: number;
   multiline?: boolean;
+  emptyMessage?: string;
   onSave: (value: string) => void;
 }) {
   const id = useId();
   const helpId = `${id}help`;
-  const describedBy = help === undefined ? undefined : helpId;
+  const messageId = `${id}message`;
+  const required = emptyMessage !== undefined;
+  const [missing, setMissing] = useState(false);
+  const describedBy =
+    [help !== undefined && helpId, missing && messageId].filter(Boolean).join(" ") || undefined;
   const save = (text: string) => {
     const trimmed = text.trim();
-    if (trimmed !== value) {
+    const isMissing = required && trimmed === "";
+    setMissing(isMissing);
+    if (!isMissing && trimmed !== value) {
       onSave(trimmed);
     }
   };
@@ -41,6 +50,8 @@ export function TextField({
           rows={4}
           defaultValue={value}
           maxLength={maxLength}
+          required={required}
+          aria-invalid={missing || undefined}
           aria-describedby={describedBy}
           className={box}
           onBlur={(event) => save(event.currentTarget.value)}
@@ -52,6 +63,8 @@ export function TextField({
           type="text"
           defaultValue={value}
           maxLength={maxLength}
+          required={required}
+          aria-invalid={missing || undefined}
           aria-describedby={describedBy}
           className={box}
           onBlur={(event) => save(event.currentTarget.value)}
@@ -61,6 +74,11 @@ export function TextField({
             }
           }}
         />
+      )}
+      {missing && (
+        <p id={messageId} role="alert" className="mt-1 text-sm font-medium">
+          {emptyMessage}
+        </p>
       )}
     </div>
   );
@@ -190,6 +208,43 @@ export function CheckboxGroupField<Value extends string>({
         </label>
       ))}
     </Fieldset>
+  );
+}
+
+export function SwitchField({
+  label,
+  help,
+  checked,
+  onChange,
+}: {
+  label: string;
+  help?: string;
+  checked: boolean;
+  onChange: (checked: boolean) => void;
+}) {
+  const id = useId();
+  const helpId = `${id}help`;
+
+  return (
+    <div className="flex gap-3">
+      <Switch.Root
+        id={id}
+        nativeButton
+        render={(props) => <button {...props} />}
+        checked={checked}
+        onCheckedChange={(next) => onChange(next)}
+        aria-describedby={help === undefined ? undefined : helpId}
+        className="flex h-6 w-11 shrink-0 items-center rounded-full border border-muted bg-surface p-0.5 transition-colors data-checked:justify-end data-checked:border-accent data-checked:bg-accent"
+      >
+        <Switch.Thumb className="size-4.5 rounded-full bg-muted transition-colors data-checked:bg-surface" />
+      </Switch.Root>
+      <div>
+        <label htmlFor={id} className="font-medium">
+          {label}
+        </label>
+        <Help id={helpId} text={help} />
+      </div>
+    </div>
   );
 }
 

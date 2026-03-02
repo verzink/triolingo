@@ -82,3 +82,41 @@ test("says when a change couldn't be saved and shows the saved value again", asy
   await expect(alert).toBeHidden();
   await expect(page.getByRole("radio", { name: "15 minutes" })).toBeChecked();
 });
+
+test("saves the partner's personality and memory and keeps them after a reload", async ({
+  page,
+}) => {
+  const backend = await mockSettings(page);
+  await page.goto("/settings");
+  const curious = page.getByRole("radio", { name: "Curious" });
+  const memory = page.getByRole("switch", { name: "Memory" });
+
+  await curious.click();
+  await memory.click();
+
+  await expect.poll(() => backend.patches).toEqual([{ personality: "curious" }, { memory: false }]);
+  await page.reload();
+  await expect(curious).toBeChecked();
+  await expect(memory).not.toBeChecked();
+});
+
+test("asks for the partner's name instead of saving a blank one", async ({ page }) => {
+  const backend = await mockSettings(page);
+  await page.goto("/settings");
+  const partnerName = page.getByRole("textbox", { name: "Your partner's name" });
+  const alert = page.getByRole("alert");
+
+  await partnerName.clear();
+  await partnerName.press("Tab");
+  await expect(alert).toHaveText("Your partner needs a name.");
+  await page.getByRole("radio", { name: "Very patient" }).click();
+  await expect.poll(() => backend.patches).toEqual([{ patience: "veryPatient" }]);
+
+  await partnerName.fill("Sam");
+  await partnerName.press("Tab");
+
+  await expect
+    .poll(() => backend.patches)
+    .toEqual([{ patience: "veryPatient" }, { partnerName: "Sam" }]);
+  await expect(alert).toBeHidden();
+});

@@ -2,15 +2,15 @@ import { type LanguageCode, languages } from "@triolingo/shared/languages";
 import type { Report as ReportData } from "@triolingo/shared/report";
 import { ArrowRight, Play, Square } from "lucide-react";
 import { snippetUrl } from "../api/sessions";
+import { useClipPlayer } from "../audio/clip-player";
 import { Section } from "../ui/Section";
 import { speakingTime } from "./format";
 import { MetricTable } from "./MetricTable";
-import { useSnippetPlayer } from "./snippet-player";
 
 const dateTime = new Intl.DateTimeFormat("en-GB", { dateStyle: "long", timeStyle: "short" });
 
 export function Report({ report }: { report: ReportData }) {
-  const player = useSnippetPlayer();
+  const player = useClipPlayer();
   const details = [
     dateTime.format(report.startedAt),
     languages[report.practiceLanguage].name,

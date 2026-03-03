@@ -1,6 +1,6 @@
 import { act, cleanup, renderHook } from "@testing-library/react";
 import { afterEach, assert, expect, test, vi } from "vitest";
-import { useSnippetPlayer } from "./snippet-player";
+import { useClipPlayer } from "./clip-player";
 
 const first = "/api/sessions/7f3a/audio?startMs=41200&endMs=43900";
 const second = "/api/sessions/7f3a/audio?startMs=52600&endMs=54100";
@@ -54,7 +54,7 @@ function renderPlayer() {
       }
     },
   );
-  const { result, unmount } = renderHook(useSnippetPlayer);
+  const { result, unmount } = renderHook(useClipPlayer);
   return {
     toggle: (src: string) => act(() => result.current.toggle(src)),
     playing: () => result.current.playing,

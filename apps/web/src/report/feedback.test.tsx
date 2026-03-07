@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, cleanup, renderHook } from "@testing-library/react";
 import type { AnalysisState } from "@triolingo/shared/analysis";
 import { afterEach, assert, beforeEach, expect, test, vi } from "vitest";
+import { serve } from "../api/test-fetch";
 import { useFeedback } from "./feedback";
 import { sampleReport } from "./test-report";
 
@@ -18,17 +19,6 @@ afterEach(() => {
   cleanup();
   vi.useRealTimers();
 });
-
-function serve(routes: Record<string, () => Response>) {
-  const fetchMock = vi.fn((path: string) => {
-    const respond = routes[path];
-    return respond === undefined
-      ? Promise.reject(new TypeError("Failed to fetch"))
-      : Promise.resolve(respond());
-  });
-  vi.stubGlobal("fetch", fetchMock);
-  return fetchMock;
-}
 
 function inTurn(statuses: AnalysisState["status"][]) {
   const left = [...statuses];

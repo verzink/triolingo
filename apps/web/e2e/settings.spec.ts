@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { defaultSettings } from "@triolingo/shared/settings";
 import { mockSettings } from "./backend";
 
 test("shows the saved settings", async ({ page }) => {
@@ -119,4 +120,20 @@ test("asks for the partner's name instead of saving a blank one", async ({ page 
     .poll(() => backend.patches)
     .toEqual([{ patience: "veryPatient" }, { partnerName: "Sam" }]);
   await expect(alert).toBeHidden();
+});
+
+test("saves the voice for the practice language and plays its sample", async ({ page }) => {
+  const backend = await mockSettings(page, { practiceLanguage: "es" });
+  await page.goto("/settings");
+  const play = page.getByRole("button", { name: "Play a sample" });
+
+  await page.getByRole("combobox", { name: "Voice" }).selectOption({ label: "Javier · Mexican" });
+  await expect
+    .poll(() => backend.patches)
+    .toEqual([{ voices: { ...defaultSettings.voices, es: "aura-2-javier-es" } }]);
+  await play.click();
+
+  await expect(page.getByRole("button", { name: "Stop the sample" })).toBeVisible();
+  await expect.poll(() => backend.samples).toEqual(["https://samples.test/aura-2-javier-es.wav"]);
+  await expect(play).toBeVisible();
 });

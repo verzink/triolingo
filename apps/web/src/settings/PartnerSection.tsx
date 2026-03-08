@@ -1,6 +1,7 @@
 import { type Settings, settingsSchema, textLimits } from "@triolingo/shared/settings";
 import { Section } from "../ui/Section";
 import { ChoiceField, SwitchField, TextField } from "./fields";
+import { VoiceField } from "./VoiceField";
 
 const personalityLabels: Record<Settings["personality"], string> = {
   friendly: "Friendly",
@@ -74,6 +75,13 @@ export function PartnerSection({
           maxLength={textLimits.partnerName}
           emptyMessage="Your partner needs a name."
           onSave={(partnerName) => save({ partnerName })}
+        />
+        <VoiceField
+          language={settings.practiceLanguage}
+          voice={settings.voices[settings.practiceLanguage]}
+          onChange={(voice) =>
+            save({ voices: { ...settings.voices, [settings.practiceLanguage]: voice } })
+          }
         />
         <ChoiceField
           legend="Personality"

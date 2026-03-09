@@ -137,3 +137,22 @@ test("saves the voice for the practice language and plays its sample", async ({ 
   await expect.poll(() => backend.samples).toEqual(["https://samples.test/aura-2-javier-es.wav"]);
   await expect(play).toBeVisible();
 });
+
+test("saves the speaking speed and says French voices keep their normal speed", async ({
+  page,
+}) => {
+  const backend = await mockSettings(page);
+  await page.goto("/settings");
+  const faster = page.getByRole("radio", { name: "A little faster" });
+
+  await faster.click();
+  await expect.poll(() => backend.patches).toEqual([{ speed: 1.1 }]);
+  await page
+    .getByRole("combobox", { name: "Language", exact: true })
+    .selectOption({ label: "French" });
+
+  await expect.poll(() => backend.patches).toEqual([{ speed: 1.1 }, { practiceLanguage: "fr" }]);
+  await expect(faster).toBeHidden();
+  await expect(page.getByText("French voices always speak at their normal speed.")).toBeVisible();
+  await expect(page.getByRole("combobox", { name: "Voice" })).toHaveValue("aura-2-agathe-fr");
+});

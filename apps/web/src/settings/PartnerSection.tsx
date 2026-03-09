@@ -1,3 +1,4 @@
+import { languages } from "@triolingo/shared/languages";
 import { type Settings, settingsSchema, textLimits } from "@triolingo/shared/settings";
 import { Section } from "../ui/Section";
 import { ChoiceField, SwitchField, TextField } from "./fields";
@@ -41,6 +42,14 @@ const correctionHints: Record<Settings["corrections"], string> = {
   often: "Every few turns at most.",
 };
 
+const speedOptions = [
+  { value: 0.8, label: "Slower" },
+  { value: 0.9, label: "A little slower" },
+  { value: 1, label: "Normal" },
+  { value: 1.1, label: "A little faster" },
+  { value: 1.2, label: "Faster" },
+];
+
 const personalityOptions = settingsSchema.shape.personality.unwrap().options.map((personality) => ({
   value: personality,
   label: personalityLabels[personality],
@@ -66,6 +75,8 @@ export function PartnerSection({
   settings: Settings;
   save: (patch: Partial<Settings>) => void;
 }) {
+  const { name: languageName, speedControl } = languages[settings.practiceLanguage];
+
   return (
     <Section title="Partner">
       <div className="space-y-6">
@@ -83,6 +94,22 @@ export function PartnerSection({
             save({ voices: { ...settings.voices, [settings.practiceLanguage]: voice } })
           }
         />
+        {speedControl ? (
+          <ChoiceField
+            legend="Speaking speed"
+            help="How fast your partner talks."
+            options={speedOptions}
+            value={settings.speed}
+            onChange={(speed) => save({ speed })}
+          />
+        ) : (
+          <div>
+            <p className="font-medium">Speaking speed</p>
+            <p className="mt-1 text-sm text-muted">
+              {`${languageName} voices always speak at their normal speed.`}
+            </p>
+          </div>
+        )}
         <ChoiceField
           legend="Personality"
           options={personalityOptions}

@@ -88,6 +88,7 @@ export function PartnerSection({
           onSave={(partnerName) => save({ partnerName })}
         />
         <VoiceField
+          key={settings.practiceLanguage}
           language={settings.practiceLanguage}
           voice={settings.voices[settings.practiceLanguage]}
           onChange={(voice) =>

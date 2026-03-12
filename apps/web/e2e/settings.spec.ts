@@ -156,3 +156,23 @@ test("saves the speaking speed and says French voices keep their normal speed", 
   await expect(page.getByText("French voices always speak at their normal speed.")).toBeVisible();
   await expect(page.getByRole("combobox", { name: "Voice" })).toHaveValue("aura-2-agathe-fr");
 });
+
+test("saves the feedback language and strictness and keeps them after a reload", async ({
+  page,
+}) => {
+  const backend = await mockSettings(page);
+  await page.goto("/settings");
+  const feedbackLanguage = page.getByRole("combobox", { name: "Feedback language" });
+  const allMistakes = page.getByRole("radio", { name: "All of them" });
+
+  await feedbackLanguage.selectOption({ label: "Ukrainian" });
+  await expect.poll(() => backend.patches).toEqual([{ explanationLanguage: "uk" }]);
+  await allMistakes.click();
+
+  await expect
+    .poll(() => backend.patches)
+    .toEqual([{ explanationLanguage: "uk" }, { strictness: "everything" }]);
+  await page.reload();
+  await expect(feedbackLanguage).toHaveValue("uk");
+  await expect(allMistakes).toBeChecked();
+});

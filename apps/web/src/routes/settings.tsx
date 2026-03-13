@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import { settingsQuery } from "../api/queries";
 import { AboutYouSection } from "../settings/AboutYouSection";
+import { AppSection } from "../settings/AppSection";
 import { FeedbackSection } from "../settings/FeedbackSection";
 import { PartnerSection } from "../settings/PartnerSection";
 import { PracticeSection } from "../settings/PracticeSection";
@@ -26,6 +27,7 @@ function SettingsPage() {
           <PracticeSection settings={settings} save={save} />
           <PartnerSection settings={settings} save={save} />
           <FeedbackSection settings={settings} save={save} />
+          <AppSection settings={settings} save={save} />
         </>
       ) : isError ? (
         <p role="alert" className="mt-8">

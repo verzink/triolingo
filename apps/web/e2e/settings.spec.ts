@@ -176,3 +176,24 @@ test("saves the feedback language and strictness and keeps them after a reload",
   await expect(feedbackLanguage).toHaveValue("uk");
   await expect(allMistakes).toBeChecked();
 });
+
+test("applies the theme and reduced motion at once and saves the app choices", async ({ page }) => {
+  const backend = await mockSettings(page);
+  await page.goto("/settings");
+  const html = page.locator("html");
+
+  await page.getByRole("radio", { name: "Dark" }).click();
+  await expect.poll(() => backend.patches).toEqual([{ theme: "dark" }]);
+  await page.getByRole("switch", { name: "Reduce motion" }).click();
+
+  await expect(html).toHaveAttribute("data-theme", "dark");
+  await expect(html).toHaveAttribute("data-motion", "reduce");
+  await expect.poll(() => backend.patches).toEqual([{ theme: "dark" }, { reduceMotion: true }]);
+
+  await page.getByRole("radio", { name: "Match your system" }).click();
+  await expect(html).not.toHaveAttribute("data-theme");
+  await expect.poll(() => backend.patches.at(-1)).toEqual({ theme: "system" });
+  await page.getByRole("switch", { name: "Subtitles" }).click();
+
+  await expect.poll(() => backend.patches.at(-1)).toEqual({ subtitles: false });
+});

@@ -218,6 +218,7 @@ export async function mockSettings(page: Page, initial: Partial<Settings> = {}) 
   let settings: Settings = { ...defaultSettings, ...initial };
   let nextSaveFails = false;
   const patches: Record<string, unknown>[] = [];
+  const dataRequests: string[] = [];
   const samples: string[] = [];
   const silence = encodeWav([new Int16Array(recordingSampleRate)], recordingSampleRate);
 
@@ -235,6 +236,10 @@ export async function mockSettings(page: Page, initial: Partial<Settings> = {}) 
     }
     settings = settingsSchema.parse({ ...settings, ...patch });
     return route.fulfill({ json: settings });
+  });
+  await page.route("**/api/data", (route) => {
+    dataRequests.push(route.request().method());
+    return route.fulfill({ status: 204 });
   });
   await page.route(
     (url) => url.pathname === "/api/voices",
@@ -255,6 +260,7 @@ export async function mockSettings(page: Page, initial: Partial<Settings> = {}) 
 
   return {
     patches,
+    dataRequests,
     samples,
     failNextSave: () => {
       nextSaveFails = true;

@@ -197,3 +197,25 @@ test("applies the theme and reduced motion at once and saves the app choices", a
 
   await expect.poll(() => backend.patches.at(-1)).toEqual({ subtitles: false });
 });
+
+test("asks before deleting all practice data and deletes it once confirmed", async ({ page }) => {
+  const backend = await mockSettings(page);
+  await page.goto("/settings");
+  const deleteAll = page.getByRole("button", { name: "Delete all practice data" });
+  const dialog = page.getByRole("alertdialog", { name: "Delete all practice data?" });
+
+  await deleteAll.click();
+  await expect(dialog.getByRole("button", { name: "Cancel" })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await expect(deleteAll).toBeFocused();
+  expect(backend.dataRequests).toEqual([]);
+
+  await deleteAll.click();
+  await dialog.getByRole("button", { name: "Delete everything" }).click();
+
+  await expect(dialog).toBeHidden();
+  await expect(page.getByRole("status")).toHaveText("Your practice data has been deleted.");
+  await expect.poll(() => backend.dataRequests).toEqual(["DELETE"]);
+  expect(backend.patches).toEqual([]);
+});

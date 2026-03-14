@@ -1,5 +1,6 @@
 import { type Settings, settingsSchema } from "@triolingo/shared/settings";
 import { Section } from "../ui/Section";
+import { DeletePracticeData } from "./DeletePracticeData";
 import { ChoiceField, SwitchField } from "./fields";
 
 const themeLabels: Record<Settings["theme"], string> = {
@@ -40,6 +41,7 @@ export function AppSection({
           checked={settings.reduceMotion}
           onChange={(reduceMotion) => save({ reduceMotion })}
         />
+        <DeletePracticeData />
       </div>
     </Section>
   );

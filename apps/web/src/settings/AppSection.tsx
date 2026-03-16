@@ -2,6 +2,7 @@ import { type Settings, settingsSchema } from "@triolingo/shared/settings";
 import { Section } from "../ui/Section";
 import { DeletePracticeData } from "./DeletePracticeData";
 import { ChoiceField, SwitchField } from "./fields";
+import { MicrophoneField } from "./MicrophoneField";
 
 const themeLabels: Record<Settings["theme"], string> = {
   system: "Match your system",
@@ -28,6 +29,10 @@ export function AppSection({
           options={themeOptions}
           value={settings.theme}
           onChange={(theme) => save({ theme })}
+        />
+        <MicrophoneField
+          microphoneId={settings.microphoneId}
+          onChange={(microphoneId) => save({ microphoneId })}
         />
         <SwitchField
           label="Subtitles"

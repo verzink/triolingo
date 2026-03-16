@@ -2,6 +2,11 @@ import { expect, test } from "@playwright/test";
 import { defaultSettings } from "@triolingo/shared/settings";
 import { mockSettings } from "./backend";
 
+const microphoneHelp = "Your partner hears you through this one.";
+const hideMicrophones = `navigator.mediaDevices.enumerateDevices = async () => [
+  { deviceId: "", kind: "audioinput", label: "" },
+];`;
+
 test("shows the saved settings", async ({ page }) => {
   await mockSettings(page, {
     name: "Lena",
@@ -196,6 +201,45 @@ test("applies the theme and reduced motion at once and saves the app choices", a
   await page.getByRole("switch", { name: "Subtitles" }).click();
 
   await expect.poll(() => backend.patches.at(-1)).toEqual({ subtitles: false });
+});
+
+test("lists the microphones and keeps the chosen one after a reload", async ({ page }) => {
+  const backend = await mockSettings(page);
+  await page.goto("/settings");
+  const microphone = page.getByRole("combobox", { name: "Microphone" });
+  const secondFake = microphone.getByRole("option", { name: "Fake Audio Input 2" });
+
+  await expect(microphone.getByRole("option")).toHaveText([
+    "System default",
+    "Fake Audio Input 1",
+    "Fake Audio Input 2",
+  ]);
+  await expect(microphone).toHaveAccessibleDescription(microphoneHelp);
+  const secondFakeId = await secondFake.getAttribute("value");
+  await microphone.selectOption({ label: "Fake Audio Input 2" });
+
+  await expect.poll(() => backend.patches).toEqual([{ microphoneId: secondFakeId }]);
+  await page.reload();
+  await expect(microphone.getByRole("option", { selected: true })).toHaveText("Fake Audio Input 2");
+});
+
+test("shows a saved microphone that isn't connected and goes back to the system default", async ({
+  page,
+}) => {
+  await page.addInitScript(hideMicrophones);
+  const backend = await mockSettings(page, { microphoneId: "unplugged" });
+  await page.goto("/settings");
+  const microphone = page.getByRole("combobox", { name: "Microphone" });
+
+  await expect(microphone.getByRole("option", { selected: true })).toHaveText(
+    "Saved microphone (not connected)",
+  );
+  await expect(microphone).toHaveAccessibleDescription(
+    `${microphoneHelp} Your browser shows your microphones here once you let it use one.`,
+  );
+  await microphone.selectOption({ label: "System default" });
+
+  await expect.poll(() => backend.patches).toEqual([{ microphoneId: null }]);
 });
 
 test("asks before deleting all practice data and deletes it once confirmed", async ({ page }) => {

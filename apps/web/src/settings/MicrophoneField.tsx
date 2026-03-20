@@ -1,4 +1,5 @@
 import { SelectField } from "./fields";
+import { MicrophoneTest } from "./MicrophoneTest";
 import { microphoneChoices, systemMicrophone, useMicrophones } from "./microphones";
 
 const help = "Your partner hears you through this one.";
@@ -11,15 +12,19 @@ export function MicrophoneField({
   microphoneId: string | null;
   onChange: (microphoneId: string | null) => void;
 }) {
-  const { options, listed } = microphoneChoices(useMicrophones(), microphoneId);
+  const { devices, listAgain } = useMicrophones();
+  const { options, listed } = microphoneChoices(devices, microphoneId);
 
   return (
-    <SelectField
-      label="Microphone"
-      help={listed ? help : hiddenHelp}
-      options={options}
-      value={microphoneId ?? systemMicrophone}
-      onChange={(id) => onChange(id === systemMicrophone ? null : id)}
-    />
+    <div>
+      <SelectField
+        label="Microphone"
+        help={listed ? help : hiddenHelp}
+        options={options}
+        value={microphoneId ?? systemMicrophone}
+        onChange={(id) => onChange(id === systemMicrophone ? null : id)}
+      />
+      <MicrophoneTest microphoneId={microphoneId} onOpen={listAgain} />
+    </div>
   );
 }

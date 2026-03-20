@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 export const systemMicrophone = "";
 
@@ -24,8 +24,9 @@ export function microphoneChoices(
   };
 }
 
-export function useMicrophones(): MediaDeviceInfo[] {
+export function useMicrophones(): { devices: MediaDeviceInfo[]; listAgain: () => void } {
   const [devices, setDevices] = useState<MediaDeviceInfo[]>([]);
+  const relist = useRef(() => {});
 
   useEffect(() => {
     const { mediaDevices } = navigator;
@@ -38,9 +39,10 @@ export function useMicrophones(): MediaDeviceInfo[] {
       });
     };
     list();
+    relist.current = list;
     mediaDevices.addEventListener("devicechange", list, { signal: listening.signal });
     return () => listening.abort();
   }, []);
 
-  return devices;
+  return { devices, listAgain: () => relist.current() };
 }

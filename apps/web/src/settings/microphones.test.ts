@@ -1,4 +1,4 @@
-import { cleanup, renderHook, waitFor } from "@testing-library/react";
+import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 import { microphoneChoices, systemMicrophone, useMicrophones } from "./microphones";
 
@@ -69,25 +69,37 @@ test("lists the devices once mounted", async () => {
 
   const { result } = renderHook(useMicrophones);
 
-  expect(result.current).toEqual([]);
-  await waitFor(() => expect(result.current).toEqual([studio]));
+  expect(result.current.devices).toEqual([]);
+  await waitFor(() => expect(result.current.devices).toEqual([studio]));
 });
 
 test("lists the devices again when one is plugged in or out", async () => {
   const mediaDevices = fakeMediaDevices([studio]);
   const { result } = renderHook(useMicrophones);
-  await waitFor(() => expect(result.current).toEqual([studio]));
+  await waitFor(() => expect(result.current.devices).toEqual([studio]));
 
   mediaDevices.enumerateDevices.mockResolvedValue([studio, headset]);
   mediaDevices.dispatchEvent(new Event("devicechange"));
 
-  await waitFor(() => expect(result.current).toEqual([studio, headset]));
+  await waitFor(() => expect(result.current.devices).toEqual([studio, headset]));
+});
+
+test("lists the devices again when asked", async () => {
+  const nameless = { deviceId: "", kind: "audioinput", label: "" };
+  const mediaDevices = fakeMediaDevices([nameless]);
+  const { result } = renderHook(useMicrophones);
+  await waitFor(() => expect(result.current.devices).toEqual([nameless]));
+
+  mediaDevices.enumerateDevices.mockResolvedValue([studio, headset]);
+  act(() => result.current.listAgain());
+
+  await waitFor(() => expect(result.current.devices).toEqual([studio, headset]));
 });
 
 test("stops listening once unmounted", async () => {
   const mediaDevices = fakeMediaDevices([studio]);
   const { result, unmount } = renderHook(useMicrophones);
-  await waitFor(() => expect(result.current).toEqual([studio]));
+  await waitFor(() => expect(result.current.devices).toEqual([studio]));
 
   unmount();
   mediaDevices.dispatchEvent(new Event("devicechange"));

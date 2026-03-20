@@ -3,9 +3,20 @@ import { defaultSettings } from "@triolingo/shared/settings";
 import { mockSettings } from "./backend";
 
 const microphoneHelp = "Your partner hears you through this one.";
-const hideMicrophones = `navigator.mediaDevices.enumerateDevices = async () => [
-  { deviceId: "", kind: "audioinput", label: "" },
-];`;
+const hiddenMicrophonesHelp = `${microphoneHelp} Your browser shows your microphones here once you let it use one.`;
+const hideMicrophonesUntilOneOpens = `{
+  const { mediaDevices } = navigator;
+  const enumerateDevices = mediaDevices.enumerateDevices.bind(mediaDevices);
+  const getUserMedia = mediaDevices.getUserMedia.bind(mediaDevices);
+  let opened = false;
+  mediaDevices.enumerateDevices = async () =>
+    opened ? enumerateDevices() : [{ deviceId: "", kind: "audioinput", label: "" }];
+  mediaDevices.getUserMedia = async (constraints) => {
+    const stream = await getUserMedia(constraints);
+    opened = true;
+    return stream;
+  };
+}`;
 
 test("shows the saved settings", async ({ page }) => {
   await mockSettings(page, {
@@ -226,7 +237,7 @@ test("lists the microphones and keeps the chosen one after a reload", async ({ p
 test("shows a saved microphone that isn't connected and goes back to the system default", async ({
   page,
 }) => {
-  await page.addInitScript(hideMicrophones);
+  await page.addInitScript(hideMicrophonesUntilOneOpens);
   const backend = await mockSettings(page, { microphoneId: "unplugged" });
   await page.goto("/settings");
   const microphone = page.getByRole("combobox", { name: "Microphone" });
@@ -234,12 +245,62 @@ test("shows a saved microphone that isn't connected and goes back to the system 
   await expect(microphone.getByRole("option", { selected: true })).toHaveText(
     "Saved microphone (not connected)",
   );
-  await expect(microphone).toHaveAccessibleDescription(
-    `${microphoneHelp} Your browser shows your microphones here once you let it use one.`,
-  );
+  await expect(microphone).toHaveAccessibleDescription(hiddenMicrophonesHelp);
   await microphone.selectOption({ label: "System default" });
 
   await expect.poll(() => backend.patches).toEqual([{ microphoneId: null }]);
+});
+
+test("tests the microphone without saving and names the microphones once one opens", async ({
+  page,
+}) => {
+  await page.addInitScript(hideMicrophonesUntilOneOpens);
+  const backend = await mockSettings(page);
+  await page.goto("/settings");
+  const microphone = page.getByRole("combobox", { name: "Microphone" });
+  const meter = page.getByRole("meter", { name: "Microphone level" });
+
+  await expect(microphone.getByRole("option")).toHaveText(["System default"]);
+  await expect(microphone).toHaveAccessibleDescription(hiddenMicrophonesHelp);
+  await page.getByRole("button", { name: "Test the microphone" }).click();
+
+  await expect(meter).toBeVisible();
+  await expect(microphone.getByRole("option")).toHaveText([
+    "System default",
+    "Fake Audio Input 1",
+    "Fake Audio Input 2",
+  ]);
+  await expect(microphone).toHaveAccessibleDescription(microphoneHelp);
+  await expect
+    .poll(async () => Number(await meter.getAttribute("aria-valuenow")), { intervals: [20] })
+    .toBeGreaterThan(0);
+  await page.getByRole("button", { name: "Stop the test" }).click();
+
+  await expect(meter).toBeHidden();
+  await expect(page.getByRole("button", { name: "Test the microphone" })).toBeVisible();
+  expect(backend.patches).toEqual([]);
+});
+
+test("says when the saved microphone can't be used until another one is chosen", async ({
+  page,
+}) => {
+  const backend = await mockSettings(page, { microphoneId: "unplugged" });
+  await page.goto("/settings");
+  const alert = page.getByRole("alert");
+
+  await page.getByRole("button", { name: "Test the microphone" }).click();
+
+  await expect(alert).toHaveText(
+    "Couldn't use this microphone. Check that it's connected and that your browser may use it.",
+  );
+  await expect(page.getByRole("button", { name: "Test the microphone" })).toBeVisible();
+  await expect(page.getByRole("meter")).toBeHidden();
+  await page
+    .getByRole("combobox", { name: "Microphone" })
+    .selectOption({ label: "System default" });
+
+  await expect.poll(() => backend.patches).toEqual([{ microphoneId: null }]);
+  await expect(alert).toBeHidden();
 });
 
 test("asks before deleting all practice data and deletes it once confirmed", async ({ page }) => {

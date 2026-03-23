@@ -79,7 +79,7 @@ export const settingsSchema = z.object({
   strictness: z.enum(["essentials", "everything"]).default("essentials"),
   pronunciationCheck: z.boolean().default(false),
   theme: z.enum(["system", "light", "dark"]).default("system"),
-  microphoneId: z.string().nullable().default(null),
+  microphoneId: z.string().min(1).nullable().default(null),
   subtitles: z.boolean().default(true),
   reduceMotion: z.boolean().default(false),
 });

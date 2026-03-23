@@ -27,6 +27,7 @@ describe("settingsSchema", () => {
     ["a goal picked twice", { goals: ["work", "travel", "work"] }],
     ["a name longer than 60 characters", { name: "a".repeat(61) }],
     ["a blank partner name", { partnerName: "   " }],
+    ["an empty microphone id", { microphoneId: "" }],
   ])("rejects %s", (_case, input) => {
     expect(settingsSchema.safeParse(input).success).toBe(false);
   });

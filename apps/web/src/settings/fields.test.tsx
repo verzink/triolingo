@@ -22,7 +22,7 @@ test("saves the trimmed text once the field loses focus", async () => {
   expect(onSave).toHaveBeenCalledExactlyOnceWith("Mia");
 });
 
-test("saves nothing when the text is left as it was, even with spaces around it", async () => {
+test("saves nothing when the text is left as it was and drops the spaces around it", async () => {
   const { onSave, field } = renderName();
 
   await userEvent.click(field);
@@ -32,6 +32,7 @@ test("saves nothing when the text is left as it was, even with spaces around it"
   await userEvent.tab();
 
   expect(onSave).not.toHaveBeenCalled();
+  expect(field).toHaveProperty("value", "Lena");
 });
 
 test("saves when Enter is pressed in a single-line field", async () => {

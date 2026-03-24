@@ -28,8 +28,9 @@ export function TextField({
   const [missing, setMissing] = useState(false);
   const describedBy =
     [help !== undefined && helpId, missing && messageId].filter(Boolean).join(" ") || undefined;
-  const save = (text: string) => {
-    const trimmed = text.trim();
+  const save = (field: HTMLInputElement | HTMLTextAreaElement) => {
+    const trimmed = field.value.trim();
+    field.value = trimmed;
     const isMissing = required && trimmed === "";
     setMissing(isMissing);
     if (!isMissing && trimmed !== value) {
@@ -54,7 +55,7 @@ export function TextField({
           aria-invalid={missing || undefined}
           aria-describedby={describedBy}
           className={box}
-          onBlur={(event) => save(event.currentTarget.value)}
+          onBlur={(event) => save(event.currentTarget)}
         />
       ) : (
         <input
@@ -67,7 +68,7 @@ export function TextField({
           aria-invalid={missing || undefined}
           aria-describedby={describedBy}
           className={box}
-          onBlur={(event) => save(event.currentTarget.value)}
+          onBlur={(event) => save(event.currentTarget)}
           onKeyDown={(event) => {
             if (event.key === "Enter" && !event.nativeEvent.isComposing) {
               event.currentTarget.blur();

@@ -139,6 +139,7 @@ test("hands back the value of the chosen option", async () => {
   render(
     <SelectField
       label="Language"
+      help="The language you practise."
       options={[
         { value: "en", label: "English" },
         { value: "es", label: "Spanish" },
@@ -148,7 +149,10 @@ test("hands back the value of the chosen option", async () => {
     />,
   );
 
-  await userEvent.selectOptions(screen.getByRole("combobox", { name: "Language" }), "Spanish");
+  await userEvent.selectOptions(
+    screen.getByRole("combobox", { name: "Language", description: "The language you practise." }),
+    "Spanish",
+  );
 
   expect(onChange).toHaveBeenCalledExactlyOnceWith("es");
 });
@@ -158,6 +162,7 @@ test("hands back the ticked options in their own order, not the order they were 
   const goals = (values: ("everyday" | "work" | "travel")[]) => (
     <CheckboxGroupField
       legend="What you're practising for"
+      help="Your partner picks topics to match."
       options={[
         { value: "everyday", label: "Everyday life" },
         { value: "work", label: "Work" },

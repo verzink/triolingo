@@ -137,7 +137,7 @@ export function SelectField<Value extends string>({
   onChange,
 }: {
   label: string;
-  help?: string;
+  help: string;
   options: readonly { value: Value; label: string }[];
   value: Value;
   onChange: (value: Value) => void;
@@ -154,7 +154,7 @@ export function SelectField<Value extends string>({
       <select
         id={id}
         value={value}
-        aria-describedby={help === undefined ? undefined : helpId}
+        aria-describedby={helpId}
         className={box}
         onChange={(event) => {
           const chosen = event.currentTarget.value;
@@ -182,7 +182,7 @@ export function CheckboxGroupField<Value extends string>({
   onChange,
 }: {
   legend: string;
-  help?: string;
+  help: string;
   options: readonly { value: Value; label: string }[];
   values: readonly Value[];
   onChange: (values: Value[]) => void;
@@ -219,7 +219,7 @@ export function SwitchField({
   onChange,
 }: {
   label: string;
-  help?: string;
+  help: string;
   checked: boolean;
   onChange: (checked: boolean) => void;
 }) {
@@ -234,7 +234,7 @@ export function SwitchField({
         render={(props) => <button {...props} />}
         checked={checked}
         onCheckedChange={(next) => onChange(next)}
-        aria-describedby={help === undefined ? undefined : helpId}
+        aria-describedby={helpId}
         className="flex h-6 w-11 shrink-0 items-center rounded-full border border-muted bg-surface p-0.5 transition-colors data-checked:justify-end data-checked:border-accent data-checked:bg-accent"
       >
         <Switch.Thumb className="size-4.5 rounded-full bg-muted transition-colors data-checked:bg-surface" />

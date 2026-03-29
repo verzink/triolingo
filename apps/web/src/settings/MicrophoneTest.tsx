@@ -25,7 +25,7 @@ export function MicrophoneTest({
       {state === "on" && (
         <Meter.Root value={level} className="mt-3 max-w-xs">
           <Meter.Label className="text-sm">Microphone level</Meter.Label>
-          <Meter.Track className="mt-1 h-2 overflow-hidden rounded-full bg-line">
+          <Meter.Track className="mt-1 h-2.5 overflow-hidden rounded-full border border-muted bg-surface">
             <Meter.Indicator className="h-full bg-accent" />
           </Meter.Track>
         </Meter.Root>

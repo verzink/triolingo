@@ -15,7 +15,7 @@ const personalityHints: Record<Settings["personality"], string> = {
   friendly: "Warm and relaxed, easy to talk to.",
   curious: "Interested in the small details of your life.",
   playful: "Jokes around and keeps things light.",
-  direct: "Straight talking, happy to disagree in a friendly way.",
+  direct: "Straight-talking, happy to disagree in a friendly way.",
 };
 
 const patienceLabels: Record<Settings["patience"], string> = {

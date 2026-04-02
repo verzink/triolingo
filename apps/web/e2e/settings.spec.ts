@@ -291,7 +291,7 @@ test("says when the saved microphone can't be used until another one is chosen",
   await page.getByRole("button", { name: "Test the microphone" }).click();
 
   await expect(alert).toHaveText(
-    "Couldn't use this microphone. Check that it's connected and that your browser may use it.",
+    "Couldn't use this microphone. Check that it's connected and that your browser is allowed to use it.",
   );
   await expect(page.getByRole("button", { name: "Test the microphone" })).toBeVisible();
   await expect(page.getByRole("meter")).toBeHidden();

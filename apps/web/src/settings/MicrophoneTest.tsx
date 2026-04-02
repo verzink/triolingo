@@ -32,7 +32,8 @@ export function MicrophoneTest({
       )}
       {state === "failed" && (
         <p role="alert" className="mt-2 text-sm">
-          Couldn't use this microphone. Check that it's connected and that your browser may use it.
+          Couldn't use this microphone. Check that it's connected and that your browser is allowed
+          to use it.
         </p>
       )}
     </>

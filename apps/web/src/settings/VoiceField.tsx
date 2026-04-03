@@ -4,6 +4,7 @@ import type { Voice } from "@triolingo/shared/voices";
 import { Play, Square } from "lucide-react";
 import { voicesQuery } from "../api/queries";
 import { useClipPlayer } from "../audio/clip-player";
+import { outlineButton } from "../ui/outline-button";
 import { SelectField } from "./fields";
 
 function toOption({ id, name, accent }: Voice) {
@@ -66,7 +67,7 @@ function SampleButton({ playing, onToggle }: { playing: boolean; onToggle: () =>
   return (
     <button
       type="button"
-      className="mt-3 inline-flex items-center gap-2 rounded-md border border-line bg-surface px-3 py-1 text-sm font-medium transition-colors hover:bg-canvas"
+      className={`mt-3 inline-flex items-center gap-2 ${outlineButton}`}
       onClick={onToggle}
     >
       <Icon aria-hidden className="size-4" />

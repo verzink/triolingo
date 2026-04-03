@@ -3,10 +3,10 @@ import { Button } from "@base-ui/react/button";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useId, useState } from "react";
 import { deletePracticeData } from "../api/practice-data";
+import { outlineButton } from "../ui/outline-button";
 
-const base = "rounded-md border px-3 py-1 text-sm font-medium";
-const outline = `${base} border-line bg-surface transition-colors hover:bg-canvas`;
-const filled = `${base} border-accent bg-accent text-canvas`;
+const filled =
+  "rounded-md border border-accent bg-accent px-3 py-1 text-sm font-medium text-canvas";
 
 export function DeletePracticeData() {
   const helpId = useId();
@@ -37,7 +37,7 @@ export function DeletePracticeData() {
         }}
       >
         <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
-          <AlertDialog.Trigger aria-describedby={helpId} className={outline}>
+          <AlertDialog.Trigger aria-describedby={helpId} className={outlineButton}>
             Delete all practice data
           </AlertDialog.Trigger>
           <output className="text-sm">
@@ -60,7 +60,7 @@ export function DeletePracticeData() {
               </p>
             )}
             <div className="mt-6 flex justify-end gap-3">
-              <AlertDialog.Close className={outline}>Cancel</AlertDialog.Close>
+              <AlertDialog.Close className={outlineButton}>Cancel</AlertDialog.Close>
               <Button
                 disabled={deletion.isPending}
                 focusableWhenDisabled

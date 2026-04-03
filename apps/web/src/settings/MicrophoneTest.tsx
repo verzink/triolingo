@@ -1,5 +1,6 @@
 import { Meter } from "@base-ui/react/meter";
 import { Mic, Square } from "lucide-react";
+import { outlineButton } from "../ui/outline-button";
 import { useMicrophoneTest } from "./microphone-test";
 
 export function MicrophoneTest({
@@ -16,7 +17,7 @@ export function MicrophoneTest({
     <>
       <button
         type="button"
-        className="mt-3 inline-flex items-center gap-2 rounded-md border border-line bg-surface px-3 py-1 text-sm font-medium transition-colors hover:bg-canvas"
+        className={`mt-3 inline-flex items-center gap-2 ${outlineButton}`}
         onClick={toggle}
       >
         <Icon aria-hidden className="size-4" />

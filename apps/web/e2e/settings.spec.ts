@@ -234,7 +234,7 @@ test("lists the microphones and keeps the chosen one after a reload", async ({ p
   await expect(microphone.getByRole("option", { selected: true })).toHaveText("Fake Audio Input 2");
 });
 
-test("shows a saved microphone that isn't connected and goes back to the system default", async ({
+test("keeps a saved microphone the browser hasn't named yet and goes back to the system default", async ({
   page,
 }) => {
   await page.addInitScript(hideMicrophonesUntilOneOpens);
@@ -242,9 +242,7 @@ test("shows a saved microphone that isn't connected and goes back to the system 
   await page.goto("/settings");
   const microphone = page.getByRole("combobox", { name: "Microphone" });
 
-  await expect(microphone.getByRole("option", { selected: true })).toHaveText(
-    "Saved microphone (not connected)",
-  );
+  await expect(microphone.getByRole("option", { selected: true })).toHaveText("Saved microphone");
   await expect(microphone).toHaveAccessibleDescription(hiddenMicrophonesHelp);
   await microphone.selectOption({ label: "System default" });
 
@@ -286,8 +284,12 @@ test("says when the saved microphone can't be used until another one is chosen",
 }) => {
   const backend = await mockSettings(page, { microphoneId: "unplugged" });
   await page.goto("/settings");
+  const microphone = page.getByRole("combobox", { name: "Microphone" });
   const alert = page.getByRole("alert");
 
+  await expect(microphone.getByRole("option", { selected: true })).toHaveText(
+    "Saved microphone (not connected)",
+  );
   await page.getByRole("button", { name: "Test the microphone" }).click();
 
   await expect(alert).toHaveText(
@@ -295,9 +297,7 @@ test("says when the saved microphone can't be used until another one is chosen",
   );
   await expect(page.getByRole("button", { name: "Test the microphone" })).toBeVisible();
   await expect(page.getByRole("meter")).toBeHidden();
-  await page
-    .getByRole("combobox", { name: "Microphone" })
-    .selectOption({ label: "System default" });
+  await microphone.selectOption({ label: "System default" });
 
   await expect.poll(() => backend.patches).toEqual([{ microphoneId: null }]);
   await expect(alert).toBeHidden();

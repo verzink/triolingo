@@ -14,13 +14,14 @@ export function microphoneChoices(
         kind === "audioinput" && label !== "" && !standInIds.has(deviceId),
     )
     .map(({ deviceId, label }) => ({ value: deviceId, label }));
+  const listed = named.length > 0;
   const missing =
     saved !== null && !named.some(({ value }) => value === saved)
-      ? [{ value: saved, label: "Saved microphone (not connected)" }]
+      ? [{ value: saved, label: listed ? "Saved microphone (not connected)" : "Saved microphone" }]
       : [];
   return {
     options: [{ value: systemMicrophone, label: "System default" }, ...named, ...missing],
-    listed: named.length > 0,
+    listed,
   };
 }
 

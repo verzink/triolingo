@@ -56,6 +56,15 @@ test("keeps a saved microphone that isn't connected as the last choice", () => {
   ]);
 });
 
+test("doesn't call a saved microphone disconnected while the browser hides the names", () => {
+  const hidden = [{ deviceId: "", kind: "audioinput", label: "" }] as const;
+
+  expect(microphoneChoices(hidden, "a41f").options).toEqual([
+    systemDefault,
+    { value: "a41f", label: "Saved microphone" },
+  ]);
+});
+
 test("adds nothing for a saved microphone that is connected", () => {
   expect(microphoneChoices([studio, headset], "9c07").options).toEqual([
     systemDefault,

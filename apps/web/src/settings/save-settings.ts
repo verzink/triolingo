@@ -7,18 +7,26 @@ const mutationKey = ["settings"];
 
 export function useSaveSettings(): { save: (patch: Partial<Settings>) => void; failed: boolean } {
   const queryClient = useQueryClient();
+  const isLastSave = () => queryClient.isMutating({ mutationKey }) === 1;
   const { mutate, isError } = useMutation({
     mutationKey,
     mutationFn: saveSettings,
     onMutate: async (patch) => {
       await queryClient.cancelQueries({ queryKey: settingsQuery.queryKey });
+      const previous = queryClient.getQueryData(settingsQuery.queryKey);
       queryClient.setQueryData(
         settingsQuery.queryKey,
         (settings) => settings && { ...settings, ...patch },
       );
+      return previous;
+    },
+    onError: (_error, _patch, previous) => {
+      if (isLastSave()) {
+        queryClient.setQueryData(settingsQuery.queryKey, previous);
+      }
     },
     onSettled: () => {
-      if (queryClient.isMutating({ mutationKey }) === 1) {
+      if (isLastSave()) {
         void queryClient.invalidateQueries({ queryKey: settingsQuery.queryKey });
       }
     },

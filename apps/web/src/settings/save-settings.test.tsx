@@ -121,3 +121,27 @@ test("goes back to the saved settings when a save fails and reports it until the
   expect(result.current.failed).toBe(false);
   expect(result.current.settings).toEqual({ ...saved, subtitles: false });
 });
+
+test("goes back to the saved settings as soon as a save fails, even when they can't be fetched again", async () => {
+  const { result, server } = await renderSaveSettings();
+
+  act(() => result.current.save({ theme: "dark" }));
+  await server.answer("PATCH", 500);
+  expect(result.current.settings).toEqual(saved);
+
+  await server.answer("GET", 500);
+  expect(result.current.settings).toEqual(saved);
+});
+
+test("keeps a later change on screen when an earlier one fails to save", async () => {
+  const { result, server } = await renderSaveSettings();
+
+  act(() => result.current.save({ theme: "dark" }));
+  act(() => result.current.save({ subtitles: false }));
+  await server.answer("PATCH", 500);
+  expect(result.current.settings?.subtitles).toBe(false);
+
+  await server.answer("PATCH");
+  await server.answer("GET");
+  expect(result.current.settings).toEqual({ ...saved, subtitles: false });
+});

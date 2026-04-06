@@ -92,6 +92,22 @@ test("opens the full report from the feedback card", async ({ page }) => {
   ).toHaveAttribute("aria-current", "page");
 });
 
+test("forgets the finished conversation once all practice data is deleted", async ({ page }) => {
+  await mockBackend(page, { settings: {}, analysis: ["done"] });
+  await startTalking(page);
+  await page.getByRole("button", { name: "End" }).click();
+  await expect(page.getByRole("region", { name: "Feedback" })).toContainText(sampleReport.summary);
+
+  await page.getByRole("link", { name: "Settings" }).click();
+  await page.getByRole("button", { name: "Delete all practice data" }).click();
+  await page.getByRole("button", { name: "Delete everything" }).click();
+  await expect(page.getByRole("status")).toHaveText("Your practice data has been deleted.");
+  await page.getByRole("link", { name: "Home" }).click();
+
+  await expect(page.getByRole("status")).toHaveText("Ready when you are");
+  await expect(page.getByRole("region", { name: "Feedback" })).toBeHidden();
+});
+
 test("blames the missing saved microphone, not the learner's silence", async ({ page }) => {
   await mockBackend(page, { settings: { microphoneId: "unplugged" }, kept: false });
   const settingsLoaded = page.waitForResponse("**/api/settings");

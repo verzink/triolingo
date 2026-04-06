@@ -159,6 +159,7 @@ export async function mockBackend(
     return route.fulfill({ status: 202, json: { status: "queued" } satisfies AnalysisState });
   });
   await page.route("**/api/sessions/*/report", (route) => route.fulfill({ json: sampleReport }));
+  await page.route("**/api/data", (route) => route.fulfill({ status: 204 }));
   await page.route(
     (url) => url.pathname === `/api/sessions/${sampleReport.sessionId}/audio`,
     async (route) => {

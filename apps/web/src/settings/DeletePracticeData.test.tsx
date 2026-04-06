@@ -5,6 +5,7 @@ import { defaultSettings } from "@triolingo/shared/settings";
 import { afterEach, expect, test, vi } from "vitest";
 import { reportQuery, settingsQuery } from "../api/queries";
 import { serve } from "../api/test-fetch";
+import { Conversation } from "../conversation/context";
 import { sampleReport } from "../report/test-report";
 import { DeletePracticeData } from "./DeletePracticeData";
 
@@ -21,7 +22,9 @@ afterEach(() => {
 function renderDeletePracticeData(client: QueryClient) {
   render(<DeletePracticeData />, {
     wrapper: ({ children }) => (
-      <QueryClientProvider client={client}>{children}</QueryClientProvider>
+      <QueryClientProvider client={client}>
+        <Conversation.Provider>{children}</Conversation.Provider>
+      </QueryClientProvider>
     ),
   });
 }

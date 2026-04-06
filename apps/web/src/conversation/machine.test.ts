@@ -382,6 +382,20 @@ test("without a recording 5 s after ending, the session goes back to idle with a
   expect(uploads).toEqual([]);
 });
 
+test("FORGET after the end goes back to idle without the last notice", async () => {
+  const { actor, status, context, doneSaving } = await startTalking();
+  actor.send({ type: "SPEAKER_FAILED" });
+  actor.send({ type: "RECORDING", recording });
+  await doneSaving();
+  expect(status()).toBe("ended");
+  expect(context().notice).toBe("speakerFailed");
+
+  actor.send({ type: "FORGET" });
+
+  expect(status()).toBe("idle");
+  expect(context().notice).toBeNull();
+});
+
 test("START after the end begins a new session from a fresh context", async () => {
   const { actor, listener, status, context, sessionCreated, doneSaving } = await startTalking();
   actor.send({ type: "TURN_ENDED", turn: order });

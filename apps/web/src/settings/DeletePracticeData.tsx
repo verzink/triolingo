@@ -3,6 +3,7 @@ import { Button } from "@base-ui/react/button";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useId, useState } from "react";
 import { deletePracticeData } from "../api/practice-data";
+import { Conversation } from "../conversation/context";
 import { outlineButton } from "../ui/outline-button";
 
 const filled =
@@ -11,12 +12,14 @@ const filled =
 export function DeletePracticeData() {
   const helpId = useId();
   const queryClient = useQueryClient();
+  const conversation = Conversation.useActorRef();
   const [open, setOpen] = useState(false);
   const deletion = useMutation({
     mutationFn: deletePracticeData,
     onSuccess: () => {
       setOpen(false);
       queryClient.removeQueries({ queryKey: ["sessions"] });
+      conversation.send({ type: "FORGET" });
     },
   });
 

@@ -59,7 +59,8 @@ type UserEvent =
   | { type: "END" }
   | { type: "HOLD" }
   | { type: "RELEASE" }
-  | { type: "RETRY" };
+  | { type: "RETRY" }
+  | { type: "FORGET" };
 
 type ConversationEvent = UserEvent | ListenerEvent | SpeakerEvent | PartnerReplyEvent;
 
@@ -473,7 +474,7 @@ export function createConversationMachine(actors: ConversationActors) {
       },
       ended: {
         tags: "ended",
-        on: { START: "preparing" },
+        on: { START: "preparing", FORGET: { target: "idle", actions: "clearNotice" } },
       },
     },
   });

@@ -1,5 +1,6 @@
 import { unfinishedStatuses } from "@triolingo/shared/analysis";
 import type { RefObject } from "react";
+import { outlineButton } from "../ui/outline-button";
 import type { Feedback } from "./feedback";
 
 type UnreadyFeedback = Exclude<Feedback, { state: "ready" }>;
@@ -33,7 +34,7 @@ export function FeedbackStatus({
       {"retry" in feedback && (
         <button
           type="button"
-          className="mt-3 rounded-md border border-line px-3 py-1 text-sm font-medium transition-colors hover:bg-canvas"
+          className={`mt-3 ${outlineButton}`}
           onClick={() => {
             region.current?.focus();
             feedback.retry();

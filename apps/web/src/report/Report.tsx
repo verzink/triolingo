@@ -1,16 +1,16 @@
 import { type LanguageCode, languages } from "@triolingo/shared/languages";
 import type { Report as ReportData } from "@triolingo/shared/report";
 import { ArrowRight, Play, Square } from "lucide-react";
-import { type ReactNode, useId } from "react";
 import { snippetUrl } from "../api/sessions";
+import { useClipPlayer } from "../audio/clip-player";
+import { Section } from "../ui/Section";
 import { speakingTime } from "./format";
 import { MetricTable } from "./MetricTable";
-import { useSnippetPlayer } from "./snippet-player";
 
 const dateTime = new Intl.DateTimeFormat("en-GB", { dateStyle: "long", timeStyle: "short" });
 
 export function Report({ report }: { report: ReportData }) {
-  const player = useSnippetPlayer();
+  const player = useClipPlayer();
   const details = [
     dateTime.format(report.startedAt),
     languages[report.practiceLanguage].name,
@@ -116,19 +116,6 @@ export function Report({ report }: { report: ReportData }) {
         </Section>
       )}
     </>
-  );
-}
-
-function Section({ title, children }: { title: string; children: ReactNode }) {
-  const headingId = useId();
-
-  return (
-    <section aria-labelledby={headingId} className="mt-10">
-      <h2 id={headingId} className="mb-3 text-lg font-semibold tracking-tight">
-        {title}
-      </h2>
-      {children}
-    </section>
   );
 }
 

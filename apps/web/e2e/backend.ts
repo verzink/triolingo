@@ -1,8 +1,10 @@
 import type { Page, WebSocketRoute } from "@playwright/test";
 import type { AnalysisState } from "@triolingo/shared/analysis";
+import { type LanguageCode, languageCodeSchema } from "@triolingo/shared/languages";
 import { type ReplyRequest, replyRequestSchema } from "@triolingo/shared/reply";
 import type { SessionStart } from "@triolingo/shared/session";
-import { defaultSettings, type Settings } from "@triolingo/shared/settings";
+import { defaultSettings, type Settings, settingsSchema } from "@triolingo/shared/settings";
+import type { Voice, VoiceGender } from "@triolingo/shared/voices";
 import { encodeWav, recordingSampleRate } from "@triolingo/shared/wav";
 import * as z from "zod";
 import { sampleReport } from "../src/report/test-report";
@@ -36,6 +38,29 @@ const auraCommandSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("Flush") }),
   z.object({ type: z.literal("Clear") }),
 ]);
+
+const settingsPatchSchema = z.record(z.string(), z.unknown());
+
+const sampleHost = "https://samples.test";
+
+function voice(id: string, name: string, accent: string, gender: VoiceGender): Voice {
+  return { id, name, accent, sampleUrl: `${sampleHost}/${id}.wav`, gender };
+}
+
+const voiceCatalog: Record<LanguageCode, Voice[]> = {
+  en: [
+    { ...voice("aura-2-draco-en", "Draco", "British", "masculine"), sampleUrl: null },
+    voice("aura-2-thalia-en", "Thalia", "American", "feminine"),
+  ],
+  es: [
+    voice("aura-2-diana-es", "Diana", "Peninsular", "feminine"),
+    voice("aura-2-javier-es", "Javier", "Mexican", "masculine"),
+  ],
+  fr: [voice("aura-2-agathe-fr", "Agathe", "French", "feminine")],
+  de: [voice("aura-2-aurelia-de", "Aurelia", "German", "feminine")],
+  it: [voice("aura-2-cinzia-it", "Cinzia", "Italian", "feminine")],
+  nl: [voice("aura-2-beatrix-nl", "Beatrix", "Dutch", "feminine")],
+};
 
 const quietFrame = Buffer.alloc(1920);
 const framesPerFlush = 25;
@@ -134,6 +159,7 @@ export async function mockBackend(
     return route.fulfill({ status: 202, json: { status: "queued" } satisfies AnalysisState });
   });
   await page.route("**/api/sessions/*/report", (route) => route.fulfill({ json: sampleReport }));
+  await page.route("**/api/data", (route) => route.fulfill({ status: 204 }));
   await page.route(
     (url) => url.pathname === `/api/sessions/${sampleReport.sessionId}/audio`,
     async (route) => {
@@ -185,6 +211,60 @@ export async function mockBackend(
       for (const message of turnMessages(text)) {
         flux.send(message);
       }
+    },
+  };
+}
+
+export async function mockSettings(page: Page, initial: Partial<Settings> = {}) {
+  let settings: Settings = { ...defaultSettings, ...initial };
+  let nextSaveFails = false;
+  const patches: Record<string, unknown>[] = [];
+  const dataRequests: string[] = [];
+  const samples: string[] = [];
+  const silence = encodeWav([new Int16Array(recordingSampleRate)], recordingSampleRate);
+
+  await page.route("**/api/**", (route) => route.abort());
+  await page.route("**/api/settings", (route) => {
+    const request = route.request();
+    if (request.method() === "GET") {
+      return route.fulfill({ json: settings });
+    }
+    const patch = settingsPatchSchema.parse(request.postDataJSON());
+    patches.push(patch);
+    if (nextSaveFails) {
+      nextSaveFails = false;
+      return route.fulfill({ status: 500, json: { error: "Something went wrong" } });
+    }
+    settings = settingsSchema.parse({ ...settings, ...patch });
+    return route.fulfill({ json: settings });
+  });
+  await page.route("**/api/data", (route) => {
+    dataRequests.push(route.request().method());
+    return route.fulfill({ status: 204 });
+  });
+  await page.route(
+    (url) => url.pathname === "/api/voices",
+    (route) => {
+      const language = languageCodeSchema.parse(
+        new URL(route.request().url()).searchParams.get("language"),
+      );
+      return route.fulfill({ json: voiceCatalog[language] });
+    },
+  );
+  await page.route(`${sampleHost}/**`, async (route) => {
+    samples.push(route.request().url());
+    return route.fulfill({
+      contentType: "audio/wav",
+      body: Buffer.from(await silence.arrayBuffer()),
+    });
+  });
+
+  return {
+    patches,
+    dataRequests,
+    samples,
+    failNextSave: () => {
+      nextSaveFails = true;
     },
   };
 }

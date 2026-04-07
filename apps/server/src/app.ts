@@ -10,6 +10,7 @@ import type { ConversationModel } from "./conversation/claude";
 import type { Database } from "./db/client";
 import { createDeepgramRelay } from "./deepgram-relay";
 import { localOnly } from "./local-only";
+import { deletePracticeData } from "./practice-data";
 import { sessionRoutes } from "./session-routes";
 import { readSettings, writeSettings } from "./settings";
 import { validate } from "./validate";
@@ -64,6 +65,10 @@ export function createApp(deps: AppDeps) {
         return context.json(settings);
       },
     )
+    .delete("/api/data", (context) => {
+      deletePracticeData(deps.db, deps.config.dataDir);
+      return context.body(null, 204);
+    })
     .get(
       "/api/voices",
       validator("query", (query) => validate(voicesQuerySchema, query)),

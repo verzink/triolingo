@@ -39,20 +39,28 @@ export const speakingLevelSchema = z.enum(["A2", "B1", "B2", "C1", "C2"]);
 
 export type SpeakingLevel = z.infer<typeof speakingLevelSchema>;
 
+export const textLimits = {
+  name: 60,
+  aboutMe: 1000,
+  nativeLanguage: 40,
+  context: 1000,
+  partnerName: 40,
+} as const;
+
 export const settingsSchema = z.object({
-  name: z.string().max(60).default(""),
-  aboutMe: z.string().max(1000).default(""),
-  nativeLanguage: z.string().max(40).default(""),
+  name: z.string().max(textLimits.name).default(""),
+  aboutMe: z.string().max(textLimits.aboutMe).default(""),
+  nativeLanguage: z.string().max(textLimits.nativeLanguage).default(""),
   level: z.enum(["auto", ...speakingLevelSchema.options]).default("auto"),
   goals: z
     .array(z.enum(["everyday", "work", "interviews", "travel", "exams"]))
     .refine((goals) => new Set(goals).size === goals.length, "Each goal can be picked only once")
     .default([]),
   practiceLanguage: languageCodeSchema.default("en"),
-  context: z.string().max(1000).default(""),
+  context: z.string().max(textLimits.context).default(""),
   sessionMinutes: z.literal([5, 10, 15, 20]).default(10),
   firstSpeaker: z.enum(["partner", "learner"]).default("partner"),
-  partnerName: z.string().trim().min(1).max(40).default("Alex"),
+  partnerName: z.string().trim().min(1).max(textLimits.partnerName).default("Alex"),
   voices: z.record(languageCodeSchema, z.string().trim().min(1)).default({
     en: "aura-2-thalia-en",
     es: "aura-2-diana-es",
@@ -71,7 +79,7 @@ export const settingsSchema = z.object({
   strictness: z.enum(["essentials", "everything"]).default("essentials"),
   pronunciationCheck: z.boolean().default(false),
   theme: z.enum(["system", "light", "dark"]).default("system"),
-  microphoneId: z.string().nullable().default(null),
+  microphoneId: z.string().min(1).nullable().default(null),
   subtitles: z.boolean().default(true),
   reduceMotion: z.boolean().default(false),
 });

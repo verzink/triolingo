@@ -54,8 +54,12 @@ export function wavSamples(bytes: Uint8Array): Int16Array {
   return new Int16Array(data.buffer, data.byteOffset, data.length / Int16Array.BYTES_PER_ELEMENT);
 }
 
+function audioDir(dataDir: string): string {
+  return join(dataDir, "audio");
+}
+
 export function recordingPath(dataDir: string, sessionId: string): string {
-  return join(dataDir, "audio", `${sessionId}.wav`);
+  return join(audioDir(dataDir), `${sessionId}.wav`);
 }
 
 export function saveRecording(dataDir: string, sessionId: string, bytes: Uint8Array): void {
@@ -66,6 +70,10 @@ export function saveRecording(dataDir: string, sessionId: string, bytes: Uint8Ar
 
 export function deleteRecording(dataDir: string, sessionId: string): void {
   rmSync(recordingPath(dataDir, sessionId), { force: true });
+}
+
+export function deleteRecordings(dataDir: string): void {
+  rmSync(audioDir(dataDir), { recursive: true, force: true });
 }
 
 export async function readSnippet(

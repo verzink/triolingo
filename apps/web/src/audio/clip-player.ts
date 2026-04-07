@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 
-export function useSnippetPlayer(): { playing: string | null; toggle: (src: string) => void } {
+export function useClipPlayer(): { playing: string | null; toggle: (src: string) => void } {
   const [playing, setPlaying] = useState<string | null>(null);
   const audio = useRef<HTMLAudioElement>(null);
 

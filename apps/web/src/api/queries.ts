@@ -4,14 +4,19 @@ import {
   analysisStateSchema,
   unfinishedStatuses,
 } from "@triolingo/shared/analysis";
+import type { LanguageCode } from "@triolingo/shared/languages";
 import { reportSchema } from "@triolingo/shared/report";
 import { settingsSchema } from "@triolingo/shared/settings";
+import { voiceSchema } from "@triolingo/shared/voices";
+import * as z from "zod";
 import { ApiError, fetchJson } from "./client";
 
 const defaultRetries = 3;
 const analysisPollInterval = 2_000;
 
 const unfinished: ReadonlySet<AnalysisState["status"]> = new Set(unfinishedStatuses);
+
+const voiceListSchema = z.array(voiceSchema);
 
 function retryUnlessMissing(failureCount: number, error: Error): boolean {
   return failureCount < defaultRetries && !(error instanceof ApiError && error.status === 404);
@@ -21,6 +26,15 @@ export const settingsQuery = queryOptions({
   queryKey: ["settings"],
   queryFn: ({ signal }) => fetchJson("/api/settings", settingsSchema, { signal }),
 });
+
+export function voicesQuery(language: LanguageCode) {
+  return queryOptions({
+    queryKey: ["voices", language],
+    queryFn: ({ signal }) =>
+      fetchJson(`/api/voices?language=${language}`, voiceListSchema, { signal }),
+    staleTime: Infinity,
+  });
+}
 
 export function analysisQuery(sessionId: string) {
   return queryOptions({

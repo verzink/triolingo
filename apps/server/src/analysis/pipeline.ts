@@ -1,5 +1,6 @@
 import type { LanguageCode } from "@triolingo/shared/languages";
 import type { MetricKey } from "@triolingo/shared/metrics";
+import type { PatternNote } from "@triolingo/shared/patterns";
 import type { Settings } from "@triolingo/shared/settings";
 import { asc, eq } from "drizzle-orm";
 import type { Database, Transaction } from "../db/client";
@@ -9,7 +10,7 @@ import { knownPatterns, recordPatterns } from "../learning/patterns";
 import { recordingPath, wavSamples } from "../recording";
 import { fluencyMetrics, per100Words } from "./fluency";
 import type { Reviewer } from "./review";
-import { type PatternNote, reviewInstructions, reviewMessage } from "./review-prompt";
+import { reviewInstructions, reviewMessage } from "./review-prompt";
 import type { Transcriber } from "./transcribe";
 import { dialogue } from "./transcript";
 import { assignWords, type LiveTurn, mergeLearnerRuns, type TurnWords } from "./turns";

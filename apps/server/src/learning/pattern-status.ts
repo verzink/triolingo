@@ -1,4 +1,4 @@
-export type PatternStatus = "new" | "recurring" | "improving" | "mastered";
+import type { PatternStatus } from "@triolingo/shared/patterns";
 
 type PatternHistory = {
   mistakeTimes: number[];

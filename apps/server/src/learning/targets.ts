@@ -1,9 +1,9 @@
 import type { LanguageCode } from "@triolingo/shared/languages";
+import type { PatternNote, PatternStatus } from "@triolingo/shared/patterns";
 import { and, eq, gt } from "drizzle-orm";
-import type { PatternNote } from "../analysis/review-prompt";
 import type { Database } from "../db/client";
 import * as schema from "../db/schema";
-import { type PatternStatus, patternStatus } from "./pattern-status";
+import { patternStatus } from "./pattern-status";
 
 type Candidate = {
   note: PatternNote;

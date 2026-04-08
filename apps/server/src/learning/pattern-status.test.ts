@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
-import { type PatternStatus, patternStatus } from "./pattern-status";
+import type { PatternStatus } from "@triolingo/shared/patterns";
+import { patternStatus } from "./pattern-status";
 
 type Conversation = "mistake" | "correct" | "both" | "neither";
 

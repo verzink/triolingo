@@ -1,8 +1,23 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { dayStreak, practiceCalendar, practiceTotals, splitByPeriod } from "./progress";
+import type { MetricKey } from "./metrics";
+import type { PatternStatus } from "./patterns";
+import {
+  availableMetrics,
+  dayStreak,
+  metricMeans,
+  metricSeries,
+  periodMistakes,
+  practiceCalendar,
+  practiceTotals,
+  splitByPeriod,
+} from "./progress";
 import type { Stats } from "./stats";
 
 type Conversation = Stats["conversations"][number];
+
+type Pattern = Stats["patterns"][number];
+
+type Hit = Pattern["hits"][number];
 
 const at = (date: number, hour = 12, minute = 0) => new Date(2026, 9, date, hour, minute).getTime();
 
@@ -27,6 +42,31 @@ function conversation(startedAt: number, fields: Partial<Conversation> = {}): Co
 
 function conversationsOn(...dates: number[]): Conversation[] {
   return dates.map((date) => conversation(at(date)));
+}
+
+const unmeasured: Record<MetricKey, number | null> = {
+  wpm: null,
+  mlr: null,
+  midClausePauses: null,
+  longPauses: null,
+  fillers: null,
+  errors: null,
+  mtld: null,
+  wordsPerTurn: null,
+  correctSounds: null,
+  unreducedVowels: null,
+};
+
+function analyzed(startedAt: number, metrics: Partial<Record<MetricKey, number>>): Conversation {
+  return conversation(startedAt, { analysis: "done", metrics: { ...unmeasured, ...metrics } });
+}
+
+function pattern(id: number, status: PatternStatus, hits: Hit[]): Pattern {
+  return { id, title: `Pattern ${id}`, rule: `Rule ${id}`, status, hits };
+}
+
+function hit(startedAt: number, count: number, examples: Hit["examples"] = []): Hit {
+  return { sessionId: crypto.randomUUID(), startedAt, count, examples };
 }
 
 describe("splitByPeriod", () => {
@@ -127,6 +167,129 @@ describe("practiceCalendar", () => {
       { day: at(23, 0), conversations: 0, speakingMs: 0 },
     ]);
     expect(weeks.flat().reduce((total, day) => total + day.conversations, 0)).toBe(3);
+  });
+});
+
+describe("availableMetrics", () => {
+  test("lists the metrics measured in at least one conversation, in their usual order", () => {
+    const conversations = [
+      analyzed(at(20), { mtld: 52, wpm: 110 }),
+      conversation(at(21)),
+      analyzed(at(22), { fillers: 2.5 }),
+    ];
+
+    expect(availableMetrics(conversations)).toEqual(["wpm", "fillers", "mtld"]);
+  });
+});
+
+describe("metricSeries", () => {
+  test("gives each conversation with a value a point, averaged with up to two points before it", () => {
+    const first = analyzed(at(18), { wpm: 100 });
+    const second = analyzed(at(20), { wpm: 110 });
+    const third = analyzed(at(22), { wpm: 120 });
+    const fourth = analyzed(at(23), { wpm: 130 });
+    const conversations = [
+      first,
+      conversation(at(19)),
+      second,
+      analyzed(at(21), { mlr: 5 }),
+      third,
+      fourth,
+    ];
+
+    expect(metricSeries(conversations, "wpm")).toEqual([
+      { sessionId: first.id, startedAt: at(18), value: 100, average: 100 },
+      { sessionId: second.id, startedAt: at(20), value: 110, average: 105 },
+      { sessionId: third.id, startedAt: at(22), value: 120, average: 110 },
+      { sessionId: fourth.id, startedAt: at(23), value: 130, average: 120 },
+    ]);
+  });
+});
+
+describe("metricMeans", () => {
+  const conversations = [
+    analyzed(at(1), { wpm: 70 }),
+    analyzed(at(12), { wpm: 90 }),
+    analyzed(at(16), { wpm: 100 }),
+    analyzed(at(18), { wpm: 110 }),
+    analyzed(at(23), { wpm: 130 }),
+  ];
+
+  test("averages the values of the points in each window", () => {
+    const points = metricSeries(conversations, "wpm");
+
+    expect(metricMeans(points, 7, now)).toEqual({ current: 120, previous: 95 });
+  });
+
+  test("gives null for a window without points", () => {
+    const points = metricSeries(conversations.slice(0, 3), "wpm");
+
+    expect(metricMeans(points, 7, now)).toEqual({ current: null, previous: 95 });
+  });
+
+  test("has no previous mean for all time", () => {
+    const points = metricSeries(conversations, "wpm");
+
+    expect(metricMeans(points, "all", now)).toEqual({ current: 100, previous: null });
+  });
+});
+
+describe("periodMistakes", () => {
+  const went = { quote: "I goed home", correction: "I went home" };
+  const saw = { quote: "I seen it", correction: "I saw it" };
+  const bought = { quote: "I buyed bread", correction: "I bought bread" };
+  const told = { quote: "She telled me", correction: "She told me" };
+
+  test("keeps the patterns with a mistake in the period and counts their mistakes in it and overall", () => {
+    const mistakes = periodMistakes(
+      [
+        pattern(1, "mastered", [hit(at(3), 1)]),
+        pattern(2, "recurring", [hit(at(5), 2), hit(at(18), 1), hit(at(22), 3)]),
+      ],
+      7,
+      now,
+    );
+
+    expect(mistakes).toMatchObject([
+      { id: 2, title: "Pattern 2", rule: "Rule 2", status: "recurring", inPeriod: 4, overall: 6 },
+    ]);
+  });
+
+  test("shows the newest three examples, newest first, each with its conversation", () => {
+    const tuesday = hit(at(20), 2, [went, saw]);
+    const thursday = hit(at(22), 2, [bought, told]);
+    const [mistake] = periodMistakes([pattern(1, "recurring", [tuesday, thursday])], 7, now);
+
+    expect(mistake?.examples).toEqual([
+      { sessionId: thursday.sessionId, ...told },
+      { sessionId: thursday.sessionId, ...bought },
+      { sessionId: tuesday.sessionId, ...saw },
+    ]);
+  });
+
+  test("takes no examples from before the period", () => {
+    const tuesday = hit(at(20), 1, [saw]);
+    const earlier = hit(at(12), 2, [went, told]);
+    const [mistake] = periodMistakes([pattern(1, "recurring", [earlier, tuesday])], 7, now);
+
+    expect(mistake?.examples).toEqual([{ sessionId: tuesday.sessionId, ...saw }]);
+  });
+
+  test("lists recurring mistakes first, then new, improving and mastered ones, the most frequent first", () => {
+    const mistakes = periodMistakes(
+      [
+        pattern(1, "mastered", [hit(at(18), 5)]),
+        pattern(2, "improving", [hit(at(19), 1)]),
+        pattern(3, "new", [hit(at(20), 3)]),
+        pattern(4, "recurring", [hit(at(21), 1)]),
+        pattern(5, "recurring", [hit(at(22), 2)]),
+        pattern(6, "new", [hit(at(23), 3)]),
+      ],
+      7,
+      now,
+    );
+
+    expect(mistakes.map(({ id }) => id)).toEqual([5, 4, 3, 6, 2, 1]);
   });
 });
 

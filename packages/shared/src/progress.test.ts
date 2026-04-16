@@ -148,6 +148,17 @@ describe("practiceCalendar", () => {
     expect(weeks.at(-1)?.at(-1)?.day).toBe(at(23, 0));
   });
 
+  test("closes a full week on Sunday and starts a new one on Monday", () => {
+    const sunday = practiceCalendar([], at(25));
+    const monday = practiceCalendar([], at(26));
+
+    expect(sunday).toHaveLength(12);
+    expect(sunday.at(-1)?.map(({ day }) => day)).toEqual(
+      [19, 20, 21, 22, 23, 24, 25].map((date) => at(date, 0)),
+    );
+    expect(monday.at(-1)?.map(({ day }) => day)).toEqual([at(26, 0)]);
+  });
+
   test("counts the conversations and sums the speaking time of each day", () => {
     const weeks = practiceCalendar(
       [

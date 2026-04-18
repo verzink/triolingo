@@ -8,7 +8,9 @@ export type Period = (typeof periods)[number];
 
 type Conversation = Stats["conversations"][number];
 
-type Hit = Stats["patterns"][number]["hits"][number];
+type Pattern = Stats["patterns"][number];
+
+type Hit = Pattern["hits"][number];
 
 type Windows<T> = { current: T[]; previous: T[] | null };
 
@@ -18,11 +20,7 @@ type CalendarDay = { day: number; conversations: number; speakingMs: number };
 
 type MetricPoint = { sessionId: string; startedAt: number; value: number; average: number };
 
-type PeriodMistake = {
-  id: number;
-  title: string;
-  rule: string;
-  status: PatternStatus;
+type PeriodMistake = Omit<Pattern, "hits"> & {
   inPeriod: number;
   overall: number;
   examples: { sessionId: string; quote: string; correction: string }[];
@@ -168,17 +166,14 @@ export function periodMistakes(
   now: number,
 ): PeriodMistake[] {
   return patterns
-    .flatMap(({ id, title, rule, status, hits }) => {
+    .flatMap(({ hits, ...pattern }) => {
       const { current } = splitByPeriod(hits, period, now);
       if (current.length === 0) {
         return [];
       }
       return [
         {
-          id,
-          title,
-          rule,
-          status,
+          ...pattern,
           inPeriod: mistakeCount(current),
           overall: mistakeCount(hits),
           examples: newestExamples(current),

@@ -1,9 +1,8 @@
 import { languages } from "@triolingo/shared/languages";
+import type { PatternNote } from "@triolingo/shared/patterns";
 import { explanationLanguages, type Settings } from "@triolingo/shared/settings";
 import { bulletList, cleanLine, cleanText } from "../prompt-text";
 import { longPauseMs } from "./fluency";
-
-export type PatternNote = { id: number; title: string; rule: string };
 
 export type ReviewMaterial = {
   settings: Settings;

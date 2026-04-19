@@ -1,12 +1,12 @@
 import { analysisStatuses } from "@triolingo/shared/analysis";
 import type { LanguageCode } from "@triolingo/shared/languages";
 import type { MetricKey } from "@triolingo/shared/metrics";
+import type { PatternNote } from "@triolingo/shared/patterns";
 import { type Review, mistakeCategories } from "@triolingo/shared/review";
 import { sessionStatuses, speakers, turnTriggers } from "@triolingo/shared/session";
 import type { Settings } from "@triolingo/shared/settings";
 import { sql } from "drizzle-orm";
 import { check, index, integer, primaryKey, sqliteTable, text } from "drizzle-orm/sqlite-core";
-import type { PatternNote } from "../analysis/review-prompt";
 import type { Word } from "../analysis/words";
 
 export const settings = sqliteTable(

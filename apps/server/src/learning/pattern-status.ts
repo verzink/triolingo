@@ -1,6 +1,6 @@
-export type PatternStatus = "new" | "recurring" | "improving" | "mastered";
+import type { PatternStatus } from "@triolingo/shared/patterns";
 
-type PatternHistory = {
+type PatternTimeline = {
   mistakeTimes: number[];
   correctUseTimes: number[];
   analyzedTimes: number[];
@@ -12,21 +12,21 @@ const masteredCorrectUseConversations = 2;
 
 const masteredAnalyzedConversations = 3;
 
-export function patternStatus(history: PatternHistory): PatternStatus {
-  const latestMistake = Math.max(...history.mistakeTimes);
+export function patternStatus(timeline: PatternTimeline): PatternStatus {
+  const latestMistake = Math.max(...timeline.mistakeTimes);
   const countAfterLatestMistake = (times: number[]) =>
     times.filter((time) => time > latestMistake).length;
-  const correctUseConversations = countAfterLatestMistake(history.correctUseTimes);
+  const correctUseConversations = countAfterLatestMistake(timeline.correctUseTimes);
   if (
     correctUseConversations >= masteredCorrectUseConversations &&
-    countAfterLatestMistake(history.analyzedTimes) >= masteredAnalyzedConversations
+    countAfterLatestMistake(timeline.analyzedTimes) >= masteredAnalyzedConversations
   ) {
     return "mastered";
   }
   if (correctUseConversations > 0) {
     return "improving";
   }
-  if (history.mistakeTimes.length >= recurringMistakeConversations) {
+  if (timeline.mistakeTimes.length >= recurringMistakeConversations) {
     return "recurring";
   }
   return "new";

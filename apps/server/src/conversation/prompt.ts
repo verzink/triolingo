@@ -1,7 +1,7 @@
 import { languages } from "@triolingo/shared/languages";
+import type { PatternNote } from "@triolingo/shared/patterns";
 import type { Settings, SpeakingLevel } from "@triolingo/shared/settings";
 import type { VoiceGender } from "@triolingo/shared/voices";
-import type { PatternNote } from "../analysis/review-prompt";
 import { bulletList, cleanLine, cleanText } from "../prompt-text";
 
 export type PartnerMaterial = {

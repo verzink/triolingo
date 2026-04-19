@@ -13,6 +13,7 @@ import { localOnly } from "./local-only";
 import { deletePracticeData } from "./practice-data";
 import { sessionRoutes } from "./session-routes";
 import { readSettings, writeSettings } from "./settings";
+import { readStats, statsQuerySchema } from "./stats";
 import { validate } from "./validate";
 import { type VoiceCatalog, voicesQuerySchema } from "./voices";
 
@@ -69,6 +70,14 @@ export function createApp(deps: AppDeps) {
       deletePracticeData(deps.db, deps.config.dataDir);
       return context.body(null, 204);
     })
+    .get(
+      "/api/stats",
+      validator("query", (query) => validate(statsQuerySchema, query)),
+      (context) => {
+        const { language } = context.req.valid("query");
+        return context.json(readStats(deps.db, language));
+      },
+    )
     .get(
       "/api/voices",
       validator("query", (query) => validate(voicesQuerySchema, query)),

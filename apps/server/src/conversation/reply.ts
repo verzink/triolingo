@@ -1,3 +1,4 @@
+import type { PatternNote } from "@triolingo/shared/patterns";
 import type { ReplyEvent, ReplyRequest } from "@triolingo/shared/reply";
 import type { Turn } from "@triolingo/shared/session";
 import type { Settings } from "@triolingo/shared/settings";
@@ -5,7 +6,6 @@ import type { Voice, VoiceGender } from "@triolingo/shared/voices";
 import { asc, eq } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
 import type { SSEStreamingApi } from "hono/streaming";
-import type { PatternNote } from "../analysis/review-prompt";
 import type { AppDeps } from "../app";
 import type { Database } from "../db/client";
 import * as schema from "../db/schema";

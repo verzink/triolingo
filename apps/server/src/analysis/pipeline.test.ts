@@ -1,4 +1,5 @@
 import { expect, mock, test } from "bun:test";
+import type { PatternNote } from "@triolingo/shared/patterns";
 import type { Review } from "@triolingo/shared/review";
 import { type Settings, defaultSettings } from "@triolingo/shared/settings";
 import { encodeWav, recordingSampleRate } from "@triolingo/shared/wav";
@@ -12,7 +13,7 @@ import { writeSettings } from "../settings";
 import { temporaryDataDir } from "../test-app";
 import { analyzeSession } from "./pipeline";
 import { findAnalysis, queueAnalysis } from "./queue";
-import { type PatternNote, reviewInstructions, reviewMessage } from "./review-prompt";
+import { reviewInstructions, reviewMessage } from "./review-prompt";
 import { sampleReview } from "./test-review";
 import { speech, word } from "./test-speech";
 import type { Word } from "./words";

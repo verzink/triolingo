@@ -2,11 +2,14 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { type LanguageCode, languages } from "@triolingo/shared/languages";
 import type { Period } from "@triolingo/shared/progress";
+import { useState } from "react";
 import { statsQuery } from "../api/queries";
+import { ConversationHistory } from "./ConversationHistory";
 import { LoadStatus } from "./LoadStatus";
 import { StatsFilters } from "./StatsFilters";
 
 export function StatsView({ language, period }: { language: LanguageCode; period: Period }) {
+  const [now] = useState(Date.now);
   const {
     data: stats,
     isError,
@@ -30,7 +33,14 @@ export function StatsView({ language, period }: { language: LanguageCode; period
             </Link>
             .
           </p>
-        ) : null}
+        ) : (
+          <ConversationHistory
+            key={`${language} ${period}`}
+            conversations={stats.conversations}
+            period={period}
+            now={now}
+          />
+        )}
       </div>
     </>
   );

@@ -300,6 +300,10 @@ export async function mockStats(
         : route.fulfill({ json: stats[language] ?? noStats });
     },
   );
+  await page.route("**/api/sessions/*/analysis", (route) =>
+    route.fulfill({ json: { status: "done" } satisfies AnalysisState }),
+  );
+  await page.route("**/api/sessions/*/report", (route) => route.fulfill({ json: sampleReport }));
 
   return { statsRequests };
 }

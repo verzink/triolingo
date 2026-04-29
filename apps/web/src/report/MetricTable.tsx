@@ -2,6 +2,7 @@ import { languages } from "@triolingo/shared/languages";
 import { type MetricDefinition, metrics, trendOf } from "@triolingo/shared/metrics";
 import { baselineDays, type Report } from "@triolingo/shared/report";
 import { ArrowDown, ArrowUp, Minus } from "lucide-react";
+import { Dash } from "../ui/Dash";
 
 const numberFormat = new Intl.NumberFormat("en-GB", { maximumFractionDigits: 1 });
 
@@ -106,16 +107,5 @@ function Change({
       <Icon aria-hidden className="mt-1 size-4 shrink-0" />
       {trendWords[trend]}
     </span>
-  );
-}
-
-function Dash({ label }: { label: string }) {
-  return (
-    <>
-      <span aria-hidden className="text-muted">
-        –
-      </span>
-      <span className="sr-only">{label}</span>
-    </>
   );
 }

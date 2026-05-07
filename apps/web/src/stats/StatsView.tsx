@@ -5,6 +5,7 @@ import type { Period } from "@triolingo/shared/progress";
 import { useState } from "react";
 import { statsQuery } from "../api/queries";
 import { ConversationHistory } from "./ConversationHistory";
+import { KpiTiles } from "./KpiTiles";
 import { LoadStatus } from "./LoadStatus";
 import { StatsFilters } from "./StatsFilters";
 
@@ -34,12 +35,15 @@ export function StatsView({ language, period }: { language: LanguageCode; period
             .
           </p>
         ) : (
-          <ConversationHistory
-            key={`${language} ${period}`}
-            conversations={stats.conversations}
-            period={period}
-            now={now}
-          />
+          <>
+            <KpiTiles conversations={stats.conversations} period={period} now={now} />
+            <ConversationHistory
+              key={`${language} ${period}`}
+              conversations={stats.conversations}
+              period={period}
+              now={now}
+            />
+          </>
         )}
       </div>
     </>

@@ -10,7 +10,7 @@ import type { Stats } from "@triolingo/shared/stats";
 
 type Change = { direction: "up" | "down" | "same"; text: string };
 
-type Kpi = {
+export type Kpi = {
   label: string;
   value: number | null;
   unit: string | null;

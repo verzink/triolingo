@@ -2,9 +2,14 @@ import { expect, type Page, test } from "@playwright/test";
 import { sampleStats, statsNow } from "../src/stats/test-stats";
 import { mockStats } from "./backend";
 
-test.use({ timezoneId: Intl.DateTimeFormat().resolvedOptions().timeZone });
+test.use({
+  timezoneId: Intl.DateTimeFormat().resolvedOptions().timeZone,
+  reducedMotion: "reduce",
+});
 
 const afterRetries = { timeout: 15_000 };
+
+const hourMs = 3_600_000;
 
 async function openStats(page: Page, path = "/stats") {
   await page.clock.setFixedTime(statsNow);
@@ -17,6 +22,10 @@ function languageFilter(page: Page) {
 
 function conversations(page: Page) {
   return page.getByRole("region", { name: "Conversations" });
+}
+
+function tiles(page: Page) {
+  return page.locator("dl");
 }
 
 test("shows the last 30 days in the practice language by default", async ({ page }) => {
@@ -130,4 +139,97 @@ test("opens the report of a conversation from the history", async ({ page }) => 
 
   await expect(page).toHaveURL("/stats/sessions/00000000-0000-4000-8000-000000000013");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Feedback");
+});
+
+test("shows the headline numbers of the last 30 days against the 30 days before", async ({
+  page,
+}) => {
+  await mockStats(page, { stats: { en: sampleStats } });
+  await openStats(page);
+
+  await expect(tiles(page)).toMatchAriaSnapshot(`
+    - /children: equal
+    - term: Conversations
+    - definition: "8"
+    - definition: Up from 4 in the previous 30 days
+    - term: Minutes spoken
+    - definition: "30"
+    - definition: Up from 11 in the previous 30 days
+    - term: Day streak
+    - definition: "3"
+    - term: Average pace
+    - definition: 111 words/min
+    - definition: Up from 99 in the previous 30 days
+  `);
+});
+
+test("updates the headline numbers for another period", async ({ page }) => {
+  await mockStats(page, { stats: { en: sampleStats } });
+  await openStats(page);
+
+  await page.getByText("7 days", { exact: true }).click();
+  await expect(tiles(page)).toMatchAriaSnapshot(`
+    - /children: equal
+    - term: Conversations
+    - definition: "3"
+    - definition: Same as the previous 7 days
+    - term: Minutes spoken
+    - definition: "12"
+    - definition: Up from 10 in the previous 7 days
+    - term: Day streak
+    - definition: "3"
+    - term: Average pace
+    - definition: 119 words/min
+    - definition: Up from 110 in the previous 7 days
+  `);
+
+  await page.getByText("All time", { exact: true }).click();
+  await expect(tiles(page)).toMatchAriaSnapshot(`
+    - /children: equal
+    - term: Conversations
+    - definition: "14"
+    - term: Minutes spoken
+    - definition: "47"
+    - term: Day streak
+    - definition: "3"
+    - term: Average pace
+    - definition: 104 words/min
+  `);
+});
+
+test("counts a conversation whose feedback failed and leaves the pace unmeasured", async ({
+  page,
+}) => {
+  await mockStats(page, {
+    stats: {
+      es: {
+        conversations: [
+          {
+            id: "00000000-0000-4000-8000-000000000101",
+            startedAt: statsNow - hourMs,
+            topic: "",
+            analysis: "failed",
+            speakingMs: null,
+            metrics: null,
+          },
+        ],
+        patterns: [],
+      },
+    },
+  });
+  await openStats(page, "/stats?language=es");
+
+  await expect(tiles(page)).toMatchAriaSnapshot(`
+    - /children: equal
+    - term: Conversations
+    - definition: "1"
+    - definition: Up from 0 in the previous 30 days
+    - term: Minutes spoken
+    - definition: "0"
+    - definition: Same as the previous 30 days
+    - term: Day streak
+    - definition: "1"
+    - term: Average pace
+    - definition: not measured yet
+  `);
 });

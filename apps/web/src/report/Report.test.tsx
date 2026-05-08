@@ -155,7 +155,7 @@ test("sets this conversation's numbers against the 14-day averages", () => {
   expect(screen.queryByRole("table", { name: caption })).not.toBeNull();
   const headers = screen.getAllByRole("columnheader").map((header) => header.textContent);
   expect(headers).toEqual(["Measure", "This time", "14-day average", "Change"]);
-  expect(cellsOf(/Speaking pace/)).toEqual(["112.4", "104.9", "better"]);
+  expect(cellsOf(/Speaking pace/)).toEqual(["112", "105", "better"]);
   expect(cellsOf(/Mistakes/)).toEqual(["3.1", "4.6", "better"]);
   const sounds = within(screen.getByRole("row", { name: /Correct sounds/ }));
   expect(sounds.queryByText("87.5")).not.toBeNull();
@@ -179,7 +179,7 @@ test("says when a number got worse or stayed about the same", () => {
 
   const caption = "Averages come from 1 English conversation in the 14 days before this one.";
   expect(screen.queryByRole("table", { name: caption })).not.toBeNull();
-  expect(cellsOf(/Speaking pace/)).toEqual(["108", "104.9", "about the same"]);
+  expect(cellsOf(/Speaking pace/)).toEqual(["108", "105", "about the same"]);
   expect(cellsOf(/Mistakes/)).toEqual(["5.2", "4.6", "worse"]);
 });
 
@@ -199,5 +199,5 @@ test("drops the average and change columns when there is nothing to compare with
   expect(screen.queryByRole("table", { name: caption })).not.toBeNull();
   const headers = screen.getAllByRole("columnheader").map((header) => header.textContent);
   expect(headers).toEqual(["Measure", "This time"]);
-  expect(cellsOf(/Speaking pace/)).toEqual(["112.4"]);
+  expect(cellsOf(/Speaking pace/)).toEqual(["112"]);
 });

@@ -3,8 +3,7 @@ import { type MetricDefinition, metrics, trendOf } from "@triolingo/shared/metri
 import { baselineDays, type Report } from "@triolingo/shared/report";
 import { ArrowDown, ArrowUp, Minus } from "lucide-react";
 import { Dash } from "../ui/Dash";
-
-const numberFormat = new Intl.NumberFormat("en-GB", { maximumFractionDigits: 1 });
+import { metricValue } from "./format";
 
 const trendWords = { better: "better", worse: "worse", same: "about the same" } as const;
 
@@ -72,11 +71,11 @@ function MetricRow({
         {metric.label}
         <span className="block text-sm text-muted">{metric.unit}</span>
       </th>
-      <td className="py-3 pl-3 text-right tabular-nums">{numberFormat.format(value)}</td>
+      <td className="py-3 pl-3 text-right tabular-nums">{metricValue(value, metric)}</td>
       {compared && (
         <>
           <td className="py-3 pl-3 text-right tabular-nums">
-            {baseline === null ? <Dash label="no average yet" /> : numberFormat.format(baseline)}
+            {baseline === null ? <Dash label="no average yet" /> : metricValue(baseline, metric)}
           </td>
           <td className="py-3 pl-3">
             <Change metric={metric} value={value} baseline={baseline} />

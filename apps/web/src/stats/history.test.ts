@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { conversationTopic, feedbackNote } from "./history";
+import { conversationTime, conversationTopic, feedbackNote } from "./history";
 
 const eightyCharacters =
   "Talking about the weekend with a friend who has just moved to a new flat in town";
@@ -28,4 +28,8 @@ test.each([
   ["done", null],
 ] as const)("a conversation with the analysis %j notes %j", (analysis, note) => {
   expect(feedbackNote(analysis)).toBe(note);
+});
+
+test("names a conversation by its weekday, date and start time", () => {
+  expect(conversationTime(new Date(2026, 9, 23, 9, 30).getTime())).toBe("Fri 23 Oct, 09:30");
 });

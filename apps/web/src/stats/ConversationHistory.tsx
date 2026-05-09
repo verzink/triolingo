@@ -6,20 +6,12 @@ import { flushSync } from "react-dom";
 import { speakingTime } from "../report/format";
 import { outlineButton } from "../ui/outline-button";
 import { Section } from "../ui/Section";
-import { conversationTopic, feedbackNote } from "./history";
+import { conversationTime, conversationTopic, feedbackNote } from "./history";
 import { periodPhrases } from "./period";
 
 type Conversation = Stats["conversations"][number];
 
 const batchSize = 10;
-
-const startTime = new Intl.DateTimeFormat("en-GB", {
-  weekday: "short",
-  day: "numeric",
-  month: "short",
-  hour: "2-digit",
-  minute: "2-digit",
-});
 
 export function ConversationHistory({
   conversations,
@@ -76,7 +68,7 @@ function HistoryItem({ conversation }: { conversation: Conversation }) {
         params={{ sessionId: id }}
         className="rounded-sm font-medium text-muted underline underline-offset-4 transition-colors hover:text-ink"
       >
-        {startTime.format(startedAt)}
+        {conversationTime(startedAt)}
       </Link>
       <p className="text-muted">{conversationTopic(topic)}</p>
       {details.length > 0 && <p className="text-sm text-muted">{details.join(" · ")}</p>}

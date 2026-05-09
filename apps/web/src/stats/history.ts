@@ -7,6 +7,18 @@ const lastPartialWord = /\s+\S*$/;
 
 const unfinished: ReadonlySet<AnalysisState["status"]> = new Set(unfinishedStatuses);
 
+const startTime = new Intl.DateTimeFormat("en-GB", {
+  weekday: "short",
+  day: "numeric",
+  month: "short",
+  hour: "2-digit",
+  minute: "2-digit",
+});
+
+export function conversationTime(startedAt: number): string {
+  return startTime.format(startedAt);
+}
+
 export function conversationTopic(topic: string): string {
   const [firstLine = ""] = topic.split("\n", 1);
   const line = firstLine.trim();

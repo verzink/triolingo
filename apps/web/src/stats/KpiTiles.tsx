@@ -1,11 +1,9 @@
 import type { Period } from "@triolingo/shared/progress";
 import type { Stats } from "@triolingo/shared/stats";
-import { ArrowDown, ArrowUp, Minus } from "lucide-react";
 import { Dash } from "../ui/Dash";
+import { ChangeIcon } from "./ChangeIcon";
 import { CountUp } from "./CountUp";
 import { type Kpi, kpis } from "./kpis";
-
-const changeIcons = { up: ArrowUp, down: ArrowDown, same: Minus };
 
 export function KpiTiles({
   conversations,
@@ -52,11 +50,9 @@ function Tile({ label, value, unit, change }: Kpi) {
 }
 
 function Change({ direction, text }: NonNullable<Kpi["change"]>) {
-  const Icon = changeIcons[direction];
-
   return (
     <dd className="mt-1 flex gap-1.5 text-sm text-pretty text-muted">
-      <Icon aria-hidden className="mt-0.5 size-4 shrink-0" />
+      <ChangeIcon direction={direction} />
       {text}
     </dd>
   );

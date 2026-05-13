@@ -18,7 +18,7 @@ type Total = { current: number; previous: number | null };
 
 type CalendarDay = { day: number; conversations: number; speakingMs: number };
 
-type MetricPoint = { sessionId: string; startedAt: number; value: number; average: number };
+export type MetricPoint = { sessionId: string; startedAt: number; value: number; average: number };
 
 type PeriodMistake = Omit<Pattern, "hits"> & {
   inPeriod: number;
@@ -38,7 +38,7 @@ const examplesPerMistake = 3;
 
 const statusOrder: PatternStatus[] = ["recurring", "new", "improving", "mastered"];
 
-function dayStart(time: number, daysBefore: number): number {
+export function dayStart(time: number, daysBefore: number): number {
   const date = new Date(time);
   return new Date(date.getFullYear(), date.getMonth(), date.getDate() - daysBefore).getTime();
 }

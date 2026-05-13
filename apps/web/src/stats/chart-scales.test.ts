@@ -1,0 +1,54 @@
+import { metricSeries, splitByPeriod } from "@triolingo/shared/progress";
+import { expect, test } from "vitest";
+import { chartScales } from "./chart-scales";
+import { sampleStats, statsNow } from "./test-stats";
+
+const width = 640;
+
+const pace = metricSeries(sampleStats.conversations, "wpm");
+
+const lastThirtyDays = splitByPeriod(pace, 30, statsNow).current;
+
+const august = (date: number) => new Date(2026, 7, date);
+
+const september = (date: number) => new Date(2026, 8, date);
+
+const october = (date: number) => new Date(2026, 9, date);
+
+test("spans the 30 days up to the end of today with a tick each Sunday", () => {
+  const { x, xTicks } = chartScales(lastThirtyDays, 30, statsNow, width);
+
+  expect(x.domain()).toEqual([september(24), october(24)]);
+  expect(xTicks).toEqual([september(27), october(4), october(11), october(18)]);
+});
+
+test("leaves tomorrow off the time axis", () => {
+  const saturday = new Date(2026, 9, 24, 12).getTime();
+
+  expect(chartScales(pace, 7, saturday, width).xTicks).toEqual([
+    october(19),
+    october(21),
+    october(23),
+  ]);
+});
+
+test("starts all time on the day of the first conversation", () => {
+  expect(chartScales(pace, "all", statsNow, width).x.domain()[0]).toEqual(august(4));
+});
+
+test("rounds the pace out to whole steps", () => {
+  expect(chartScales(lastThirtyDays, 30, statsNow, width).y.domain()).toEqual([100, 125]);
+});
+
+test("gives a single conversation this morning a week and some room around its value", () => {
+  const point = {
+    sessionId: "00000000-0000-4000-8000-000000000101",
+    startedAt: new Date(2026, 9, 23, 9, 30).getTime(),
+    value: 5,
+    average: 5,
+  };
+  const { x, y } = chartScales([point], "all", statsNow, width);
+
+  expect(x.domain()[0]).toEqual(october(17));
+  expect(y.domain()).toEqual([4, 6]);
+});

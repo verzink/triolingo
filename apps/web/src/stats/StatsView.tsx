@@ -1,15 +1,25 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { type LanguageCode, languages } from "@triolingo/shared/languages";
+import type { MetricKey } from "@triolingo/shared/metrics";
 import type { Period } from "@triolingo/shared/progress";
 import { useState } from "react";
 import { statsQuery } from "../api/queries";
 import { ConversationHistory } from "./ConversationHistory";
 import { KpiTiles } from "./KpiTiles";
 import { LoadStatus } from "./LoadStatus";
+import { ProgressSection } from "./ProgressSection";
 import { StatsFilters } from "./StatsFilters";
 
-export function StatsView({ language, period }: { language: LanguageCode; period: Period }) {
+export function StatsView({
+  language,
+  period,
+  metric,
+}: {
+  language: LanguageCode;
+  period: Period;
+  metric: MetricKey | undefined;
+}) {
   const [now] = useState(Date.now);
   const {
     data: stats,
@@ -37,6 +47,12 @@ export function StatsView({ language, period }: { language: LanguageCode; period
         ) : (
           <>
             <KpiTiles conversations={stats.conversations} period={period} now={now} />
+            <ProgressSection
+              conversations={stats.conversations}
+              period={period}
+              now={now}
+              metric={metric}
+            />
             <ConversationHistory
               key={`${language} ${period}`}
               conversations={stats.conversations}

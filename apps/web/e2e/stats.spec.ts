@@ -1,4 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
+import { metrics } from "@triolingo/shared/metrics";
+import type { Stats } from "@triolingo/shared/stats";
 import { sampleStats, statsNow } from "../src/stats/test-stats";
 import { mockStats } from "./backend";
 
@@ -10,6 +12,20 @@ test.use({
 const afterRetries = { timeout: 15_000 };
 
 const hourMs = 3_600_000;
+
+const oneFailedConversation: Stats = {
+  conversations: [
+    {
+      id: "00000000-0000-4000-8000-000000000101",
+      startedAt: statsNow - hourMs,
+      topic: "",
+      analysis: "failed",
+      speakingMs: null,
+      metrics: null,
+    },
+  ],
+  patterns: [],
+};
 
 async function openStats(page: Page, path = "/stats") {
   await page.clock.setFixedTime(statsNow);
@@ -26,6 +42,14 @@ function conversations(page: Page) {
 
 function tiles(page: Page) {
   return page.locator("dl");
+}
+
+function progress(page: Page) {
+  return page.getByRole("region", { name: "Progress" });
+}
+
+function measurePicker(page: Page) {
+  return progress(page).getByRole("combobox", { name: "Measure" });
 }
 
 test("shows the last 30 days in the practice language by default", async ({ page }) => {
@@ -200,23 +224,7 @@ test("updates the headline numbers for another period", async ({ page }) => {
 test("counts a conversation whose feedback failed and leaves the pace unmeasured", async ({
   page,
 }) => {
-  await mockStats(page, {
-    stats: {
-      es: {
-        conversations: [
-          {
-            id: "00000000-0000-4000-8000-000000000101",
-            startedAt: statsNow - hourMs,
-            topic: "",
-            analysis: "failed",
-            speakingMs: null,
-            metrics: null,
-          },
-        ],
-        patterns: [],
-      },
-    },
-  });
+  await mockStats(page, { stats: { es: oneFailedConversation } });
   await openStats(page, "/stats?language=es");
 
   await expect(tiles(page)).toMatchAriaSnapshot(`
@@ -232,4 +240,92 @@ test("counts a conversation whose feedback failed and leaves the pace unmeasured
     - term: Average pace
     - definition: not measured yet
   `);
+});
+
+test("shows the progress of the speaking pace over the last 30 days", async ({ page }) => {
+  await mockStats(page, { stats: { en: sampleStats } });
+  await openStats(page);
+
+  await expect(measurePicker(page)).toHaveValue("wpm");
+  await expect(measurePicker(page)).toHaveAccessibleDescription(metrics.wpm.hint);
+  await expect(progress(page)).toContainText("On average 111 words/min in the last 30 days");
+  await expect(progress(page)).toContainText("Better than the previous 30 days (99 words/min)");
+  await expect(progress(page).locator("svg circle")).toHaveCount(6);
+});
+
+test("switches to another measure and keeps it in the URL", async ({ page }) => {
+  await mockStats(page, { stats: { en: sampleStats } });
+  await openStats(page);
+
+  await measurePicker(page).selectOption({ label: "Mistakes" });
+
+  await expect(page).toHaveURL("/stats?metric=errors");
+  await expect(progress(page)).toContainText("On average 3.9 per 100 words in the last 30 days");
+  await expect(progress(page)).toContainText(
+    "Better than the previous 30 days (5.4 per 100 words)",
+  );
+});
+
+for (const metric of ["correctSounds", "nonsense"]) {
+  test(`falls back to the speaking pace for ?metric=${metric}`, async ({ page }) => {
+    await mockStats(page, { stats: { en: sampleStats } });
+    await openStats(page, `/stats?metric=${metric}`);
+
+    await expect(measurePicker(page)).toHaveValue("wpm");
+    await expect(progress(page)).toContainText("On average 111 words/min in the last 30 days");
+  });
+}
+
+test("shows the measurements as a table and opens a conversation from it", async ({ page }) => {
+  await mockStats(page, { stats: { en: sampleStats } });
+  await openStats(page);
+
+  await progress(page).getByRole("button", { name: "Show as a table" }).click();
+
+  const table = progress(page).getByRole("table", {
+    name: "Speaking pace (words/min) in the last 30 days",
+  });
+  await expect(table.getByRole("rowgroup").last()).toMatchAriaSnapshot(`
+    - rowgroup:
+      - /children: equal
+      - row "Sun 27 Sept, 18:30 101 101"
+      - row "Sun 4 Oct, 18:30 107 103"
+      - row "Sun 11 Oct, 18:30 111 106"
+      - row "Wed 14 Oct, 18:30 109 109"
+      - row "Wed 21 Oct, 18:30 117 112"
+      - row "Thu 22 Oct, 18:30 121 116"
+  `);
+  await expect(progress(page).getByRole("button", { name: "Show as a chart" })).toBeFocused();
+  await table.getByRole("link", { name: "Wed 14 Oct, 18:30" }).click();
+
+  await expect(page).toHaveURL("/stats/sessions/00000000-0000-4000-8000-000000000010");
+});
+
+test("goes back from the table to the chart", async ({ page }) => {
+  await mockStats(page, { stats: { en: sampleStats } });
+  await openStats(page);
+
+  await progress(page).getByRole("button", { name: "Show as a table" }).click();
+  await progress(page).getByRole("button", { name: "Show as a chart" }).click();
+
+  await expect(progress(page).locator("svg circle")).toHaveCount(6);
+  await expect(progress(page).getByRole("table")).toBeHidden();
+});
+
+test("says when the period has no measurements", async ({ page }) => {
+  await mockStats(page, { stats: { en: sampleStats } });
+  await page.clock.setFixedTime(new Date(2026, 9, 30, 12));
+  await page.goto("/stats?period=7");
+
+  await expect(progress(page)).toContainText("No measurements in the last 7 days.");
+});
+
+test("says when nothing is measured yet", async ({ page }) => {
+  await mockStats(page, { stats: { es: oneFailedConversation } });
+  await openStats(page, "/stats?language=es");
+
+  await expect(progress(page)).toContainText(
+    "Nothing measured yet. Measurements appear once a conversation's feedback is ready.",
+  );
+  await expect(measurePicker(page)).toBeHidden();
 });

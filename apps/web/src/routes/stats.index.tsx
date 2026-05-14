@@ -23,7 +23,7 @@ function StatsPage() {
       {language === undefined ? (
         <LoadStatus failed={isError} />
       ) : (
-        <StatsView language={language} period={search.period} />
+        <StatsView language={language} period={search.period} metric={search.metric} />
       )}
     </>
   );

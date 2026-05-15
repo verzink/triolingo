@@ -130,7 +130,13 @@ function MetricProgress({
       {asTable ? (
         <ProgressTable points={points} metric={definition} period={period} />
       ) : (
-        <ProgressChart points={points} period={period} now={now} unit={definition.unit} />
+        <ProgressChart
+          key={`${metric} ${period}`}
+          points={points}
+          period={period}
+          now={now}
+          unit={definition.unit}
+        />
       )}
     </>
   );

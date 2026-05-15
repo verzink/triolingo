@@ -13,6 +13,10 @@ const afterRetries = { timeout: 15_000 };
 
 const hourMs = 3_600_000;
 
+const pageLoadMs = 10_000;
+
+const drawingMs = 1_000;
+
 const oneFailedConversation: Stats = {
   conversations: [
     {
@@ -264,6 +268,24 @@ test("switches to another measure and keeps it in the URL", async ({ page }) => 
   await expect(progress(page)).toContainText(
     "Better than the previous 30 days (5.4 per 100 words)",
   );
+});
+
+test("draws the average line again for another measure", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await mockStats(page, { stats: { en: sampleStats } });
+  await page.clock.install({ time: statsNow });
+  await page.goto("/stats");
+  const averageLine = progress(page).locator("path[stroke-dasharray]");
+  await expect(averageLine).toBeAttached();
+  await page.clock.pauseAt(statsNow + pageLoadMs);
+
+  await page.clock.runFor(drawingMs);
+  await expect(averageLine).toHaveAttribute("stroke-dashoffset", "0");
+
+  await measurePicker(page).selectOption({ label: "Mistakes" });
+  await expect(averageLine).toHaveAttribute("stroke-dashoffset", "1");
+  await page.clock.runFor(drawingMs);
+  await expect(averageLine).toHaveAttribute("stroke-dashoffset", "0");
 });
 
 for (const metric of ["correctSounds", "nonsense"]) {

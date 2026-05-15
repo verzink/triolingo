@@ -1,6 +1,7 @@
 import type { MetricPoint, Period } from "@triolingo/shared/progress";
 import { line } from "d3-shape";
 import { useState } from "react";
+import { AverageLine } from "./AverageLine";
 import { chartHeight, chartScales, margin, tickCount } from "./chart-scales";
 
 type ChartProps = { points: MetricPoint[]; period: Period; now: number; unit: string };
@@ -22,6 +23,7 @@ export function ProgressChart(props: ChartProps) {
         if (element === null) {
           return undefined;
         }
+        setWidth(element.clientWidth);
         const observer = new ResizeObserver(() => setWidth(element.clientWidth));
         observer.observe(element);
         return () => observer.disconnect();
@@ -78,13 +80,7 @@ function Plot({ points, period, now, unit, width }: ChartProps & { width: number
           {dayAndMonth.format(tick)}
         </text>
       ))}
-      <path
-        d={averageLine ?? undefined}
-        className="fill-none stroke-accent"
-        strokeWidth={2}
-        strokeLinejoin="round"
-        strokeLinecap="round"
-      />
+      <AverageLine d={averageLine ?? undefined} />
       {points.map(({ sessionId, startedAt, value }) => (
         <circle
           key={sessionId}

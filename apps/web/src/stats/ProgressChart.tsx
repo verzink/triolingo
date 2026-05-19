@@ -1,10 +1,14 @@
+import { Link } from "@tanstack/react-router";
+import type { MetricDefinition } from "@triolingo/shared/metrics";
 import type { MetricPoint, Period } from "@triolingo/shared/progress";
 import { line } from "d3-shape";
-import { useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
+import { metricValue } from "../report/format";
 import { AverageLine } from "./AverageLine";
 import { chartHeight, chartScales, margin, tickCount } from "./chart-scales";
+import { conversationTime } from "./history";
 
-type ChartProps = { points: MetricPoint[]; period: Period; now: number; unit: string };
+type ChartProps = { points: MetricPoint[]; period: Period; now: number; metric: MetricDefinition };
 
 const dayAndMonth = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short" });
 
@@ -14,83 +18,241 @@ const unitBaseline = 12;
 
 const dateBaseline = chartHeight - 8;
 
+const tooltipGap = 24;
+
 export function ProgressChart(props: ChartProps) {
   const [width, setWidth] = useState<number | null>(null);
+  const hintId = useId();
 
   return (
-    <div
-      ref={(element) => {
-        if (element === null) {
-          return undefined;
-        }
-        setWidth(element.clientWidth);
-        const observer = new ResizeObserver(() => setWidth(element.clientWidth));
-        observer.observe(element);
-        return () => observer.disconnect();
-      }}
-      className="relative mt-3"
-      style={{ height: chartHeight }}
-    >
-      {width !== null && <Plot {...props} width={width} />}
-    </div>
+    <>
+      <div
+        ref={(element) => {
+          if (element === null) {
+            return undefined;
+          }
+          setWidth(element.clientWidth);
+          const observer = new ResizeObserver(() => setWidth(element.clientWidth));
+          observer.observe(element);
+          return () => observer.disconnect();
+        }}
+        className="relative mt-3"
+        style={{ height: chartHeight }}
+      >
+        {width !== null && <Plot {...props} width={width} hintId={hintId} />}
+      </div>
+      <p id={hintId} className="mt-2 text-sm text-muted">
+        Use the arrow keys to move between conversations and Enter to open one.
+      </p>
+    </>
   );
 }
 
-function Plot({ points, period, now, unit, width }: ChartProps & { width: number }) {
+function pointName({ startedAt, value, average }: MetricPoint, metric: MetricDefinition): string {
+  return `${conversationTime(startedAt)}: ${metricValue(value, metric)} ${metric.unit}, average ${metricValue(average, metric)}`;
+}
+
+function nearestPoint(points: MetricPoint[], x: (time: number) => number, pointerX: number) {
+  const distance = ({ startedAt }: MetricPoint) => Math.abs(x(startedAt) - pointerX);
+  const shortest = Math.min(...points.map(distance));
+  return points.find((point) => distance(point) === shortest);
+}
+
+function targetIndex(key: string, index: number, last: number): number | null {
+  switch (key) {
+    case "ArrowLeft":
+      return Math.max(index - 1, 0);
+    case "ArrowRight":
+      return Math.min(index + 1, last);
+    case "Home":
+      return 0;
+    case "End":
+      return last;
+    default:
+      return null;
+  }
+}
+
+function Plot({
+  points,
+  period,
+  now,
+  metric,
+  width,
+  hintId,
+}: ChartProps & { width: number; hintId: string }) {
+  const [hoveredId, setHoveredId] = useState<string | null>(null);
+  const [focusedId, setFocusedId] = useState<string | null>(null);
+  const [lastFocusedId, setLastFocusedId] = useState<string | null>(null);
+  const layer = useRef<HTMLFieldSetElement>(null);
   const { x, y, xTicks, yTicks } = chartScales(points, period, now, width);
   const tickLabel = y.tickFormat(tickCount);
   const averageLine = line()(points.map(({ startedAt, average }) => [x(startedAt), y(average)]));
+  const pointWithId = (id: string | null) => points.find(({ sessionId }) => sessionId === id);
+  const shown = pointWithId(hoveredId) ?? pointWithId(focusedId);
+  const tabbable = pointWithId(lastFocusedId) ?? points.at(-1);
 
   return (
-    <svg aria-hidden width={width} height={chartHeight}>
-      {yTicks.map((tick) => (
-        <line
-          key={tick}
-          x1={margin.left}
-          x2={width - margin.right}
-          y1={y(tick)}
-          y2={y(tick)}
-          className="stroke-line"
-          shapeRendering="crispEdges"
-        />
-      ))}
-      {yTicks.map((tick) => (
-        <text
-          key={tick}
-          x={margin.left - labelGap}
-          y={y(tick)}
-          dominantBaseline="central"
-          textAnchor="end"
-          className="fill-muted text-xs tabular-nums"
-        >
-          {tickLabel(tick)}
+    <>
+      <svg aria-hidden width={width} height={chartHeight}>
+        {yTicks.map((tick) => (
+          <line
+            key={tick}
+            x1={margin.left}
+            x2={width - margin.right}
+            y1={y(tick)}
+            y2={y(tick)}
+            className="stroke-line"
+            shapeRendering="crispEdges"
+          />
+        ))}
+        {yTicks.map((tick) => (
+          <text
+            key={tick}
+            x={margin.left - labelGap}
+            y={y(tick)}
+            dominantBaseline="central"
+            textAnchor="end"
+            className="fill-muted text-xs tabular-nums"
+          >
+            {tickLabel(tick)}
+          </text>
+        ))}
+        <text y={unitBaseline} className="fill-muted text-xs">
+          {metric.unit}
         </text>
-      ))}
-      <text y={unitBaseline} className="fill-muted text-xs">
-        {unit}
-      </text>
-      {xTicks.map((tick) => (
-        <text
-          key={tick.getTime()}
-          x={x(tick)}
-          y={dateBaseline}
-          textAnchor="middle"
-          className="fill-muted text-xs"
-        >
-          {dayAndMonth.format(tick)}
-        </text>
-      ))}
-      <AverageLine d={averageLine ?? undefined} />
-      {points.map(({ sessionId, startedAt, value }) => (
-        <circle
-          key={sessionId}
-          cx={x(startedAt)}
-          cy={y(value)}
-          r={5}
-          className="fill-muted stroke-canvas"
-          strokeWidth={2}
+        {xTicks.map((tick) => (
+          <text
+            key={tick.getTime()}
+            x={x(tick)}
+            y={dateBaseline}
+            textAnchor="middle"
+            className="fill-muted text-xs"
+          >
+            {dayAndMonth.format(tick)}
+          </text>
+        ))}
+        {shown !== undefined && (
+          <line
+            x1={x(shown.startedAt)}
+            x2={x(shown.startedAt)}
+            y1={margin.top}
+            y2={chartHeight - margin.bottom}
+            className="stroke-muted"
+            shapeRendering="crispEdges"
+          />
+        )}
+        <AverageLine d={averageLine ?? undefined} />
+      </svg>
+      <fieldset
+        ref={layer}
+        aria-label={`${metric.label} by conversation`}
+        aria-describedby={hintId}
+        className="absolute inset-0"
+        onPointerMove={(event) => {
+          const pointerX = event.clientX - event.currentTarget.getBoundingClientRect().left;
+          setHoveredId(nearestPoint(points, x, pointerX)?.sessionId ?? null);
+        }}
+        onPointerLeave={() => setHoveredId(null)}
+      >
+        {points.map((point, index) => (
+          <Link
+            key={point.sessionId}
+            to="/stats/sessions/$sessionId"
+            params={{ sessionId: point.sessionId }}
+            aria-label={pointName(point, metric)}
+            tabIndex={point === tabbable ? 0 : -1}
+            className="absolute flex size-6 -translate-1/2 items-center justify-center rounded-full"
+            style={{ left: x(point.startedAt), top: y(point.value) }}
+            onFocus={() => {
+              setFocusedId(point.sessionId);
+              setLastFocusedId(point.sessionId);
+            }}
+            onBlur={() => setFocusedId(null)}
+            onKeyDown={(event) => {
+              const modified = event.altKey || event.ctrlKey || event.metaKey || event.shiftKey;
+              const target = modified ? null : targetIndex(event.key, index, points.length - 1);
+              if (target !== null) {
+                event.preventDefault();
+                layer.current?.querySelectorAll("a")[target]?.focus();
+              }
+            }}
+          >
+            <span
+              className={`rounded-full ring-2 ring-canvas ${point === shown ? "size-3 bg-ink" : "size-2 bg-muted"}`}
+            />
+          </Link>
+        ))}
+      </fieldset>
+      {shown !== undefined && (
+        <Tooltip
+          key={shown.sessionId}
+          point={shown}
+          metric={metric}
+          pointX={x(shown.startedAt)}
+          width={width}
         />
-      ))}
-    </svg>
+      )}
+    </>
+  );
+}
+
+function Tooltip({
+  point,
+  metric,
+  pointX,
+  width,
+}: {
+  point: MetricPoint;
+  metric: MetricDefinition;
+  pointX: number;
+  width: number;
+}) {
+  const [dismissed, setDismissed] = useState(false);
+
+  useEffect(() => {
+    if (dismissed) {
+      return undefined;
+    }
+    const listeners = new AbortController();
+    window.addEventListener(
+      "keydown",
+      (event) => {
+        if (event.key === "Escape") {
+          setDismissed(true);
+        }
+      },
+      { signal: listeners.signal },
+    );
+    return () => listeners.abort();
+  }, [dismissed]);
+
+  if (dismissed) {
+    return null;
+  }
+  const side =
+    pointX < width / 2 ? { left: pointX + tooltipGap } : { right: width - pointX + tooltipGap };
+  return (
+    <div
+      aria-hidden
+      className="pointer-events-none absolute rounded-md border border-line bg-surface px-3 py-2 text-sm whitespace-nowrap"
+      style={{ top: margin.top, ...side }}
+    >
+      <p className="text-muted">{conversationTime(point.startedAt)}</p>
+      <p className="mt-1 flex items-center gap-2">
+        <span className="mx-1 size-2 rounded-full bg-muted" />
+        <span>
+          <span className="font-medium">{metricValue(point.value, metric)}</span>{" "}
+          <span className="text-muted">{metric.unit}</span>
+        </span>
+      </p>
+      <p className="flex items-center gap-2">
+        <span className="h-0.5 w-4 rounded-full bg-accent" />
+        <span>
+          <span className="font-medium">{metricValue(point.average, metric)}</span>{" "}
+          <span className="text-muted">average</span>
+        </span>
+      </p>
+    </div>
   );
 }

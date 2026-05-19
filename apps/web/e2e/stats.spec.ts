@@ -1,4 +1,4 @@
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Locator, type Page, test } from "@playwright/test";
 import { metrics } from "@triolingo/shared/metrics";
 import type { Stats } from "@triolingo/shared/stats";
 import { sampleStats, statsNow } from "../src/stats/test-stats";
@@ -16,6 +16,8 @@ const hourMs = 3_600_000;
 const pageLoadMs = 10_000;
 
 const drawingMs = 1_000;
+
+const awayFromPointsPx = 48;
 
 const oneFailedConversation: Stats = {
   conversations: [
@@ -54,6 +56,17 @@ function progress(page: Page) {
 
 function measurePicker(page: Page) {
   return progress(page).getByRole("combobox", { name: "Measure" });
+}
+
+function paceChart(page: Page) {
+  return progress(page).getByRole("group", { name: "Speaking pace by conversation" });
+}
+
+function centre(locator: Locator) {
+  return locator.evaluate((element) => {
+    const { left, top, width, height } = element.getBoundingClientRect();
+    return { x: left + width / 2, y: top + height / 2 };
+  });
 }
 
 test("shows the last 30 days in the practice language by default", async ({ page }) => {
@@ -254,7 +267,7 @@ test("shows the progress of the speaking pace over the last 30 days", async ({ p
   await expect(measurePicker(page)).toHaveAccessibleDescription(metrics.wpm.hint);
   await expect(progress(page)).toContainText("On average 111 words/min in the last 30 days");
   await expect(progress(page)).toContainText("Better than the previous 30 days (99 words/min)");
-  await expect(progress(page).locator("svg circle")).toHaveCount(6);
+  await expect(paceChart(page).getByRole("link")).toHaveCount(6);
 });
 
 test("switches to another measure and keeps it in the URL", async ({ page }) => {
@@ -330,8 +343,75 @@ test("goes back from the table to the chart", async ({ page }) => {
   await progress(page).getByRole("button", { name: "Show as a table" }).click();
   await progress(page).getByRole("button", { name: "Show as a chart" }).click();
 
-  await expect(progress(page).locator("svg circle")).toHaveCount(6);
+  await expect(paceChart(page).getByRole("link")).toHaveCount(6);
   await expect(progress(page).getByRole("table")).toBeHidden();
+});
+
+test("walks the chart with the arrow keys and opens a conversation with Enter", async ({
+  page,
+}) => {
+  await mockStats(page, { stats: { en: sampleStats } });
+  await openStats(page);
+  const point = (name: string) => paceChart(page).getByRole("link", { name });
+  const newest = point("Thu 22 Oct, 18:30: 121 words/min, average 116");
+  const beforeNewest = point("Wed 21 Oct, 18:30: 117 words/min, average 112");
+  const oldest = point("Sun 27 Sept, 18:30: 101 words/min, average 101");
+
+  await progress(page).getByRole("button", { name: "Show as a table" }).focus();
+  await page.keyboard.press("Tab");
+  await expect(newest).toBeFocused();
+  await expect(paceChart(page)).toHaveAccessibleDescription(
+    "Use the arrow keys to move between conversations and Enter to open one.",
+  );
+
+  await page.keyboard.press("ArrowLeft");
+  await expect(beforeNewest).toBeFocused();
+  await page.keyboard.press("Home");
+  await expect(oldest).toBeFocused();
+  await page.keyboard.press("ArrowLeft");
+  await expect(oldest).toBeFocused();
+  await page.keyboard.press("End");
+  await expect(newest).toBeFocused();
+  await page.keyboard.press("ArrowRight");
+  await expect(newest).toBeFocused();
+  await page.keyboard.press("Shift+ArrowLeft");
+  await expect(newest).toBeFocused();
+
+  await page.keyboard.press("ArrowLeft");
+  await page.keyboard.press("Tab");
+  await expect(conversations(page).getByRole("link", { name: "Fri 23 Oct, 09:30" })).toBeFocused();
+  await page.keyboard.press("Shift+Tab");
+  await expect(beforeNewest).toBeFocused();
+  await page.keyboard.press("Enter");
+
+  await expect(page).toHaveURL("/stats/sessions/00000000-0000-4000-8000-000000000012");
+});
+
+test("shows a conversation's numbers on hover and on focus", async ({ page }) => {
+  await mockStats(page, { stats: { en: sampleStats } });
+  await openStats(page);
+  const sunday = paceChart(page).getByRole("link", { name: "Sun 11 Oct" });
+  const wednesday = paceChart(page).getByRole("link", { name: "Wed 14 Oct" });
+  const tooltip = (text: string) => progress(page).getByText(text, { exact: true });
+
+  await sunday.hover();
+  await expect(tooltip("Sun 11 Oct, 18:30")).toBeVisible();
+  await expect(tooltip("111 words/min")).toBeVisible();
+  await expect(tooltip("106 average")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(tooltip("Sun 11 Oct, 18:30")).toBeHidden();
+
+  const from = await centre(sunday);
+  const to = await centre(wednesday);
+  await page.mouse.move((from.x + 3 * to.x) / 4, Math.max(from.y, to.y) + awayFromPointsPx);
+  await expect(tooltip("Wed 14 Oct, 18:30")).toBeVisible();
+
+  await page.mouse.move(0, 0);
+  await progress(page).getByRole("button", { name: "Show as a table" }).focus();
+  await page.keyboard.press("Tab");
+  await expect(tooltip("Thu 22 Oct, 18:30")).toBeVisible();
+  await expect(tooltip("121 words/min")).toBeVisible();
+  await expect(tooltip("116 average")).toBeVisible();
 });
 
 test("says when the period has no measurements", async ({ page }) => {

@@ -135,7 +135,7 @@ function MetricProgress({
           points={points}
           period={period}
           now={now}
-          unit={definition.unit}
+          metric={definition}
         />
       )}
     </>

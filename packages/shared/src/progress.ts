@@ -23,7 +23,7 @@ export type MetricPoint = { sessionId: string; startedAt: number; value: number;
 type PeriodMistake = Omit<Pattern, "hits"> & {
   inPeriod: number;
   overall: number;
-  examples: { sessionId: string; quote: string; correction: string }[];
+  examples: { sessionId: string; startedAt: number; quote: string; correction: string }[];
 };
 
 const calendarWeeks = 12;
@@ -65,8 +65,8 @@ function mistakeCount(hits: readonly Hit[]): number {
 
 function newestExamples(hits: readonly Hit[]): PeriodMistake["examples"] {
   return hits
-    .flatMap(({ sessionId, examples }) =>
-      examples.map(({ quote, correction }) => ({ sessionId, quote, correction })),
+    .flatMap(({ sessionId, startedAt, examples }) =>
+      examples.map(({ quote, correction }) => ({ sessionId, startedAt, quote, correction })),
     )
     .slice(-examplesPerMistake)
     .toReversed();

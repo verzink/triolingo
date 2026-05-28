@@ -20,7 +20,7 @@ type CalendarDay = { day: number; conversations: number; speakingMs: number };
 
 export type MetricPoint = { sessionId: string; startedAt: number; value: number; average: number };
 
-type PeriodMistake = Omit<Pattern, "hits"> & {
+export type PeriodMistake = Omit<Pattern, "hits"> & {
   inPeriod: number;
   overall: number;
   examples: { sessionId: string; startedAt: number; quote: string; correction: string }[];

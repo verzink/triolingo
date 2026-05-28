@@ -3,11 +3,12 @@ import { Link } from "@tanstack/react-router";
 import { type LanguageCode, languages } from "@triolingo/shared/languages";
 import type { MetricKey } from "@triolingo/shared/metrics";
 import type { Period } from "@triolingo/shared/progress";
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import { statsQuery } from "../api/queries";
 import { ConversationHistory } from "./ConversationHistory";
 import { KpiTiles } from "./KpiTiles";
 import { LoadStatus } from "./LoadStatus";
+import { MistakePatterns } from "./MistakePatterns";
 import { ProgressSection } from "./ProgressSection";
 import { StatsFilters } from "./StatsFilters";
 
@@ -53,12 +54,16 @@ export function StatsView({
               now={now}
               metric={metric}
             />
-            <ConversationHistory
-              key={`${language} ${period}`}
-              conversations={stats.conversations}
-              period={period}
-              now={now}
-            />
+            <Fragment key={`${language} ${period}`}>
+              <MistakePatterns
+                patterns={stats.patterns}
+                conversations={stats.conversations}
+                period={period}
+                now={now}
+                language={language}
+              />
+              <ConversationHistory conversations={stats.conversations} period={period} now={now} />
+            </Fragment>
           </>
         )}
       </div>

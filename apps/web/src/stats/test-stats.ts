@@ -3,6 +3,8 @@ import type { Stats } from "@triolingo/shared/stats";
 
 type Conversation = Stats["conversations"][number];
 
+type Hit = Stats["patterns"][number]["hits"][number];
+
 type MeasuredKey = Exclude<MetricKey, "correctSounds" | "unreducedVowels">;
 
 export const statsNow = new Date(2026, 9, 23, 12).getTime();
@@ -13,6 +15,19 @@ function sessionId(number: number): string {
 
 function daysAgo(days: number, hour = 18, minute = 30): number {
   return new Date(2026, 9, 23 - days, hour, minute).getTime();
+}
+
+function hit(
+  conversation: number,
+  days: number,
+  ...examples: [quote: string, correction: string][]
+): Hit {
+  return {
+    sessionId: sessionId(conversation),
+    startedAt: daysAgo(days),
+    count: examples.length,
+    examples: examples.map(([quote, correction]) => ({ quote, correction })),
+  };
 }
 
 function reviewed(
@@ -219,5 +234,104 @@ export const sampleStats: Stats = {
       metrics: null,
     },
   ],
-  patterns: [],
+  patterns: [
+    {
+      id: 1,
+      title: "Past tense for finished events",
+      rule: "Past simple",
+      status: "recurring",
+      hits: [
+        hit(
+          3,
+          47,
+          ["I go to the cinema last week", "I went to the cinema last week"],
+          ["we meet them yesterday", "we met them yesterday"],
+        ),
+        hit(7, 26, ["she tell me about it on Monday", "she told me about it on Monday"]),
+        hit(
+          9,
+          12,
+          ["I buy a new laptop last month", "I bought a new laptop last month"],
+          ["we have a long call yesterday", "we had a long call yesterday"],
+        ),
+        hit(13, 1, [
+          "the team finish the release on Friday",
+          "the team finished the release on Friday",
+        ]),
+      ],
+    },
+    {
+      id: 2,
+      title: "Articles before singular nouns",
+      rule: "Indefinite article",
+      status: "recurring",
+      hits: [
+        hit(
+          8,
+          19,
+          ["I work as developer", "I work as a developer"],
+          ["it was interesting experience", "it was an interesting experience"],
+          ["we need new plan", "we need a new plan"],
+        ),
+        hit(
+          12,
+          2,
+          ["I had interview on Tuesday", "I had an interview on Tuesday"],
+          ["she is engineer", "she is an engineer"],
+        ),
+      ],
+    },
+    {
+      id: 3,
+      title: "Comparatives with -er",
+      rule: "Comparative of short adjectives",
+      status: "new",
+      hits: [hit(12, 2, ["this flat is more cheap", "this flat is cheaper"])],
+    },
+    {
+      id: 4,
+      title: "Prepositions of time",
+      rule: "In, on and at with times",
+      status: "improving",
+      hits: [
+        hit(
+          5,
+          33,
+          ["I was born on 1995", "I was born in 1995"],
+          ["see you in Monday", "see you on Monday"],
+        ),
+        hit(8, 19, ["the meeting is in 10 o'clock", "the meeting is at 10 o'clock"]),
+      ],
+    },
+    {
+      id: 5,
+      title: "Third person -s",
+      rule: "Present simple with he, she and it",
+      status: "mastered",
+      hits: [
+        hit(
+          1,
+          80,
+          ["he work from home", "he works from home"],
+          ["it take an hour", "it takes an hour"],
+        ),
+        hit(2, 61, ["my sister live in Porto", "my sister lives in Porto"]),
+        hit(7, 26, ["she want to join us", "she wants to join us"]),
+      ],
+    },
+    {
+      id: 6,
+      title: "Word order in questions",
+      rule: "Question word order",
+      status: "new",
+      hits: [hit(10, 9, ["what you are doing this weekend?", "what are you doing this weekend?"])],
+    },
+    {
+      id: 7,
+      title: "Make or do",
+      rule: "Collocations with make and do",
+      status: "mastered",
+      hits: [hit(2, 61, ["I did a mistake", "I made a mistake"])],
+    },
+  ],
 };

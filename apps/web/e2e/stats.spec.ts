@@ -58,6 +58,10 @@ function measurePicker(page: Page) {
   return progress(page).getByRole("combobox", { name: "Measure" });
 }
 
+function mistakes(page: Page) {
+  return page.getByRole("region", { name: "Mistake patterns" });
+}
+
 function paceChart(page: Page) {
   return progress(page).getByRole("group", { name: "Speaking pace by conversation" });
 }
@@ -379,7 +383,9 @@ test("walks the chart with the arrow keys and opens a conversation with Enter", 
 
   await page.keyboard.press("ArrowLeft");
   await page.keyboard.press("Tab");
-  await expect(conversations(page).getByRole("link", { name: "Fri 23 Oct, 09:30" })).toBeFocused();
+  await expect(
+    mistakes(page).getByRole("link", { name: "Wed 21 Oct, 18:30" }).first(),
+  ).toBeFocused();
   await page.keyboard.press("Shift+Tab");
   await expect(beforeNewest).toBeFocused();
   await page.keyboard.press("Enter");
@@ -430,4 +436,118 @@ test("says when nothing is measured yet", async ({ page }) => {
     "Nothing measured yet. Measurements appear once a conversation's feedback is ready.",
   );
   await expect(measurePicker(page)).toBeHidden();
+});
+
+test("lists the mistake patterns of the last 30 days, recurring ones first", async ({ page }) => {
+  await mockStats(page, { stats: { en: sampleStats } });
+  await openStats(page);
+  const pastTense = mistakes(page)
+    .getByRole("listitem")
+    .filter({ has: page.getByRole("heading", { name: "Past tense for finished events" }) });
+
+  await expect(
+    mistakes(page).getByText("Mistakes in the last 30 days, grouped by the rule behind them."),
+  ).toBeVisible();
+  await expect(mistakes(page).getByRole("heading", { level: 3 })).toHaveText([
+    "Articles before singular nouns Recurring",
+    "Past tense for finished events Recurring",
+    "Comparatives with -er New",
+    "Word order in questions New",
+    "Prepositions of time Improving",
+  ]);
+  await expect(pastTense).toMatchAriaSnapshot(`
+    - listitem:
+      - heading "Past tense for finished events Recurring" [level=3]
+      - paragraph: Past simple · 4 times in the last 30 days, 6 in total
+      - list:
+        - /children: equal
+        - listitem:
+          - paragraph: "You said: “the team finish the release on Friday” Better: the team finished the release on Friday"
+          - link "Thu 22 Oct, 18:30"
+        - listitem:
+          - paragraph: "You said: “we have a long call yesterday” Better: we had a long call yesterday"
+          - link "Sun 11 Oct, 18:30"
+        - listitem:
+          - paragraph: "You said: “I buy a new laptop last month” Better: I bought a new laptop last month"
+          - link "Sun 11 Oct, 18:30"
+  `);
+  await pastTense.getByRole("link", { name: "Thu 22 Oct, 18:30" }).click();
+
+  await expect(page).toHaveURL("/stats/sessions/00000000-0000-4000-8000-000000000013");
+});
+
+test("shows five patterns at a time and starts over for another period", async ({ page }) => {
+  await mockStats(page, { stats: { en: sampleStats } });
+  await openStats(page);
+
+  const titles = mistakes(page).getByRole("heading", { level: 3 });
+  await expect(titles).toHaveCount(5);
+  await mistakes(page).getByRole("button", { name: "Show 1 more" }).click();
+
+  await expect(titles).toHaveCount(6);
+  await expect(
+    mistakes(page).getByRole("heading", { name: "Third person -s Mastered" }),
+  ).toBeFocused();
+  await expect(mistakes(page).getByRole("button")).toBeHidden();
+
+  await page.getByText("All time", { exact: true }).click();
+  await expect(titles).toHaveCount(5);
+  await mistakes(page).getByRole("button", { name: "Show 2 more" }).click();
+
+  await expect(mistakes(page).getByRole("heading", { name: "Make or do Mastered" })).toBeVisible();
+  await expect(
+    mistakes(page).getByText("Collocations with make and do · Once so far", { exact: true }),
+  ).toBeVisible();
+});
+
+test("follows the period for the mistake patterns", async ({ page }) => {
+  await mockStats(page, { stats: { en: sampleStats } });
+  await openStats(page);
+
+  await page.getByText("7 days", { exact: true }).click();
+
+  await expect(mistakes(page).getByRole("heading", { level: 3 })).toHaveText([
+    "Articles before singular nouns Recurring",
+    "Past tense for finished events Recurring",
+    "Comparatives with -er New",
+  ]);
+  await expect(
+    mistakes(page).getByText("Indefinite article · Twice in the last 7 days, 5 in total", {
+      exact: true,
+    }),
+  ).toBeVisible();
+  await expect(
+    mistakes(page).getByText("Past simple · Once in the last 7 days, 6 in total", { exact: true }),
+  ).toBeVisible();
+  await expect(mistakes(page).getByRole("button")).toBeHidden();
+});
+
+test("says when there are no mistakes to show", async ({ page }) => {
+  await mockStats(page, {
+    stats: { en: { ...sampleStats, patterns: [] }, es: oneFailedConversation },
+  });
+  await openStats(page);
+
+  await expect(mistakes(page).getByText("No mistakes in the last 30 days.")).toBeVisible();
+
+  await languageFilter(page).selectOption({ label: "Spanish" });
+  await expect(
+    mistakes(page).getByText("Mistakes appear once a conversation's feedback is ready."),
+  ).toBeVisible();
+  await expect(mistakes(page).getByText("grouped by the rule behind them")).toBeHidden();
+});
+
+test("marks the titles and the examples with their languages", async ({ page }) => {
+  await mockStats(page, { settings: { explanationLanguage: "fr" }, stats: { es: sampleStats } });
+  await openStats(page, "/stats?language=es");
+
+  await expect(mistakes(page).getByText("Articles before singular nouns")).toHaveAttribute(
+    "lang",
+    "fr",
+  );
+  await expect(mistakes(page).getByText("“she is engineer”")).toHaveAttribute("lang", "es");
+  await expect(mistakes(page).getByText("she is an engineer", { exact: true })).toHaveAttribute(
+    "lang",
+    "es",
+  );
 });

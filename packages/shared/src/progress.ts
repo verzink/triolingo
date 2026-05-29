@@ -16,7 +16,7 @@ type Windows<T> = { current: T[]; previous: T[] | null };
 
 type Total = { current: number; previous: number | null };
 
-type CalendarDay = { day: number; conversations: number; speakingMs: number };
+export type CalendarDay = { day: number; conversations: number; speakingMs: number };
 
 export type MetricPoint = { sessionId: string; startedAt: number; value: number; average: number };
 

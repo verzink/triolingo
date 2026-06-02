@@ -9,6 +9,7 @@ import { ConversationHistory } from "./ConversationHistory";
 import { KpiTiles } from "./KpiTiles";
 import { LoadStatus } from "./LoadStatus";
 import { MistakePatterns } from "./MistakePatterns";
+import { PracticeCalendar } from "./PracticeCalendar";
 import { ProgressSection } from "./ProgressSection";
 import { StatsFilters } from "./StatsFilters";
 
@@ -62,6 +63,7 @@ export function StatsView({
                 now={now}
                 language={language}
               />
+              <PracticeCalendar conversations={stats.conversations} now={now} />
               <ConversationHistory conversations={stats.conversations} period={period} now={now} />
             </Fragment>
           </>

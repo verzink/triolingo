@@ -13,6 +13,8 @@ const afterRetries = { timeout: 15_000 };
 
 const hourMs = 3_600_000;
 
+const dayMs = 24 * hourMs;
+
 const pageLoadMs = 10_000;
 
 const drawingMs = 1_000;
@@ -24,6 +26,20 @@ const oneFailedConversation: Stats = {
     {
       id: "00000000-0000-4000-8000-000000000101",
       startedAt: statsNow - hourMs,
+      topic: "",
+      analysis: "failed",
+      speakingMs: null,
+      metrics: null,
+    },
+  ],
+  patterns: [],
+};
+
+const oneConversationLongAgo: Stats = {
+  conversations: [
+    {
+      id: "00000000-0000-4000-8000-000000000102",
+      startedAt: statsNow - 100 * dayMs,
       topic: "",
       analysis: "failed",
       speakingMs: null,
@@ -60,6 +76,10 @@ function measurePicker(page: Page) {
 
 function mistakes(page: Page) {
   return page.getByRole("region", { name: "Mistake patterns" });
+}
+
+function calendar(page: Page) {
+  return page.getByRole("region", { name: "Practice calendar" });
 }
 
 function paceChart(page: Page) {
@@ -550,4 +570,50 @@ test("marks the titles and the examples with their languages", async ({ page }) 
     "lang",
     "es",
   );
+});
+
+test("shows the practice days of the last 12 weeks whatever the period", async ({ page }) => {
+  await mockStats(page, { stats: { en: sampleStats } });
+  await openStats(page);
+  const table = calendar(page).getByRole("table", {
+    name: "14 practice days in the last 12 weeks",
+  });
+  const day = (name: string) => table.getByRole("cell", { name, exact: true });
+
+  await expect(table.getByRole("rowgroup")).toMatchAriaSnapshot(`
+    - rowgroup:
+      - /children: equal
+      - row /^Monday/
+      - row /^Tuesday/
+      - row /^Wednesday/
+      - row /^Thursday/
+      - row /^Friday/
+      - row /^Saturday/
+      - row /^Sunday/
+  `);
+  await expect(day("Tuesday 4 August: 1 conversation, 2 min 32 s of speaking")).toBeVisible();
+  await expect(day("Sunday 13 September: 1 conversation")).toBeVisible();
+  await expect(day("Thursday 22 October: 1 conversation, 5 min 58 s of speaking")).toBeVisible();
+  await expect(day("Friday 23 October: 1 conversation")).toBeVisible();
+  await expect(day("Monday 19 October: no practice")).toBeVisible();
+  await expect(table.getByRole("cell", { name: /\w/ })).toHaveCount(82);
+  const fridays = table.getByRole("row", { name: /^Friday/ }).getByRole("cell");
+  await expect(fridays.first()).toHaveAccessibleName("Friday 7 August: no practice");
+  await expect(fridays.last()).toHaveAccessibleName("Friday 23 October: 1 conversation");
+
+  await page.getByText("7 days", { exact: true }).click();
+  await expect(conversations(page).getByRole("link")).toHaveCount(3);
+  await expect(calendar(page).getByRole("table")).toHaveAccessibleName(
+    "14 practice days in the last 12 weeks",
+  );
+});
+
+test("says when there was no practice in the last 12 weeks", async ({ page }) => {
+  await mockStats(page, { stats: { en: oneConversationLongAgo } });
+  await openStats(page);
+  const table = calendar(page).getByRole("table", { name: "No practice in the last 12 weeks" });
+
+  await expect(
+    table.getByRole("cell", { name: "Friday 23 October: no practice", exact: true }),
+  ).toBeVisible();
 });

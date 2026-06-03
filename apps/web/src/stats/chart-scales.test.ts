@@ -52,3 +52,14 @@ test("gives a single conversation this morning a week and some room around its v
   expect(x.domain()[0]).toEqual(october(17));
   expect(y.domain()).toEqual([4, 6]);
 });
+
+test("keeps a flat series at zero off the negative side", () => {
+  const point = {
+    sessionId: "00000000-0000-4000-8000-000000000101",
+    startedAt: new Date(2026, 9, 23, 9, 30).getTime(),
+    value: 0,
+    average: 0,
+  };
+
+  expect(chartScales([point], "all", statsNow, width).y.domain()).toEqual([0, 1]);
+});

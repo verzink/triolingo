@@ -30,7 +30,7 @@ function valueExtent(points: MetricPoint[]): [number, number] {
     return [low, high];
   }
   const padding = Math.max(Math.abs(low) * flatPaddingShare, smallestFlatPadding);
-  return [low - padding, high + padding];
+  return [Math.max(0, low - padding), high + padding];
 }
 
 export function chartScales(points: MetricPoint[], period: Period, now: number, width: number) {

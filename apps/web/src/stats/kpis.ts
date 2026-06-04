@@ -21,7 +21,7 @@ type Windows = { current: number | null; previous: number | null };
 
 const minuteMs = 60_000;
 
-function shown({ current, previous }: Windows, round: (value: number) => number): Windows {
+function rounded({ current, previous }: Windows, round: (value: number) => number): Windows {
   return {
     current: current === null ? null : round(current),
     previous: previous === null ? null : round(previous),
@@ -55,8 +55,8 @@ function tile(
 
 export function kpis(conversations: Stats["conversations"], period: Period, now: number): Kpi[] {
   const totals = practiceTotals(conversations, period, now);
-  const minutes = shown(totals.speakingMs, (ms) => Math.round(ms / minuteMs));
-  const pace = shown(metricMeans(metricSeries(conversations, "wpm"), period, now), Math.round);
+  const minutes = rounded(totals.speakingMs, (ms) => Math.round(ms / minuteMs));
+  const pace = rounded(metricMeans(metricSeries(conversations, "wpm"), period, now), Math.round);
   return [
     tile("Conversations", null, totals.conversations, period),
     tile("Minutes spoken", null, minutes, period),

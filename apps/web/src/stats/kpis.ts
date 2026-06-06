@@ -7,8 +7,7 @@ import {
   practiceTotals,
 } from "@triolingo/shared/progress";
 import type { Stats } from "@triolingo/shared/stats";
-
-type Change = { direction: "up" | "down" | "same"; text: string };
+import type { Change } from "./ChangeIcon";
 
 export type Kpi = {
   label: string;

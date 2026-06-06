@@ -1,9 +1,8 @@
 import { type MetricDefinition, trendOf } from "@triolingo/shared/metrics";
 import type { Period } from "@triolingo/shared/progress";
 import { metricValue } from "../report/format";
+import type { Change } from "./ChangeIcon";
 import { periodPhrases } from "./period";
-
-type Change = { direction: "up" | "down" | "same"; text: string };
 
 const trendWords = {
   better: "Better than",

@@ -27,15 +27,15 @@ function rounded({ current, previous }: Windows, round: (value: number) => numbe
   };
 }
 
-function changeSince(previous: number, current: number, period: Period): Change {
+function changeSince(previous: number, current: number, days: Exclude<Period, "all">): Change {
   const before = previous.toLocaleString("en-GB");
   if (current > previous) {
-    return { direction: "up", text: `Up from ${before} in the previous ${period} days` };
+    return { direction: "up", text: `Up from ${before} in the previous ${days} days` };
   }
   if (current < previous) {
-    return { direction: "down", text: `Down from ${before} in the previous ${period} days` };
+    return { direction: "down", text: `Down from ${before} in the previous ${days} days` };
   }
-  return { direction: "same", text: `Same as the previous ${period} days` };
+  return { direction: "same", text: `Same as the previous ${days} days` };
 }
 
 function tile(
@@ -48,7 +48,10 @@ function tile(
     label,
     value: current,
     unit,
-    change: current === null || previous === null ? null : changeSince(previous, current, period),
+    change:
+      current === null || previous === null || period === "all"
+        ? null
+        : changeSince(previous, current, period),
   };
 }
 

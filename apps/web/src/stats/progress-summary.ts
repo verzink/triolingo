@@ -20,7 +20,7 @@ export function progressSummary(
   }
   const average = `On average ${metricValue(current, metric)} ${metric.unit} ${periodPhrases[period]}`;
   const trend = trendOf(metric, current, previous);
-  if (trend === null || previous === null) {
+  if (trend === null || previous === null || period === "all") {
     return { average, change: null };
   }
   const direction = trend === "same" ? "same" : current > previous ? "up" : "down";

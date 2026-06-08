@@ -1,7 +1,7 @@
 import { type CalendarDay, practiceCalendar } from "@triolingo/shared/progress";
 import type { Stats } from "@triolingo/shared/stats";
 import { Section } from "../ui/Section";
-import { calendarStep, calendarSummary, monthLabel, practiceDay } from "./calendar";
+import { calendarStep, calendarSummary, dayLabel, monthLabel } from "./calendar";
 
 const weekdays = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 
@@ -71,11 +71,10 @@ export function PracticeCalendar({
 }
 
 function DaySquare({ day }: { day: CalendarDay }) {
-  const { date, details } = practiceDay(day);
   return (
     <>
       <span aria-hidden className={`${square} ${shades[calendarStep(day)]}`} />
-      <span className="sr-only">{`${date}: ${details.join(", ")}`}</span>
+      <span className="sr-only">{dayLabel(day)}</span>
     </>
   );
 }

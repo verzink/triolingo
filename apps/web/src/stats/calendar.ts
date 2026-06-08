@@ -1,8 +1,6 @@
 import type { CalendarDay } from "@triolingo/shared/progress";
 import { speakingTime } from "../report/format";
 
-type PracticeDay = { date: string; details: string[] };
-
 const minuteMs = 60_000;
 
 const step2Minutes = 3;
@@ -39,16 +37,15 @@ export function calendarStep({ conversations, speakingMs }: CalendarDay): 0 | 1 
   return minutes < step4Minutes ? 3 : 4;
 }
 
-export function practiceDay({ day, conversations, speakingMs }: CalendarDay): PracticeDay {
+export function dayLabel({ day, conversations, speakingMs }: CalendarDay): string {
   const date = longDate.format(day);
   if (conversations === 0) {
-    return { date, details: ["no practice"] };
+    return `${date}: no practice`;
   }
   const count = counted(conversations, "conversation");
-  return {
-    date,
-    details: speakingMs === 0 ? [count] : [count, `${speakingTime(speakingMs)} of speaking`],
-  };
+  return speakingMs === 0
+    ? `${date}: ${count}`
+    : `${date}: ${count}, ${speakingTime(speakingMs)} of speaking`;
 }
 
 export function monthLabel([monday]: CalendarDay[]): string | null {

@@ -1,7 +1,7 @@
 import { type CalendarDay, practiceCalendar } from "@triolingo/shared/progress";
 import type { Stats } from "@triolingo/shared/stats";
 import { expect, test } from "vitest";
-import { calendarStep, calendarSummary, monthLabel, practiceDay } from "./calendar";
+import { calendarStep, calendarSummary, dayLabel, monthLabel } from "./calendar";
 import { sampleStats, statsNow } from "./test-stats";
 
 const friday = new Date(2026, 9, 23).getTime();
@@ -28,14 +28,11 @@ test.each([
 });
 
 test.each([
-  [2, 843_000, ["2 conversations", "14 min 3 s of speaking"]],
-  [1, 0, ["1 conversation"]],
-  [0, 0, ["no practice"]],
-])("%i conversations with %i ms of speaking read as %j", (conversations, speakingMs, details) => {
-  expect(practiceDay({ day: friday, conversations, speakingMs })).toEqual({
-    date: "Friday 23 October",
-    details,
-  });
+  [2, 843_000, "Friday 23 October: 2 conversations, 14 min 3 s of speaking"],
+  [1, 0, "Friday 23 October: 1 conversation"],
+  [0, 0, "Friday 23 October: no practice"],
+])("%i conversations with %i ms of speaking read as %s", (conversations, speakingMs, label) => {
+  expect(dayLabel({ day: friday, conversations, speakingMs })).toBe(label);
 });
 
 test("labels a week with its month when it starts in the month's first seven days", () => {

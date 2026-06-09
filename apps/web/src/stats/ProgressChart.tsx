@@ -10,8 +10,6 @@ import { conversationTime } from "./history";
 
 type ChartProps = { points: MetricPoint[]; period: Period; now: number; metric: MetricDefinition };
 
-const dayAndMonth = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short" });
-
 const labelGap = 8;
 
 const unitBaseline = 12;
@@ -85,7 +83,7 @@ function Plot({
   const [focusedId, setFocusedId] = useState<string | null>(null);
   const [lastFocusedId, setLastFocusedId] = useState<string | null>(null);
   const layer = useRef<HTMLFieldSetElement>(null);
-  const { x, y, xTicks, yTicks } = chartScales(points, period, now, width);
+  const { x, y, xTicks, yTicks, xTickLabel } = chartScales(points, period, now, width);
   const tickLabel = y.tickFormat(tickCount);
   const averageLine = line()(points.map(({ startedAt, average }) => [x(startedAt), y(average)]));
   const pointWithId = (id: string | null) => points.find(({ sessionId }) => sessionId === id);
@@ -129,7 +127,7 @@ function Plot({
             textAnchor="middle"
             className="fill-muted text-xs"
           >
-            {dayAndMonth.format(tick)}
+            {xTickLabel(tick)}
           </text>
         ))}
         {shown !== undefined && (

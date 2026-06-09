@@ -15,11 +15,35 @@ const september = (date: number) => new Date(2026, 8, date);
 
 const october = (date: number) => new Date(2026, 9, date);
 
+function allTimeLabels(firstConversation: Date): string[] {
+  const point = {
+    sessionId: "00000000-0000-4000-8000-000000000101",
+    startedAt: firstConversation.getTime(),
+    value: 5,
+    average: 5,
+  };
+  const { xTicks, xTickLabel } = chartScales([point], "all", statsNow, width);
+  return xTicks.map(xTickLabel);
+}
+
 test("spans the 30 days up to the end of today with a tick each Sunday", () => {
   const { x, xTicks } = chartScales(lastThirtyDays, 30, statsNow, width);
 
   expect(x.domain()).toEqual([september(24), october(24)]);
   expect(xTicks).toEqual([september(27), october(4), october(11), october(18)]);
+});
+
+test("names each tick by its day and month within a year", () => {
+  const { xTicks, xTickLabel } = chartScales(lastThirtyDays, 30, statsNow, width);
+
+  expect(xTicks.map(xTickLabel)).toEqual(["27 Sept", "4 Oct", "11 Oct", "18 Oct"]);
+});
+
+test("names months and years once the axis spans more than a year", () => {
+  expect(allTimeLabels(new Date(2023, 0, 5))).toEqual(["2024", "2025", "2026"]);
+  expect(allTimeLabels(new Date(2025, 6, 1))).toEqual(["Jul", "Oct", "2026", "Apr", "Jul", "Oct"]);
+  expect(allTimeLabels(new Date(2025, 9, 23))).toEqual(["2026", "Apr", "Jul", "Oct"]);
+  expect(allTimeLabels(new Date(2025, 9, 24))).toEqual(["1 Jan", "1 Apr", "1 Jul", "1 Oct"]);
 });
 
 test("leaves tomorrow off the time axis", () => {

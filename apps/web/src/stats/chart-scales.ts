@@ -13,6 +13,20 @@ const flatPaddingShare = 0.1;
 
 const smallestFlatPadding = 1;
 
+const yearDays = 365;
+
+const dayAndMonth = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short" });
+
+const shortMonth = new Intl.DateTimeFormat("en-GB", { month: "short" });
+
+function dayAndMonthLabel(tick: Date): string {
+  return dayAndMonth.format(tick);
+}
+
+function monthOrYearLabel(tick: Date): string {
+  return tick.getMonth() === 0 ? String(tick.getFullYear()) : shortMonth.format(tick);
+}
+
 function firstDay(points: MetricPoint[], period: Period, now: number): number {
   if (period !== "all") {
     return dayStart(now, period - 1);
@@ -34,9 +48,10 @@ function valueExtent(points: MetricPoint[]): [number, number] {
 }
 
 export function chartScales(points: MetricPoint[], period: Period, now: number, width: number) {
+  const start = firstDay(points, period, now);
   const tomorrow = dayStart(now, -1);
   const x = scaleTime()
-    .domain([firstDay(points, period, now), tomorrow])
+    .domain([start, tomorrow])
     .range([margin.left, width - margin.right]);
   const y = scaleLinear()
     .domain(valueExtent(points))
@@ -47,5 +62,6 @@ export function chartScales(points: MetricPoint[], period: Period, now: number, 
     y,
     xTicks: x.ticks(tickCount).filter((tick) => tick.getTime() < tomorrow),
     yTicks: y.ticks(tickCount),
+    xTickLabel: start < dayStart(tomorrow, yearDays) ? monthOrYearLabel : dayAndMonthLabel,
   };
 }

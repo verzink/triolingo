@@ -2,13 +2,21 @@ import { Link } from "@tanstack/react-router";
 import type { MetricDefinition } from "@triolingo/shared/metrics";
 import type { MetricPoint, Period } from "@triolingo/shared/progress";
 import { line } from "d3-shape";
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { metricValue } from "../report/format";
 import { AverageLine } from "./AverageLine";
 import { chartHeight, chartScales, margin, tickCount } from "./chart-scales";
 import { conversationTime } from "./history";
 
 type ChartProps = { points: MetricPoint[]; period: Period; now: number; metric: MetricDefinition };
+
+type PlotProps = {
+  points: MetricPoint[];
+  metric: MetricDefinition;
+  scales: ReturnType<typeof chartScales>;
+  width: number;
+  hintId: string;
+};
 
 const labelGap = 8;
 
@@ -18,7 +26,7 @@ const dateBaseline = chartHeight - 8;
 
 const tooltipGap = 24;
 
-export function ProgressChart(props: ChartProps) {
+export function ProgressChart({ points, period, now, metric }: ChartProps) {
   const [width, setWidth] = useState<number | null>(null);
   const hintId = useId();
 
@@ -37,7 +45,15 @@ export function ProgressChart(props: ChartProps) {
         className="relative mt-3"
         style={{ height: chartHeight }}
       >
-        {width !== null && <Plot {...props} width={width} hintId={hintId} />}
+        {width !== null && (
+          <Plot
+            points={points}
+            metric={metric}
+            scales={chartScales(points, period, now, width)}
+            width={width}
+            hintId={hintId}
+          />
+        )}
       </div>
       <p id={hintId} className="mt-2 text-sm text-muted">
         Use the arrow keys to move between conversations and Enter to open one.
@@ -71,19 +87,11 @@ function targetIndex(key: string, index: number, last: number): number | null {
   }
 }
 
-function Plot({
-  points,
-  period,
-  now,
-  metric,
-  width,
-  hintId,
-}: ChartProps & { width: number; hintId: string }) {
+function Plot({ points, metric, scales, width, hintId }: PlotProps) {
   const [hoveredId, setHoveredId] = useState<string | null>(null);
   const [focusedId, setFocusedId] = useState<string | null>(null);
   const [lastFocusedId, setLastFocusedId] = useState<string | null>(null);
-  const layer = useRef<HTMLFieldSetElement>(null);
-  const { x, y, xTicks, yTicks, xTickLabel } = chartScales(points, period, now, width);
+  const { x, y, xTicks, yTicks, xTickLabel } = scales;
   const tickLabel = y.tickFormat(tickCount);
   const averageLine = line()(points.map(({ startedAt, average }) => [x(startedAt), y(average)]));
   const pointWithId = (id: string | null) => points.find(({ sessionId }) => sessionId === id);
@@ -143,7 +151,6 @@ function Plot({
         <AverageLine d={averageLine ?? undefined} />
       </svg>
       <fieldset
-        ref={layer}
         aria-label={`${metric.label} by conversation`}
         aria-describedby={hintId}
         className="absolute inset-0"
@@ -172,24 +179,29 @@ function Plot({
               const target = modified ? null : targetIndex(event.key, index, points.length - 1);
               if (target !== null) {
                 event.preventDefault();
-                layer.current?.querySelectorAll("a")[target]?.focus();
+                event.currentTarget.parentElement?.querySelectorAll("a")[target]?.focus();
               }
             }}
           >
-            <span
-              className={`rounded-full ring-2 ring-canvas ${point === shown ? "size-3 bg-ink" : "size-2 bg-muted"}`}
-            />
+            <span className="size-2 rounded-full bg-muted ring-2 ring-canvas" />
           </Link>
         ))}
       </fieldset>
       {shown !== undefined && (
-        <Tooltip
-          key={shown.sessionId}
-          point={shown}
-          metric={metric}
-          pointX={x(shown.startedAt)}
-          width={width}
-        />
+        <>
+          <span
+            aria-hidden
+            className="pointer-events-none absolute size-3 -translate-1/2 rounded-full bg-ink ring-2 ring-canvas"
+            style={{ left: x(shown.startedAt), top: y(shown.value) }}
+          />
+          <Tooltip
+            key={shown.sessionId}
+            point={shown}
+            metric={metric}
+            pointX={x(shown.startedAt)}
+            width={width}
+          />
+        </>
       )}
     </>
   );

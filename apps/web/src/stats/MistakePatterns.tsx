@@ -2,7 +2,12 @@ import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import type { LanguageCode } from "@triolingo/shared/languages";
 import type { PatternStatus } from "@triolingo/shared/patterns";
-import { type Period, type PeriodMistake, periodMistakes } from "@triolingo/shared/progress";
+import {
+  type Period,
+  type PeriodMistake,
+  periodMistakes,
+  splitByPeriod,
+} from "@triolingo/shared/progress";
 import type { Settings } from "@triolingo/shared/settings";
 import type { Stats } from "@triolingo/shared/stats";
 import { useRef, useState } from "react";
@@ -40,7 +45,10 @@ export function MistakePatterns({
   const [shownCount, setShownCount] = useState(batchSize);
   const list = useRef<HTMLUListElement>(null);
   const explanationLanguage = useQuery(settingsQuery).data?.explanationLanguage;
-  const noFeedbackYet = conversations.every(({ analysis }) => analysis !== "done");
+  const periodConversations = splitByPeriod(conversations, period, now).current;
+  const noFeedbackYet =
+    periodConversations.length > 0 &&
+    periodConversations.every(({ analysis }) => analysis !== "done");
   const mistakes = periodMistakes(patterns, period, now);
   const nextBatch = Math.min(batchSize, mistakes.length - shownCount);
 

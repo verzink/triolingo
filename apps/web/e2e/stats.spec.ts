@@ -49,6 +49,43 @@ const oneConversationLongAgo: Stats = {
   patterns: [],
 };
 
+const feedbackOnlyBeforeThisWeek: Stats = {
+  conversations: [
+    {
+      id: "00000000-0000-4000-8000-000000000103",
+      startedAt: statsNow - 20 * dayMs,
+      topic: "",
+      analysis: "done",
+      speakingMs: null,
+      metrics: null,
+    },
+    {
+      id: "00000000-0000-4000-8000-000000000104",
+      startedAt: statsNow - hourMs,
+      topic: "",
+      analysis: "reviewing",
+      speakingMs: null,
+      metrics: null,
+    },
+  ],
+  patterns: [
+    {
+      id: 1,
+      title: "Past tense for finished events",
+      rule: "Past simple",
+      status: "new",
+      hits: [
+        {
+          sessionId: "00000000-0000-4000-8000-000000000103",
+          startedAt: statsNow - 20 * dayMs,
+          count: 1,
+          examples: [{ quote: "I see her last week", correction: "I saw her last week" }],
+        },
+      ],
+    },
+  ],
+};
+
 async function openStats(page: Page, path = "/stats") {
   await page.clock.setFixedTime(statsNow);
   await page.goto(path);
@@ -555,6 +592,22 @@ test("says when there are no mistakes to show", async ({ page }) => {
     mistakes(page).getByText("Mistakes appear once a conversation's feedback is ready."),
   ).toBeVisible();
   await expect(mistakes(page).getByText("grouped by the rule behind them")).toBeHidden();
+});
+
+test("says mistakes are coming when none of the period's conversations has feedback yet", async ({
+  page,
+}) => {
+  await mockStats(page, { stats: { en: feedbackOnlyBeforeThisWeek } });
+  await openStats(page, "/stats?period=7");
+
+  await expect(
+    mistakes(page).getByText("Mistakes appear once a conversation's feedback is ready."),
+  ).toBeVisible();
+
+  await page.getByText("30 days", { exact: true }).click();
+  await expect(mistakes(page).getByRole("heading", { level: 3 })).toHaveText([
+    "Past tense for finished events New",
+  ]);
 });
 
 test("marks the titles and the examples with their languages", async ({ page }) => {

@@ -18,6 +18,7 @@ type StatsOptions = {
   settings?: Partial<Settings>;
   stats?: Partial<Record<LanguageCode, Stats>>;
   failStats?: boolean;
+  holdStats?: LanguageCode;
 };
 
 type BackendOptions = {
@@ -280,9 +281,10 @@ export async function mockSettings(page: Page, initial: Partial<Settings> = {}) 
 
 export async function mockStats(
   page: Page,
-  { settings, stats = {}, failStats = false }: StatsOptions = {},
+  { settings, stats = {}, failStats = false, holdStats }: StatsOptions = {},
 ) {
   const statsRequests: LanguageCode[] = [];
+  const released = Promise.withResolvers<void>();
 
   await page.route("**/api/**", (route) => route.abort());
   await page.route("**/api/settings", (route) =>
@@ -290,11 +292,14 @@ export async function mockStats(
   );
   await page.route(
     (url) => url.pathname === "/api/stats",
-    (route) => {
+    async (route) => {
       const language = languageCodeSchema.parse(
         new URL(route.request().url()).searchParams.get("language"),
       );
       statsRequests.push(language);
+      if (language === holdStats) {
+        await released.promise;
+      }
       return failStats
         ? route.fulfill({ status: 500, json: { error: "Something went wrong" } })
         : route.fulfill({ json: stats[language] ?? noStats });
@@ -305,5 +310,5 @@ export async function mockStats(
   );
   await page.route("**/api/sessions/*/report", (route) => route.fulfill({ json: sampleReport }));
 
-  return { statsRequests };
+  return { statsRequests, releaseStats: () => released.resolve() };
 }

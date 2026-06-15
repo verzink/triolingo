@@ -177,6 +177,28 @@ test("keeps the filters in the URL without adding to the history", async ({ page
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Home");
 });
 
+test("keeps the last language's stats on screen while the next language's load", async ({
+  page,
+}) => {
+  const backend = await mockStats(page, {
+    stats: { en: sampleStats, es: oneFailedConversation },
+    holdStats: "es",
+  });
+  await openStats(page);
+  const content = page.locator("[aria-busy]");
+  const newestConversation = conversations(page).getByRole("link").first();
+  await expect(newestConversation).toHaveText("Fri 23 Oct, 09:30");
+
+  await languageFilter(page).selectOption({ label: "Spanish" });
+  await expect.poll(() => backend.statsRequests).toContain("es");
+  await expect(newestConversation).toHaveText("Fri 23 Oct, 09:30");
+  await expect(content).toHaveAttribute("aria-busy", "true");
+
+  backend.releaseStats();
+  await expect(newestConversation).toHaveText("Fri 23 Oct, 11:00");
+  await expect(content).toHaveAttribute("aria-busy", "false");
+});
+
 test("falls back to 30 days for a period it doesn't know", async ({ page }) => {
   await mockStats(page);
   await openStats(page, "/stats?period=12");

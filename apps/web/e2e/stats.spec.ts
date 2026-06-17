@@ -692,3 +692,26 @@ test("says when there was no practice in the last 12 weeks", async ({ page }) =>
     table.getByRole("cell", { name: "Friday 23 October: no practice", exact: true }),
   ).toBeVisible();
 });
+
+test("shows the chosen period and the calendar shades in forced colours", async ({ page }) => {
+  await page.emulateMedia({ forcedColors: "active" });
+  await mockStats(page, { stats: { en: sampleStats } });
+  await openStats(page);
+  const swatches = calendar(page).getByText("Less").locator("span span");
+
+  await expect(page.getByRole("radio", { name: "30 days" })).toBeChecked();
+  const unchecked = await page
+    .getByText("7 days", { exact: true })
+    .evaluate((label) => getComputedStyle(label).backgroundColor);
+  await expect(page.getByText("30 days", { exact: true })).not.toHaveCSS(
+    "background-color",
+    unchecked,
+  );
+  await expect
+    .poll(() =>
+      swatches.evaluateAll(
+        (spans) => new Set(spans.map((span) => getComputedStyle(span).backgroundColor)).size,
+      ),
+    )
+    .toBe(5);
+});

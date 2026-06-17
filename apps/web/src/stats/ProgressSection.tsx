@@ -146,11 +146,11 @@ function Legend() {
   return (
     <div aria-hidden className="flex flex-wrap gap-x-5 gap-y-1 text-sm text-muted">
       <span className="flex items-center gap-2">
-        <span className="mx-1 size-2 rounded-full bg-muted" />
+        <span className="mx-1 size-2 rounded-full bg-muted forced-color-adjust-none" />
         Each conversation
       </span>
       <span className="flex items-center gap-2">
-        <span className="h-0.5 w-4 rounded-full bg-accent" />
+        <span className="h-0.5 w-4 rounded-full bg-accent forced-color-adjust-none" />
         Average of the last 3 conversations
       </span>
     </div>

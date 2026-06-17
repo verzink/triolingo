@@ -7,7 +7,7 @@ const weekdays = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Satur
 
 const shortWeekdayLength = 3;
 
-const square = "block size-4 rounded-sm";
+const square = "block size-4 rounded-sm forced-color-adjust-none";
 
 const shades = [
   "bg-line",

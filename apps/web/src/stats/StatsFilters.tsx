@@ -13,7 +13,7 @@ const periodLabels: Record<Period, string> = {
 
 const filterLabel = "text-sm text-muted";
 
-const pill = `${outlineButton} has-checked:border-accent has-checked:bg-accent has-checked:text-surface has-focus-visible:outline-2 has-focus-visible:outline-offset-4 has-focus-visible:outline-accent`;
+const pill = `${outlineButton} has-checked:border-accent has-checked:bg-accent has-checked:text-surface has-focus-visible:outline-2 has-focus-visible:outline-offset-4 has-focus-visible:outline-accent forced-colors:has-checked:border-[Highlight] forced-colors:has-checked:bg-[Highlight] forced-colors:has-checked:text-[HighlightText] forced-colors:has-checked:forced-color-adjust-none`;
 
 export function StatsFilters({ language, period }: { language: LanguageCode; period: Period }) {
   const periodName = useId();

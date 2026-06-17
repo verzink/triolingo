@@ -183,7 +183,7 @@ function Plot({ points, metric, scales, width, hintId }: PlotProps) {
               }
             }}
           >
-            <span className="size-2 rounded-full bg-muted ring-2 ring-canvas" />
+            <span className="size-2 rounded-full bg-muted ring-2 ring-canvas forced-color-adjust-none" />
           </Link>
         ))}
       </fieldset>
@@ -191,7 +191,7 @@ function Plot({ points, metric, scales, width, hintId }: PlotProps) {
         <>
           <span
             aria-hidden
-            className="pointer-events-none absolute size-3 -translate-1/2 rounded-full bg-ink ring-2 ring-canvas"
+            className="pointer-events-none absolute size-3 -translate-1/2 rounded-full bg-ink ring-2 ring-canvas forced-color-adjust-none"
             style={{ left: x(shown.startedAt), top: y(shown.value) }}
           />
           <Tooltip
@@ -250,14 +250,14 @@ function Tooltip({
     >
       <p className="text-muted">{conversationTime(point.startedAt)}</p>
       <p className="mt-1 flex items-center gap-2">
-        <span className="mx-1 size-2 rounded-full bg-muted" />
+        <span className="mx-1 size-2 rounded-full bg-muted forced-color-adjust-none" />
         <span>
           <span className="font-medium">{metricValue(point.value, metric)}</span>{" "}
           <span className="text-muted">{metric.unit}</span>
         </span>
       </p>
       <p className="flex items-center gap-2">
-        <span className="h-0.5 w-4 rounded-full bg-accent" />
+        <span className="h-0.5 w-4 rounded-full bg-accent forced-color-adjust-none" />
         <span>
           <span className="font-medium">{metricValue(point.average, metric)}</span>{" "}
           <span className="text-muted">average</span>

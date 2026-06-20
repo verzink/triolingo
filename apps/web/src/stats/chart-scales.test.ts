@@ -1,3 +1,4 @@
+import { metrics } from "@triolingo/shared/metrics";
 import { metricSeries, splitByPeriod } from "@triolingo/shared/progress";
 import { expect, test } from "vitest";
 import { chartScales } from "./chart-scales";
@@ -86,4 +87,16 @@ test("keeps a flat series at zero off the negative side", () => {
   };
 
   expect(chartScales([point], "all", statsNow, width).y.domain()).toEqual([0, 1]);
+});
+
+test("keeps a flat share of correct sounds from going past 100", () => {
+  const point = {
+    sessionId: "00000000-0000-4000-8000-000000000101",
+    startedAt: new Date(2026, 9, 23, 9, 30).getTime(),
+    value: 96,
+    average: 96,
+  };
+  const { y } = chartScales([point], "all", statsNow, width, metrics.correctSounds.max);
+
+  expect(y.domain()).toEqual([85, 100]);
 });

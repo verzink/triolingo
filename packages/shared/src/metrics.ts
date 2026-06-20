@@ -17,6 +17,7 @@ export type MetricDefinition = {
   label: string;
   unit: string;
   decimals: 0 | 1;
+  max?: number;
   better: "higher" | "lower";
   group: "fluency" | "accuracy" | "vocabulary" | "pronunciation";
   requires: "fillerWords" | "pronunciation" | null;
@@ -100,6 +101,7 @@ export const metrics: Record<MetricKey, MetricDefinition> = {
     label: "Correct sounds",
     unit: "%",
     decimals: 1,
+    max: 100,
     better: "higher",
     group: "pronunciation",
     requires: "pronunciation",

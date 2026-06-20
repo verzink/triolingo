@@ -49,7 +49,7 @@ export function ProgressChart({ points, period, now, metric }: ChartProps) {
           <Plot
             points={points}
             metric={metric}
-            scales={chartScales(points, period, now, width)}
+            scales={chartScales(points, period, now, width, metric.max)}
             width={width}
             hintId={hintId}
           />

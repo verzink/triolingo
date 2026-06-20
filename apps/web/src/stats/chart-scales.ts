@@ -36,7 +36,7 @@ function firstDay(points: MetricPoint[], period: Period, now: number): number {
   return first === undefined ? weekStart : Math.min(dayStart(first.startedAt, 0), weekStart);
 }
 
-function valueExtent(points: MetricPoint[]): [number, number] {
+function valueExtent(points: MetricPoint[], max: number): [number, number] {
   const values = points.flatMap(({ value, average }) => [value, average]);
   const low = Math.min(...values);
   const high = Math.max(...values);
@@ -44,17 +44,23 @@ function valueExtent(points: MetricPoint[]): [number, number] {
     return [low, high];
   }
   const padding = Math.max(Math.abs(low) * flatPaddingShare, smallestFlatPadding);
-  return [Math.max(0, low - padding), high + padding];
+  return [Math.max(0, low - padding), Math.min(max, high + padding)];
 }
 
-export function chartScales(points: MetricPoint[], period: Period, now: number, width: number) {
+export function chartScales(
+  points: MetricPoint[],
+  period: Period,
+  now: number,
+  width: number,
+  max = Number.POSITIVE_INFINITY,
+) {
   const start = firstDay(points, period, now);
   const tomorrow = dayStart(now, -1);
   const x = scaleTime()
     .domain([start, tomorrow])
     .range([margin.left, width - margin.right]);
   const y = scaleLinear()
-    .domain(valueExtent(points))
+    .domain(valueExtent(points, max))
     .nice(tickCount)
     .range([chartHeight - margin.bottom, margin.top]);
   return {

@@ -8,6 +8,7 @@ import {
 } from "@triolingo/shared/progress";
 import type { Stats } from "@triolingo/shared/stats";
 import type { Change } from "./ChangeIcon";
+import { previousPhrases } from "./period";
 
 export type Kpi = {
   label: string;
@@ -27,15 +28,16 @@ function rounded({ current, previous }: Windows, round: (value: number) => numbe
   };
 }
 
-function changeSince(previous: number, current: number, days: Exclude<Period, "all">): Change {
+function changeSince(previous: number, current: number, period: Exclude<Period, "all">): Change {
   const before = previous.toLocaleString("en-GB");
+  const since = previousPhrases[period];
   if (current > previous) {
-    return { direction: "up", text: `Up from ${before} in the previous ${days} days` };
+    return { direction: "up", text: `Up from ${before} in ${since}` };
   }
   if (current < previous) {
-    return { direction: "down", text: `Down from ${before} in the previous ${days} days` };
+    return { direction: "down", text: `Down from ${before} in ${since}` };
   }
-  return { direction: "same", text: `Same as the previous ${days} days` };
+  return { direction: "same", text: `Same as ${since}` };
 }
 
 function tile(

@@ -2,7 +2,7 @@ import { type MetricDefinition, trendOf } from "@triolingo/shared/metrics";
 import type { Period } from "@triolingo/shared/progress";
 import { metricValue } from "../report/format";
 import type { Change } from "./ChangeIcon";
-import { periodPhrases } from "./period";
+import { periodPhrases, previousPhrases } from "./period";
 
 const trendWords = {
   better: "Better than",
@@ -27,6 +27,6 @@ export function progressSummary(
   const before = `${metricValue(previous, metric)} ${metric.unit}`;
   return {
     average,
-    change: { direction, text: `${trendWords[trend]} the previous ${period} days (${before})` },
+    change: { direction, text: `${trendWords[trend]} ${previousPhrases[period]} (${before})` },
   };
 }

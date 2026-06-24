@@ -1,7 +1,7 @@
 import type { Period } from "@triolingo/shared/progress";
 import type { Stats } from "@triolingo/shared/stats";
 import { Dash } from "../ui/Dash";
-import { ChangeIcon } from "./ChangeIcon";
+import { type Change, ChangeIcon } from "./ChangeIcon";
 import { CountUp } from "./CountUp";
 import { type Kpi, kpis } from "./kpis";
 
@@ -44,12 +44,12 @@ function Tile({ label, value, unit, change }: Kpi) {
           </>
         )}
       </dd>
-      {change !== null && <Change {...change} />}
+      {change !== null && <ChangeLine {...change} />}
     </div>
   );
 }
 
-function Change({ direction, text }: NonNullable<Kpi["change"]>) {
+function ChangeLine({ direction, text }: Change) {
   return (
     <dd className="mt-1 flex gap-1.5 text-sm text-pretty text-muted">
       <ChangeIcon direction={direction} />

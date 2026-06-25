@@ -51,7 +51,9 @@ test("polls the stats every 5 seconds until no conversation is being analysed", 
 
   await advance(0);
   expect(fetchMock).toHaveBeenCalledTimes(1);
-  await advance(5_000);
+  await advance(4_999);
+  expect(fetchMock).toHaveBeenCalledTimes(1);
+  await advance(1);
   expect(fetchMock).toHaveBeenCalledTimes(2);
   await advance(15_000);
   expect(fetchMock).toHaveBeenCalledTimes(2);

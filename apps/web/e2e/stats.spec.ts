@@ -693,11 +693,14 @@ test("says when there was no practice in the last 12 weeks", async ({ page }) =>
   ).toBeVisible();
 });
 
-test("shows the chosen period and the calendar shades in forced colours", async ({ page }) => {
+test("shows the chosen period, the chart dots and the calendar shades in forced colours", async ({
+  page,
+}) => {
   await page.emulateMedia({ forcedColors: "active" });
   await mockStats(page, { stats: { en: sampleStats } });
   await openStats(page);
   const swatches = calendar(page).getByText("Less").locator("span span");
+  const firstDot = paceChart(page).getByRole("link").first().locator("span");
 
   await expect(page.getByRole("radio", { name: "30 days" })).toBeChecked();
   const unchecked = await page
@@ -707,6 +710,7 @@ test("shows the chosen period and the calendar shades in forced colours", async 
     "background-color",
     unchecked,
   );
+  await expect(firstDot).not.toHaveCSS("background-color", unchecked);
   await expect
     .poll(() =>
       swatches.evaluateAll(

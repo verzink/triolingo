@@ -177,7 +177,7 @@ test("keeps the filters in the URL without adding to the history", async ({ page
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Home");
 });
 
-test("keeps the last language's stats on screen while the next language's load", async ({
+test("keeps the last language's stats on screen while the next language's stats load", async ({
   page,
 }) => {
   const backend = await mockStats(page, {

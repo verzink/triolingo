@@ -4,6 +4,7 @@ import { type LanguageCode, languageCodeSchema } from "@triolingo/shared/languag
 import { type ReplyRequest, replyRequestSchema } from "@triolingo/shared/reply";
 import type { SessionStart } from "@triolingo/shared/session";
 import { defaultSettings, type Settings, settingsSchema } from "@triolingo/shared/settings";
+import type { Stats } from "@triolingo/shared/stats";
 import type { Voice, VoiceGender } from "@triolingo/shared/voices";
 import { encodeWav, recordingSampleRate } from "@triolingo/shared/wav";
 import * as z from "zod";
@@ -12,6 +13,13 @@ import { sampleReport } from "../src/report/test-report";
 type Upload = { method: string; contentType: string | null; body: Buffer | null };
 
 type SnippetRequest = { startMs: string | null; endMs: string | null };
+
+type StatsOptions = {
+  settings?: Partial<Settings>;
+  stats?: Partial<Record<LanguageCode, Stats>>;
+  failStats?: boolean;
+  holdStats?: LanguageCode;
+};
 
 type BackendOptions = {
   startFails?: boolean;
@@ -40,6 +48,8 @@ const auraCommandSchema = z.discriminatedUnion("type", [
 ]);
 
 const settingsPatchSchema = z.record(z.string(), z.unknown());
+
+const noStats: Stats = { conversations: [], patterns: [] };
 
 const sampleHost = "https://samples.test";
 
@@ -267,4 +277,38 @@ export async function mockSettings(page: Page, initial: Partial<Settings> = {}) 
       nextSaveFails = true;
     },
   };
+}
+
+export async function mockStats(
+  page: Page,
+  { settings, stats = {}, failStats = false, holdStats }: StatsOptions = {},
+) {
+  const statsRequests: LanguageCode[] = [];
+  const released = Promise.withResolvers<void>();
+
+  await page.route("**/api/**", (route) => route.abort());
+  await page.route("**/api/settings", (route) =>
+    route.fulfill({ json: { ...defaultSettings, ...settings } }),
+  );
+  await page.route(
+    (url) => url.pathname === "/api/stats",
+    async (route) => {
+      const language = languageCodeSchema.parse(
+        new URL(route.request().url()).searchParams.get("language"),
+      );
+      statsRequests.push(language);
+      if (language === holdStats) {
+        await released.promise;
+      }
+      return failStats
+        ? route.fulfill({ status: 500, json: { error: "Something went wrong" } })
+        : route.fulfill({ json: stats[language] ?? noStats });
+    },
+  );
+  await page.route("**/api/sessions/*/analysis", (route) =>
+    route.fulfill({ json: { status: "done" } satisfies AnalysisState }),
+  );
+  await page.route("**/api/sessions/*/report", (route) => route.fulfill({ json: sampleReport }));
+
+  return { statsRequests, releaseStats: () => released.resolve() };
 }

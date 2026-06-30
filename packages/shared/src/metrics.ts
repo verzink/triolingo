@@ -16,6 +16,8 @@ export type MetricKey = (typeof metricKeys)[number];
 export type MetricDefinition = {
   label: string;
   unit: string;
+  decimals: 0 | 1;
+  max?: number;
   better: "higher" | "lower";
   group: "fluency" | "accuracy" | "vocabulary" | "pronunciation";
   requires: "fillerWords" | "pronunciation" | null;
@@ -26,6 +28,7 @@ export const metrics: Record<MetricKey, MetricDefinition> = {
   wpm: {
     label: "Speaking pace",
     unit: "words/min",
+    decimals: 0,
     better: "higher",
     group: "fluency",
     requires: null,
@@ -34,6 +37,7 @@ export const metrics: Record<MetricKey, MetricDefinition> = {
   mlr: {
     label: "Words between pauses",
     unit: "words",
+    decimals: 1,
     better: "higher",
     group: "fluency",
     requires: null,
@@ -42,6 +46,7 @@ export const metrics: Record<MetricKey, MetricDefinition> = {
   midClausePauses: {
     label: "Mid-sentence pauses",
     unit: "per 100 words",
+    decimals: 1,
     better: "lower",
     group: "fluency",
     requires: null,
@@ -50,6 +55,7 @@ export const metrics: Record<MetricKey, MetricDefinition> = {
   longPauses: {
     label: "Long pauses",
     unit: "per 100 words",
+    decimals: 1,
     better: "lower",
     group: "fluency",
     requires: null,
@@ -58,6 +64,7 @@ export const metrics: Record<MetricKey, MetricDefinition> = {
   fillers: {
     label: "Filler words",
     unit: "per 100 words",
+    decimals: 1,
     better: "lower",
     group: "fluency",
     requires: "fillerWords",
@@ -66,6 +73,7 @@ export const metrics: Record<MetricKey, MetricDefinition> = {
   errors: {
     label: "Mistakes",
     unit: "per 100 words",
+    decimals: 1,
     better: "lower",
     group: "accuracy",
     requires: null,
@@ -74,6 +82,7 @@ export const metrics: Record<MetricKey, MetricDefinition> = {
   mtld: {
     label: "Vocabulary range",
     unit: "MTLD",
+    decimals: 1,
     better: "higher",
     group: "vocabulary",
     requires: null,
@@ -82,6 +91,7 @@ export const metrics: Record<MetricKey, MetricDefinition> = {
   wordsPerTurn: {
     label: "Answer length",
     unit: "words per turn",
+    decimals: 1,
     better: "higher",
     group: "vocabulary",
     requires: null,
@@ -90,6 +100,8 @@ export const metrics: Record<MetricKey, MetricDefinition> = {
   correctSounds: {
     label: "Correct sounds",
     unit: "%",
+    decimals: 1,
+    max: 100,
     better: "higher",
     group: "pronunciation",
     requires: "pronunciation",
@@ -98,6 +110,7 @@ export const metrics: Record<MetricKey, MetricDefinition> = {
   unreducedVowels: {
     label: "Full vowels in weak syllables",
     unit: "per 100 words",
+    decimals: 1,
     better: "lower",
     group: "pronunciation",
     requires: "pronunciation",

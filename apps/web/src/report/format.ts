@@ -1,3 +1,5 @@
+import type { MetricDefinition } from "@triolingo/shared/metrics";
+
 export function speakingTime(ms: number): string {
   const totalSeconds = Math.round(ms / 1000);
   const minutes = Math.floor(totalSeconds / 60);
@@ -6,4 +8,11 @@ export function speakingTime(ms: number): string {
     return `${seconds} s`;
   }
   return seconds === 0 ? `${minutes} min` : `${minutes} min ${seconds} s`;
+}
+
+export function metricValue(
+  value: number,
+  { decimals }: Pick<MetricDefinition, "decimals">,
+): string {
+  return value.toLocaleString("en-GB", { maximumFractionDigits: decimals });
 }

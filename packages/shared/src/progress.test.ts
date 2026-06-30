@@ -69,6 +69,10 @@ function hit(startedAt: number, count: number, examples: Hit["examples"] = []): 
   return { sessionId: crypto.randomUUID(), startedAt, count, examples };
 }
 
+function conversationOf({ sessionId, startedAt }: Hit) {
+  return { sessionId, startedAt };
+}
+
 describe("splitByPeriod", () => {
   test("splits 7 days into today with the 6 days before it and the 7 days before those", () => {
     const items = [at(9, 23, 59), at(10, 0), at(16, 23, 59), at(17, 0), at(23)].map(
@@ -272,9 +276,9 @@ describe("periodMistakes", () => {
     const [mistake] = periodMistakes([pattern(1, "recurring", [tuesday, thursday])], 7, now);
 
     expect(mistake?.examples).toEqual([
-      { sessionId: thursday.sessionId, ...told },
-      { sessionId: thursday.sessionId, ...bought },
-      { sessionId: tuesday.sessionId, ...saw },
+      { ...conversationOf(thursday), ...told },
+      { ...conversationOf(thursday), ...bought },
+      { ...conversationOf(tuesday), ...saw },
     ]);
   });
 
@@ -283,7 +287,7 @@ describe("periodMistakes", () => {
     const earlier = hit(at(12), 2, [went, told]);
     const [mistake] = periodMistakes([pattern(1, "recurring", [earlier, tuesday])], 7, now);
 
-    expect(mistake?.examples).toEqual([{ sessionId: tuesday.sessionId, ...saw }]);
+    expect(mistake?.examples).toEqual([{ ...conversationOf(tuesday), ...saw }]);
   });
 
   test("lists recurring mistakes first, then new, improving and mastered ones, the most frequent first", () => {

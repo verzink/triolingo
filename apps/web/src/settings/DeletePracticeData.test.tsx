@@ -3,10 +3,11 @@ import { cleanup, render, screen, within } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { defaultSettings } from "@triolingo/shared/settings";
 import { afterEach, expect, test, vi } from "vitest";
-import { reportQuery, settingsQuery } from "../api/queries";
+import { reportQuery, settingsQuery, statsQuery } from "../api/queries";
 import { serve } from "../api/test-fetch";
 import { Conversation } from "../conversation/context";
 import { sampleReport } from "../report/test-report";
+import { sampleStats } from "../stats/test-stats";
 import { DeletePracticeData } from "./DeletePracticeData";
 
 const help =
@@ -36,10 +37,11 @@ async function openDialog() {
   return within(screen.getByRole("alertdialog", { name: "Delete all practice data?" }));
 }
 
-test("deletes the practice data once confirmed and forgets the cached reports but not the settings", async () => {
+test("deletes the practice data once confirmed and forgets the cached reports and stats but not the settings", async () => {
   const fetchMock = serve({ "/api/data": () => new Response(null, { status: 204 }) });
   const client = new QueryClient();
   client.setQueryData(reportQuery("s1").queryKey, sampleReport);
+  client.setQueryData(statsQuery("en").queryKey, sampleStats);
   client.setQueryData(settingsQuery.queryKey, defaultSettings);
   renderDeletePracticeData(client);
 
@@ -50,6 +52,7 @@ test("deletes the practice data once confirmed and forgets the cached reports bu
   expect(screen.queryByRole("alertdialog")).toBeNull();
   expect(fetchMock.mock.calls).toEqual([deleteRequest]);
   expect(client.getQueryData(reportQuery("s1").queryKey)).toBeUndefined();
+  expect(client.getQueryData(statsQuery("en").queryKey)).toBeUndefined();
   expect(client.getQueryData(settingsQuery.queryKey)).toEqual(defaultSettings);
 });
 

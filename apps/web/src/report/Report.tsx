@@ -1,11 +1,12 @@
 import { type LanguageCode, languages } from "@triolingo/shared/languages";
 import type { Report as ReportData } from "@triolingo/shared/report";
-import { ArrowRight, Play, Square } from "lucide-react";
+import { Play, Square } from "lucide-react";
 import { snippetUrl } from "../api/sessions";
 import { useClipPlayer } from "../audio/clip-player";
 import { Section } from "../ui/Section";
 import { speakingTime } from "./format";
 import { MetricTable } from "./MetricTable";
+import { Rewrite } from "./Rewrite";
 
 const dateTime = new Intl.DateTimeFormat("en-GB", { dateStyle: "long", timeStyle: "short" });
 
@@ -173,23 +174,5 @@ function SnippetButton({
     >
       <Icon aria-hidden className="size-4" />
     </button>
-  );
-}
-
-function Rewrite({ said, better, lang }: { said: string; better: string; lang: LanguageCode }) {
-  return (
-    <p className="flex flex-wrap gap-x-2">
-      <span className="sr-only">You said:</span>
-      <span lang={lang} className="text-muted">
-        “{said}”
-      </span>
-      <span className="flex gap-2">
-        <ArrowRight aria-hidden className="mt-1 size-4 shrink-0 text-muted" />
-        <span className="sr-only">Better:</span>
-        <span lang={lang} className="font-medium">
-          {better}
-        </span>
-      </span>
-    </p>
   );
 }

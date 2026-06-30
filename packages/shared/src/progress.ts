@@ -16,14 +16,14 @@ type Windows<T> = { current: T[]; previous: T[] | null };
 
 type Total = { current: number; previous: number | null };
 
-type CalendarDay = { day: number; conversations: number; speakingMs: number };
+export type CalendarDay = { day: number; conversations: number; speakingMs: number };
 
-type MetricPoint = { sessionId: string; startedAt: number; value: number; average: number };
+export type MetricPoint = { sessionId: string; startedAt: number; value: number; average: number };
 
-type PeriodMistake = Omit<Pattern, "hits"> & {
+export type PeriodMistake = Omit<Pattern, "hits"> & {
   inPeriod: number;
   overall: number;
-  examples: { sessionId: string; quote: string; correction: string }[];
+  examples: { sessionId: string; startedAt: number; quote: string; correction: string }[];
 };
 
 const calendarWeeks = 12;
@@ -38,7 +38,7 @@ const examplesPerMistake = 3;
 
 const statusOrder: PatternStatus[] = ["recurring", "new", "improving", "mastered"];
 
-function dayStart(time: number, daysBefore: number): number {
+export function dayStart(time: number, daysBefore: number): number {
   const date = new Date(time);
   return new Date(date.getFullYear(), date.getMonth(), date.getDate() - daysBefore).getTime();
 }
@@ -65,8 +65,8 @@ function mistakeCount(hits: readonly Hit[]): number {
 
 function newestExamples(hits: readonly Hit[]): PeriodMistake["examples"] {
   return hits
-    .flatMap(({ sessionId, examples }) =>
-      examples.map(({ quote, correction }) => ({ sessionId, quote, correction })),
+    .flatMap(({ sessionId, startedAt, examples }) =>
+      examples.map(({ quote, correction }) => ({ sessionId, startedAt, quote, correction })),
     )
     .slice(-examplesPerMistake)
     .toReversed();

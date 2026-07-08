@@ -1,0 +1,97 @@
+import { type PhoneScore, margin } from "./align";
+import { type Phone, cleanWord, isVowel } from "./phones";
+import { soundKey } from "./sounds";
+
+export type Verdict = "ok" | "sound" | "unreduced";
+
+const consonantMargin = -2;
+const vowelMargin = -2.5;
+const minRivalLp = Math.log(0.15);
+const minUnreducedLp = Math.log(0.3);
+
+const ignoredExpected = new Set(["ə", "ᵻ", "əl", "ɚ", "ɐ"]);
+
+const reducedVowels = new Set(["ə", "ɚ", "əl", "ᵻ", "ɐ", "ɪ"]);
+
+const fullVowels = new Set([
+  "a",
+  "æ",
+  "ɑ",
+  "ɑː",
+  "ɛ",
+  "e",
+  "o",
+  "oʊ",
+  "ɔ",
+  "ɔː",
+  "u",
+  "uː",
+  "eɪ",
+  "aɪ",
+  "aʊ",
+  "ɔɪ",
+]);
+
+const acceptable = new Set([
+  soundKey("t", "ɾ"),
+  soundKey("d", "ɾ"),
+  soundKey("t", "ʔ"),
+  soundKey("n", "ŋ"),
+  soundKey("iː", "i"),
+  soundKey("uː", "u"),
+  soundKey("ɑː", "ɑ"),
+  soundKey("ɑː", "ɔ"),
+  soundKey("ɔ", "ɑː"),
+  soundKey("ɔ", "ɑ"),
+  soundKey("ɔ", "ʌ"),
+  soundKey("ʌ", "ə"),
+  soundKey("ɪ", "ə"),
+  soundKey("ɪ", "ᵻ"),
+  soundKey("ɛ", "e"),
+  soundKey("ɪɹ", "iː"),
+  soundKey("iə", "ɪ"),
+  soundKey("iə", "iː"),
+  soundKey("ɛɹ", "ɛ"),
+  soundKey("ʊɹ", "ʊ"),
+  soundKey("ɜː", "ɚ"),
+  soundKey("ɹ", "ɚ"),
+  soundKey("oːɹ", "ɔ"),
+]);
+
+const functionWords = new Set(
+  [
+    "a an the and or but of to in on at for with from by as is am are was were be been being it its",
+    "i you he she we they me him her us them my your his our their this that these those there here",
+    "do does did have has had will would can could should shall may might must not no so if then",
+    "than just very really also too up out about into over i'm it's don't doesn't didn't can't won't",
+    "i've you're we're they're that's there's what's let's i'll i'd yeah yes oh okay ok um uh",
+  ].flatMap((line) => line.split(" ")),
+);
+
+export function judge(
+  word: string,
+  phone: Phone,
+  score: PhoneScore,
+  heard: string,
+): Verdict | null {
+  const vowel = isVowel(phone);
+  const functionWord = functionWords.has(cleanWord(word));
+  const accepted = acceptable.has(soundKey(phone.symbol, heard));
+  if (phone.stress === 0 && !functionWord && reducedVowels.has(phone.symbol)) {
+    const unreduced =
+      fullVowels.has(heard) &&
+      margin(score) <= vowelMargin &&
+      score.rivalLp >= minUnreducedLp &&
+      !accepted;
+    return unreduced ? "unreduced" : "ok";
+  }
+  if (ignoredExpected.has(phone.symbol)) {
+    return null;
+  }
+  if (vowel && (functionWord || phone.stress !== 1)) {
+    return null;
+  }
+  const limit = vowel ? vowelMargin : consonantMargin;
+  const wrong = margin(score) <= limit && score.rivalLp >= minRivalLp && !accepted;
+  return wrong ? "sound" : "ok";
+}

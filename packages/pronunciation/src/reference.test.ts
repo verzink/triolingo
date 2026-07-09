@@ -1,10 +1,14 @@
 import { expect, test } from "bun:test";
-import { type LogProbs, ctcAlign, scorePhones } from "./align";
+import { type LogProbs, type PhoneScore, ctcAlign, scorePhones } from "./align";
+import { judge } from "./judge";
+import type { Stress } from "./phones";
 import reference from "./reference.fixture.json";
-import { blankId, phoneId, specialIds, vocabSize } from "./vocab";
+import { blankId, phoneId, phoneSymbol, specialIds, vocabSize } from "./vocab";
 
 type Case = (typeof reference.cases)[number];
 type Chunk = Case["chunks"][number];
+type Score = Case["scores"][number];
+type Judgement = Case["verdicts"][number];
 
 function isEntry(entry: number[]): entry is [number, number] {
   return entry.length === 2;
@@ -12,6 +16,10 @@ function isEntry(entry: number[]): entry is [number, number] {
 
 function isPhone(pair: (string | number)[]): pair is [string, number] {
   return pair.length === 2 && typeof pair[0] === "string" && typeof pair[1] === "number";
+}
+
+function isStress(stress: number): stress is Stress {
+  return stress === 0 || stress === 1 || stress === 2;
 }
 
 function logProbsOf(chunk: Chunk): LogProbs {
@@ -41,19 +49,37 @@ function alignChunk(fixtureCase: Case, chunk: Chunk) {
   return { phones, scores: scorePhones(logProbs, tokens, spans, specialIds) };
 }
 
+function phoneScoreOf({ start, end, expected, rival, rivalLp }: Score): PhoneScore {
+  return { start, end, expectedLp: expected, rivalId: rival, rivalLp };
+}
+
+function judgeAgain({ turns, scores }: Case, { turn, word, phone }: Judgement): Judgement[] {
+  const spoken = turns[turn]?.words[word];
+  const pair = spoken?.phones[phone];
+  const score = scores.filter((entry) => entry.turn === turn && entry.word === word)[phone];
+  if (spoken === undefined || pair === undefined || !isPhone(pair) || score === undefined) {
+    return [];
+  }
+  const [symbol, stress] = pair;
+  const heard = phoneSymbol(score.rival);
+  if (!isStress(stress) || heard === undefined) {
+    return [];
+  }
+  const verdict = judge(spoken.text, { symbol, stress }, phoneScoreOf(score), heard);
+  return [{ turn, word, phone, verdict }];
+}
+
 test.each(reference.cases)("$name: phones align and score as in the reference", (fixtureCase) => {
   const chunks = fixtureCase.chunks.map((chunk) => alignChunk(fixtureCase, chunk));
 
   expect(chunks.flatMap(({ phones }) => phones)).toEqual(
     fixtureCase.scores.map(({ turn, word, symbol, stress }) => ({ turn, word, symbol, stress })),
   );
-  expect(chunks.flatMap(({ scores }) => scores)).toEqual(
-    fixtureCase.scores.map(({ start, end, expected, rival, rivalLp }) => ({
-      start,
-      end,
-      expectedLp: expected,
-      rivalId: rival,
-      rivalLp,
-    })),
-  );
+  expect(chunks.flatMap(({ scores }) => scores)).toEqual(fixtureCase.scores.map(phoneScoreOf));
+});
+
+test.each(reference.cases)("$name: phones are judged as in the reference", (fixtureCase) => {
+  const verdicts = fixtureCase.verdicts.flatMap((judgement) => judgeAgain(fixtureCase, judgement));
+
+  expect(verdicts).toEqual(fixtureCase.verdicts);
 });

@@ -70,6 +70,9 @@
     },
     "packages/pronunciation": {
       "name": "@triolingo/pronunciation",
+      "dependencies": {
+        "@triolingo/shared": "workspace:*",
+      },
       "devDependencies": {
         "@types/bun": "^1.4.2",
       },

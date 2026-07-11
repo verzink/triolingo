@@ -68,6 +68,10 @@ const functionWords = new Set(
   ].flatMap((line) => line.split(" ")),
 );
 
+export function isFunctionWord(word: string): boolean {
+  return functionWords.has(cleanWord(word));
+}
+
 export function judge(
   word: string,
   phone: Phone,
@@ -75,7 +79,7 @@ export function judge(
   heard: string,
 ): Verdict | null {
   const vowel = isVowel(phone);
-  const functionWord = functionWords.has(cleanWord(word));
+  const functionWord = isFunctionWord(word);
   const accepted = acceptable.has(soundKey(phone.symbol, heard));
   if (phone.stress === 0 && !functionWord && reducedVowels.has(phone.symbol)) {
     const unreduced =

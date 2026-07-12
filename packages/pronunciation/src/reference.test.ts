@@ -1,14 +1,20 @@
 import { expect, test } from "bun:test";
+import { pronunciationResultSchema } from "@triolingo/shared/pronunciation";
 import { type LogProbs, type PhoneScore, ctcAlign, scorePhones } from "./align";
+import { assess } from "./assess";
+import type { AudioRange, SpokenTurn } from "./chunks";
 import { judge } from "./judge";
 import type { Stress } from "./phones";
 import reference from "./reference.fixture.json";
 import { blankId, phoneId, phoneSymbol, specialIds, vocabSize } from "./vocab";
 
 type Case = (typeof reference.cases)[number];
+type Turn = Case["turns"][number];
 type Chunk = Case["chunks"][number];
 type Score = Case["scores"][number];
 type Judgement = Case["verdicts"][number];
+
+const trailingSilenceMs = 500;
 
 function isEntry(entry: number[]): entry is [number, number] {
   return entry.length === 2;
@@ -22,7 +28,7 @@ function isStress(stress: number): stress is Stress {
   return stress === 0 || stress === 1 || stress === 2;
 }
 
-function logProbsOf(chunk: Chunk): LogProbs {
+function recordedLogProbs(chunk: Chunk): LogProbs {
   const values = new Float32Array(chunk.frames * vocabSize).fill(reference.floor);
   chunk.rows.forEach((row, frame) => {
     for (const [id, value] of row.filter(isEntry)) {
@@ -44,7 +50,7 @@ function phonesOf({ turns }: Case, { turn, firstWord, wordCount }: Chunk) {
 function alignChunk(fixtureCase: Case, chunk: Chunk) {
   const phones = phonesOf(fixtureCase, chunk);
   const tokens = phones.flatMap(({ symbol }) => phoneId(symbol) ?? []);
-  const logProbs = logProbsOf(chunk);
+  const logProbs = recordedLogProbs(chunk);
   const spans = ctcAlign(logProbs, tokens, blankId) ?? [];
   return { phones, scores: scorePhones(logProbs, tokens, spans, specialIds) };
 }
@@ -69,6 +75,22 @@ function judgeAgain({ turns, scores }: Case, { turn, word, phone }: Judgement): 
   return [{ turn, word, phone, verdict }];
 }
 
+function spokenTurnOf({ words }: Turn): SpokenTurn {
+  return {
+    words: words.map(({ phones, ...word }) => ({
+      ...word,
+      phones: phones
+        .filter(isPhone)
+        .flatMap(([symbol, stress]) => (isStress(stress) ? [{ symbol, stress }] : [])),
+    })),
+  };
+}
+
+function unreducedWordsOf({ verdicts }: Case): number {
+  const unreduced = verdicts.filter(({ verdict }) => verdict === "unreduced");
+  return new Set(unreduced.map(({ turn, word }) => `${turn}/${word}`)).size;
+}
+
 test.each(reference.cases)("$name: phones align and score as in the reference", (fixtureCase) => {
   const chunks = fixtureCase.chunks.map((chunk) => alignChunk(fixtureCase, chunk));
 
@@ -82,4 +104,24 @@ test.each(reference.cases)("$name: phones are judged as in the reference", (fixt
   const verdicts = fixtureCase.verdicts.flatMap((judgement) => judgeAgain(fixtureCase, judgement));
 
   expect(verdicts).toEqual(fixtureCase.verdicts);
+});
+
+test.each(reference.cases)("$name: turns are assessed as in the reference", async (fixtureCase) => {
+  const turns = fixtureCase.turns.map(spokenTurnOf);
+  const ends = turns.flatMap(({ words }) => words.map(({ endMs }) => endMs));
+  const ranges: AudioRange[] = [];
+  const logProbsOf = async (range: AudioRange) => {
+    const chunk = fixtureCase.chunks[ranges.length];
+    ranges.push(range);
+    if (chunk === undefined) {
+      throw new Error(`the reference has no chunk at ${range.startMs}..${range.endMs} ms`);
+    }
+    return recordedLogProbs(chunk);
+  };
+
+  const result = await assess(turns, Math.max(...ends) + trailingSilenceMs, logProbsOf);
+
+  expect(ranges).toEqual(fixtureCase.chunks.map(({ startMs, endMs }) => ({ startMs, endMs })));
+  expect(result).toEqual({ ...fixtureCase.result, unreducedWords: unreducedWordsOf(fixtureCase) });
+  expect(pronunciationResultSchema.parse(result)).toEqual(result);
 });

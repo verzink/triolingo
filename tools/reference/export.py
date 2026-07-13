@@ -3,7 +3,6 @@ from __future__ import annotations
 import argparse
 import importlib
 import json
-import re
 import subprocess
 import sys
 import tempfile
@@ -241,9 +240,8 @@ def case_fixture(old: ModuleType, vocab: dict[str, int], turns: list[UserTurn], 
     }
 
 
-def run_case(old: ModuleType, model: PhonemeModel, name: str, phrases: list[list[Phrase]], wav: Path) -> dict:
+def run_case(old: ModuleType, model: PhonemeModel, name: str, phrases: list[list[Phrase]]) -> dict:
     samples, turns = session(old, phrases)
-    sf.write(wav, samples, SAMPLE_RATE, subtype="PCM_16")
     recorder, result = replay(old, model, samples, turns)
     case = {"name": name} | case_fixture(old, model.vocab, turns, recorder, result)
     print(f"{name}: {len(case['chunks'])} chunks, {dumps(case['result'])}")
@@ -254,24 +252,14 @@ def dumps(value: object) -> str:
     return json.dumps(value, ensure_ascii=False, separators=(",", ":"))
 
 
-def write_g2p(path: Path, words: dict[str, list[list[str | int]]]) -> None:
-    lines = [f"    {dumps(word)}: {dumps(phones)}" for word, phones in words.items()]
-    path.write_text('{\n  "words": {\n' + ",\n".join(lines) + "\n  }\n}\n", encoding="utf-8")
-
-
 def write_reference(path: Path, cases: list[dict]) -> None:
     lines = [f"    {dumps(case)}" for case in cases]
     path.write_text(f'{{\n  "floor": {FLOOR},\n  "cases": [\n' + ",\n".join(lines) + "\n  ]\n}\n", encoding="utf-8")
 
 
-def slug(name: str) -> str:
-    return re.sub(r"[^a-z]+", "-", name.lower()).strip("-")
-
-
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Writes pronunciation reference fixtures from the old Python code.")
     parser.add_argument("--backend", type=Path, required=True)
-    parser.add_argument("--words", type=Path, required=True)
     parser.add_argument("--out", type=Path, required=True)
     return parser.parse_args()
 
@@ -281,14 +269,8 @@ def main() -> None:
     sys.path.insert(0, str(args.backend.resolve()))
     old = importlib.import_module("app.analysis.pronunciation.assess")
     model = old.get_model()
-    audio = args.out / "audio"
-    audio.mkdir(parents=True, exist_ok=True)
-    words = args.words.read_text(encoding="utf-8").split()
-    write_g2p(args.out / "g2p.fixture.json", {word: phone_pairs(phones_of(old, model.vocab, word)) for word in words})
-    cases = [
-        run_case(old, model, name, phrases, audio / f"{n}-{slug(name)}.wav")
-        for n, (name, phrases) in enumerate(CASES.items(), start=1)
-    ]
+    args.out.mkdir(parents=True, exist_ok=True)
+    cases = [run_case(old, model, name, phrases) for name, phrases in CASES.items()]
     write_reference(args.out / "reference.fixture.json", cases)
 
 

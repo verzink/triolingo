@@ -266,6 +266,7 @@ def parse_args() -> argparse.Namespace:
 
 def main() -> None:
     args = parse_args()
+    sys.dont_write_bytecode = True
     sys.path.insert(0, str(args.backend.resolve()))
     old = importlib.import_module("app.analysis.pronunciation.assess")
     model = old.get_model()

@@ -1,6 +1,6 @@
 export type LogProbs = { values: Float32Array; frames: number; classes: number };
 
-export type Span = { start: number; end: number };
+type Span = { start: number; end: number };
 
 export type PhoneScore = Span & { expectedLp: number; rivalId: number; rivalLp: number };
 

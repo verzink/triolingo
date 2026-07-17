@@ -101,7 +101,7 @@ test("fillers, unsure words and full vowels in weak syllables are not checked", 
 
   expect(result).toEqual({
     phonesChecked: 0,
-    clearPct: null,
+    correctPct: null,
     sounds: [],
     unreduced: [{ word: "banana", startMs: 0, endMs: 400, stressed: null }],
     unreducedWords: 2,

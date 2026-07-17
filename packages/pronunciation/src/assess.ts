@@ -79,7 +79,7 @@ export function summarize(words: readonly ScoredWord[]): PronunciationResult {
   const unclear = judged.filter(isUnclear).map(({ word }) => word);
   return {
     phonesChecked: checked,
-    clearPct: checked === 0 ? null : roundToTenth((100 * (checked - flagged)) / checked),
+    correctPct: checked === 0 ? null : roundToTenth((100 * (checked - flagged)) / checked),
     sounds: reportedSounds(judged),
     unreduced: distinctWords(unreduced.map(unreducedExampleOf), maxWords),
     unreducedWords: unreduced.length,

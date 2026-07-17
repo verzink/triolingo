@@ -218,7 +218,7 @@ def sound_fixture(pattern: dict) -> dict:
 def result_fixture(result: dict) -> dict:
     return {
         "phonesChecked": result["phones_assessed"],
-        "clearPct": result["phones_ok_pct"],
+        "correctPct": result["phones_ok_pct"],
         "sounds": list(map(sound_fixture, result["patterns"])),
         "unreduced": [example(item) | {"stressed": item["stressed"]} for item in result["unreduced"]],
         "unclear": list(map(example, result["unclear"])),

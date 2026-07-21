@@ -1,0 +1,40 @@
+import { expect, test } from "bun:test";
+import { judge } from "./judge";
+import type { Phone } from "./phones";
+
+function judgeCase(word: string, phone: Phone, margin: number, rivalP: number, heard: string) {
+  const rivalLp = Math.log(rivalP);
+  const score = { start: 0, end: 5, expectedLp: rivalLp + margin, rivalId: 1, rivalLp };
+  return judge(word, phone, score, heard);
+}
+
+test("a clear consonant substitution is flagged even in function words", () => {
+  expect(judgeCase("the", { symbol: "ð", stress: 0 }, -7, 0.96, "z")).toBe("sound");
+});
+
+test("weak consonant evidence is not flagged", () => {
+  expect(judgeCase("thursday", { symbol: "θ", stress: 0 }, -1.2, 0.6, "t")).toBe("ok");
+});
+
+test("the American flap is an accepted variant", () => {
+  expect(judgeCase("better", { symbol: "t", stress: 0 }, -6, 0.9, "ɾ")).toBe("ok");
+});
+
+test("unstressed and function-word vowels are not judged as sounds", () => {
+  expect(judgeCase("movies", { symbol: "ɪ", stress: 0 }, -2.7, 0.9, "i")).toBe("ok");
+  expect(judgeCase("to", { symbol: "uː", stress: 1 }, -9, 0.9, "ə")).toBeNull();
+});
+
+test("a full vowel in an unstressed syllable is reported as unreduced", () => {
+  expect(judgeCase("photographer", { symbol: "ə", stress: 0 }, -4, 0.8, "oʊ")).toBe("unreduced");
+  expect(judgeCase("photographer", { symbol: "ə", stress: 0 }, -1, 0.8, "oʊ")).toBe("ok");
+});
+
+test("a stressed vowel substitution is flagged", () => {
+  expect(judgeCase("kid", { symbol: "ɪ", stress: 1 }, -3, 0.8, "iː")).toBe("sound");
+});
+
+test("evidence right at the limits still counts", () => {
+  expect(judgeCase("thursday", { symbol: "θ", stress: 0 }, -2, 0.15, "s")).toBe("sound");
+  expect(judgeCase("photographer", { symbol: "ə", stress: 0 }, -2.5, 0.3, "oʊ")).toBe("unreduced");
+});

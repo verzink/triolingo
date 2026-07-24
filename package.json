@@ -13,7 +13,8 @@
     "dev": "bun run --parallel --filter '*' dev",
     "build": "bun run --filter @triolingo/web build",
     "e2e": "bun run --filter @triolingo/web e2e",
-    "start": "bun run --filter @triolingo/server start"
+    "start": "bun run --filter @triolingo/server start",
+    "setup:model": "bun --env-file=.env apps/server/src/pronunciation/setup-model.ts"
   },
   "devDependencies": {
     "@types/bun": "^1.4.2",

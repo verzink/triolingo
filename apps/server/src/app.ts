@@ -11,6 +11,8 @@ import type { Database } from "./db/client";
 import { createDeepgramRelay } from "./deepgram-relay";
 import { localOnly } from "./local-only";
 import { deletePracticeData } from "./practice-data";
+import { hasModel } from "./pronunciation/model";
+import { pronunciationRoutes } from "./pronunciation/routes";
 import { sessionRoutes } from "./session-routes";
 import { readSettings, writeSettings } from "./settings";
 import { readStats, statsQuerySchema } from "./stats";
@@ -37,6 +39,7 @@ function health(config: Config): Health {
       anthropic: config.anthropicApiKey !== null,
       deepgram: config.deepgramApiKey !== null,
     },
+    model: hasModel(config.dataDir),
   };
 }
 
@@ -91,6 +94,7 @@ export function createApp(deps: AppDeps) {
       },
     )
     .route("/api/sessions", sessionRoutes(deps))
+    .route("/api/pronunciation", pronunciationRoutes(deps))
     .get("/api/deepgram/listen", deepgramRelay("listen"))
     .get("/api/deepgram/speak", deepgramRelay("speak"));
 }

@@ -17,6 +17,8 @@
       "name": "@triolingo/server",
       "dependencies": {
         "@anthropic-ai/sdk": "^0.131.0",
+        "@echogarden/espeak-ng-emscripten": "0.3.5",
+        "@triolingo/pronunciation": "workspace:*",
         "@triolingo/shared": "workspace:*",
         "drizzle-orm": "^0.45.3",
         "hono": "^4.13.13",
@@ -31,7 +33,6 @@
       "name": "@triolingo/web",
       "dependencies": {
         "@base-ui/react": "^1.8.0",
-        "@echogarden/espeak-ng-emscripten": "0.3.5",
         "@gsap/react": "^2.1.2",
         "@tanstack/react-query": "^5.104.1",
         "@tanstack/react-router": "^1.170.41",

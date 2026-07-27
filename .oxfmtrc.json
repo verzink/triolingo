@@ -5,6 +5,7 @@
   "ignorePatterns": [
     "*.gen.ts",
     "apps/server/drizzle",
+    "apps/server/src/pronunciation/g2p.fixture.json",
     "packages/pronunciation/src/reference.fixture.json"
   ]
 }

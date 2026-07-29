@@ -22,4 +22,12 @@ export const pronunciationResultSchema = z.object({
   unclear: z.array(exampleSchema),
 });
 
+export const pronunciationStateSchema = z.discriminatedUnion("status", [
+  z.object({ status: z.literal("pending") }),
+  z.object({ status: z.literal("skipped") }),
+  z.object({ status: z.literal("unavailable"), reason: z.enum(["webgpu", "model", "error"]) }),
+  z.object({ status: z.literal("done"), result: pronunciationResultSchema }),
+]);
+
 export type PronunciationResult = z.infer<typeof pronunciationResultSchema>;
+export type PronunciationState = z.infer<typeof pronunciationStateSchema>;

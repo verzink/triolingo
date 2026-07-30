@@ -1,12 +1,14 @@
 import type { LanguageCode } from "@triolingo/shared/languages";
 import type { MetricKey } from "@triolingo/shared/metrics";
 import type { PatternNote } from "@triolingo/shared/patterns";
+import type { PronunciationState } from "@triolingo/shared/pronunciation";
 import type { Settings } from "@triolingo/shared/settings";
 import { asc, eq } from "drizzle-orm";
 import type { Database, Transaction } from "../db/client";
 import * as schema from "../db/schema";
 import { knownFacts, saveMemories } from "../learning/memories";
 import { knownPatterns, recordPatterns } from "../learning/patterns";
+import { initialPronunciation, pronunciationMetrics } from "../pronunciation/state";
 import { recordingPath, wavSamples } from "../recording";
 import { fluencyMetrics, per100Words } from "./fluency";
 import type { Reviewer } from "./review";
@@ -29,6 +31,7 @@ type Conversation = {
   settings: Settings;
   targets: PatternNote[];
   words: Word[] | null;
+  pronunciation: PronunciationState | null;
 };
 
 type AnalysisChanges = Partial<typeof schema.analyses.$inferInsert>;
@@ -40,6 +43,7 @@ function findConversation(db: Database, sessionId: string): Conversation | undef
       settings: schema.sessions.settings,
       targets: schema.sessions.targets,
       words: schema.analyses.words,
+      pronunciation: schema.analyses.pronunciation,
     })
     .from(schema.analyses)
     .innerJoin(schema.sessions, eq(schema.sessions.id, schema.analyses.sessionId))
@@ -85,6 +89,15 @@ function updateAnalysis(
   return updated !== undefined;
 }
 
+function currentPronunciation(tx: Transaction, sessionId: string): PronunciationState | null {
+  const analysis = tx
+    .select({ pronunciation: schema.analyses.pronunciation })
+    .from(schema.analyses)
+    .where(eq(schema.analyses.sessionId, sessionId))
+    .get();
+  return analysis?.pronunciation ?? null;
+}
+
 async function transcribeRecording(
   { db, dataDir, transcriber }: AnalysisDeps,
   sessionId: string,
@@ -107,13 +120,15 @@ export async function analyzeSession(deps: AnalysisDeps, sessionId: string): Pro
   }
   const { language, settings, targets } = conversation;
   const words = conversation.words ?? (await transcribeRecording(deps, sessionId, language));
-  if (!updateAnalysis(db, sessionId, { status: "reviewing", words })) {
+  const { turns, turnWords } = turnsWithWords(db, sessionId, words);
+  const pronunciation =
+    conversation.pronunciation ?? initialPronunciation(language, settings, turnWords);
+  if (!updateAnalysis(db, sessionId, { status: "reviewing", words, pronunciation })) {
     return;
   }
   if (reviewer === null) {
     throw new Error("ANTHROPIC_API_KEY is not set");
   }
-  const { turns, turnWords } = turnsWithWords(db, sessionId, words);
   const fluency = fluencyMetrics(
     turnWords.map((turn) => turn.words),
     language,
@@ -129,13 +144,12 @@ export async function analyzeSession(deps: AnalysisDeps, sessionId: string): Pro
     }),
   });
   const noticeableMistakes = review.mistakes.filter(({ severity }) => severity !== "low");
-  const metrics: Record<MetricKey, number | null> = {
-    ...fluency.metrics,
-    errors: per100Words(noticeableMistakes.length, fluency.wordCount),
-    correctSounds: null,
-    unreducedVowels: null,
-  };
   db.transaction((tx) => {
+    const metrics: Record<MetricKey, number | null> = {
+      ...fluency.metrics,
+      errors: per100Words(noticeableMistakes.length, fluency.wordCount),
+      ...pronunciationMetrics(currentPronunciation(tx, sessionId), fluency.wordCount),
+    };
     updateAnalysis(tx, sessionId, {
       status: "done",
       speakingMs: fluency.speakingMs,

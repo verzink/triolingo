@@ -1,16 +1,6 @@
-import type { Phone } from "./phones";
+import type { SpokenTurn, SpokenWord } from "@triolingo/shared/pronunciation";
 
-export type SpokenWord = {
-  text: string;
-  display: string;
-  startMs: number;
-  endMs: number;
-  confidence: number;
-  filler: boolean;
-  phones: readonly Phone[];
-};
-
-export type SpokenTurn = { words: readonly SpokenWord[] };
+export type { SpokenTurn, SpokenWord };
 
 export type AudioRange = { startMs: number; endMs: number };
 

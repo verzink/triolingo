@@ -1,6 +1,13 @@
 import { expect, test } from "bun:test";
 import { encodeWav, recordingSampleRate } from "@triolingo/shared/wav";
-import { isRecordingWav, readSnippet, recordingPath, saveRecording, wavSamples } from "./recording";
+import {
+  isRecordingWav,
+  readSnippet,
+  recordingMs,
+  recordingPath,
+  saveRecording,
+  wavSamples,
+} from "./recording";
 import { temporaryDataDir } from "./test-app";
 
 const samples = Int16Array.of(0, 1200, -1200, 32767, -32768);
@@ -74,6 +81,15 @@ test("wavSamples reads the samples back, even from bytes at an odd offset", () =
 
 test("recordingPath puts a session's WAV in the audio folder of the data dir", () => {
   expect(recordingPath("/data", "session-id")).toBe("/data/audio/session-id.wav");
+});
+
+test("recordingMs gives the whole milliseconds of a session's recording, and 0 without one", async () => {
+  await using dataDir = await temporaryDataDir();
+  const twoAndAHalfMs = await encodeWav([new Int16Array(40)], recordingSampleRate).bytes();
+  saveRecording(dataDir.path, sessionId, twoAndAHalfMs);
+
+  expect(recordingMs(dataDir.path, sessionId)).toBe(2);
+  expect(recordingMs(dataDir.path, "missing")).toBe(0);
 });
 
 test("readSnippet cuts the stretch out of the recording as a 16 kHz WAV", async () => {

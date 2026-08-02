@@ -14,6 +14,12 @@ const spokenWordSchema = z.object({
 
 const spokenTurnSchema = z.object({ words: z.array(spokenWordSchema).readonly() });
 
+export const pendingCheckSchema = z.object({
+  sessionId: z.uuid(),
+  audioMs: z.int().min(0),
+  turns: z.array(spokenTurnSchema),
+});
+
 const exampleSchema = z.object({
   word: z.string(),
   startMs: z.int(),
@@ -46,5 +52,6 @@ export const pronunciationStateSchema = z.discriminatedUnion("status", [
 export type Phone = z.infer<typeof phoneSchema>;
 export type SpokenWord = z.infer<typeof spokenWordSchema>;
 export type SpokenTurn = z.infer<typeof spokenTurnSchema>;
+export type PendingCheck = z.infer<typeof pendingCheckSchema>;
 export type PronunciationResult = z.infer<typeof pronunciationResultSchema>;
 export type PronunciationState = z.infer<typeof pronunciationStateSchema>;

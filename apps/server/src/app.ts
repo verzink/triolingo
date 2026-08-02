@@ -11,6 +11,7 @@ import type { Database } from "./db/client";
 import { createDeepgramRelay } from "./deepgram-relay";
 import { localOnly } from "./local-only";
 import { deletePracticeData } from "./practice-data";
+import type { Phonemizer } from "./pronunciation/g2p";
 import { hasModel } from "./pronunciation/model";
 import { pronunciationRoutes } from "./pronunciation/routes";
 import { sessionRoutes } from "./session-routes";
@@ -26,6 +27,7 @@ export type AppDeps = {
   conversation: ConversationModel | null;
   analysisQueue: AnalysisQueue;
   deepgramUrl: string;
+  phonemize: Phonemizer;
 };
 
 const patchBodySchema = z

@@ -11,6 +11,7 @@ import { loadConfig } from "./config";
 import { createClaudeConversation } from "./conversation/claude";
 import { openDatabase } from "./db/client";
 import { deepgramUrl, relaySockets } from "./deepgram-relay";
+import { createPhonemizer } from "./pronunciation/g2p";
 import { abandonLiveSessions } from "./sessions";
 import { createVoiceCatalog, fetchDeepgramModels } from "./voices";
 
@@ -19,6 +20,7 @@ await mkdir(config.dataDir, { recursive: true });
 const db = openDatabase(join(config.dataDir, "triolingo.db"));
 abandonLiveSessions(db);
 const voices = createVoiceCatalog(fetchDeepgramModels);
+const phonemize = await createPhonemizer();
 const anthropic =
   config.anthropicApiKey === null ? null : new Anthropic({ apiKey: config.anthropicApiKey });
 const conversation = anthropic === null ? null : createClaudeConversation(anthropic);
@@ -29,10 +31,12 @@ const analysisQueue = createAnalysisQueue(db, (sessionId) =>
   analyzeSession({ db, dataDir: config.dataDir, transcriber, reviewer }, sessionId),
 );
 
+const app = createApp({ config, db, voices, conversation, analysisQueue, deepgramUrl, phonemize });
+
 const server = Bun.serve({
   hostname: "127.0.0.1",
   port: config.port,
-  fetch: createApp({ config, db, voices, conversation, analysisQueue, deepgramUrl }).fetch,
+  fetch: app.fetch,
   websocket: relaySockets,
 });
 

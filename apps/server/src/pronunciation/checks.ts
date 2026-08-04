@@ -1,10 +1,13 @@
-import type { PendingCheck } from "@triolingo/shared/pronunciation";
-import { asc, sql } from "drizzle-orm";
+import type { PendingCheck, PronunciationOutcome } from "@triolingo/shared/pronunciation";
+import { asc, eq, sql } from "drizzle-orm";
+import { lexicalWords } from "../analysis/fluency";
 import { turnsWithWords } from "../analysis/pipeline";
+import type { Word } from "../analysis/words";
 import type { Database } from "../db/client";
 import * as schema from "../db/schema";
 import { recordingMs } from "../recording";
 import type { Phonemizer } from "./g2p";
+import { pronunciationMetrics } from "./state";
 
 export function pendingChecks(
   db: Database,
@@ -24,4 +27,41 @@ export function pendingChecks(
       words: turn.words.map((word) => ({ ...word, phones: phonemize(word.text) })),
     })),
   }));
+}
+
+function learnerWordCount(db: Database, sessionId: string, words: Word[] | null): number {
+  const { turnWords } = turnsWithWords(db, sessionId, words ?? []);
+  return lexicalWords(turnWords.map((turn) => turn.words)).length;
+}
+
+export function saveOutcome(
+  db: Database,
+  sessionId: string,
+  outcome: PronunciationOutcome,
+): "saved" | "missing" | "notPending" {
+  const analysis = db
+    .select({
+      pronunciation: schema.analyses.pronunciation,
+      words: schema.analyses.words,
+      metrics: schema.analyses.metrics,
+    })
+    .from(schema.analyses)
+    .where(eq(schema.analyses.sessionId, sessionId))
+    .get();
+  if (analysis === undefined) {
+    return "missing";
+  }
+  const { pronunciation, words, metrics } = analysis;
+  if (pronunciation?.status !== "pending") {
+    return "notPending";
+  }
+  const mergedMetrics =
+    metrics === null
+      ? null
+      : { ...metrics, ...pronunciationMetrics(outcome, learnerWordCount(db, sessionId, words)) };
+  db.update(schema.analyses)
+    .set({ pronunciation: outcome, metrics: mergedMetrics })
+    .where(eq(schema.analyses.sessionId, sessionId))
+    .run();
+  return "saved";
 }

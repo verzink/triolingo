@@ -1,4 +1,5 @@
 import type { AnalysisState } from "@triolingo/shared/analysis";
+import { pronunciationOutcomeSchema } from "@triolingo/shared/pronunciation";
 import { interruptRequestSchema, replyRequestSchema } from "@triolingo/shared/reply";
 import type { Server } from "bun";
 import { Hono } from "hono";
@@ -9,6 +10,7 @@ import { findAnalysis, retryAnalysis } from "./analysis/queue";
 import { findReport } from "./analysis/report";
 import type { AppDeps } from "./app";
 import { createReplies } from "./conversation/reply";
+import { saveOutcome } from "./pronunciation/checks";
 import { isRecordingWav, readSnippet, snippetQuerySchema } from "./recording";
 import {
   createSession,
@@ -111,5 +113,21 @@ export function sessionRoutes(deps: AppDeps) {
       retryAnalysis(deps.db, id);
       void deps.analysisQueue.wake();
       return context.json({ status: "queued" } satisfies AnalysisState, 202);
-    });
+    })
+    .put(
+      "/:id/pronunciation",
+      validator("json", (body) => validate(pronunciationOutcomeSchema, body)),
+      (context) => {
+        const saved = saveOutcome(deps.db, context.req.param("id"), context.req.valid("json"));
+        if (saved === "missing") {
+          return context.notFound();
+        }
+        if (saved === "notPending") {
+          throw new HTTPException(409, {
+            message: "This conversation isn't waiting for a pronunciation check",
+          });
+        }
+        return context.body(null, 204);
+      },
+    );
 }

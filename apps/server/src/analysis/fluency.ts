@@ -98,13 +98,17 @@ function spanMs(turn: readonly Word[]): number {
   return first === undefined || last === undefined ? 0 : last.endMs - first.startMs;
 }
 
+export function lexicalWords(turns: readonly (readonly Word[])[]): Word[] {
+  return turns.flat().filter((word) => !word.filler);
+}
+
 export function fluencyMetrics(
   turns: readonly (readonly Word[])[],
   language: LanguageCode,
 ): Fluency {
   const spoken = turns.filter((turn) => turn.length > 0);
   const words = spoken.flat();
-  const lexical = words.filter((word) => !word.filler);
+  const lexical = lexicalWords(spoken);
   const wordCount = lexical.length;
   const speakingMs = sum(spoken.map(spanMs));
   const pauses = spoken.flatMap(findPauses);

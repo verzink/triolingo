@@ -42,11 +42,23 @@ export const pronunciationResultSchema = z.object({
   unclear: z.array(exampleSchema),
 });
 
+const unavailableSchema = z.object({
+  status: z.literal("unavailable"),
+  reason: z.enum(["webgpu", "model", "error"]),
+});
+
+const doneSchema = z.object({ status: z.literal("done"), result: pronunciationResultSchema });
+
 export const pronunciationStateSchema = z.discriminatedUnion("status", [
   z.object({ status: z.literal("pending") }),
   z.object({ status: z.literal("skipped") }),
-  z.object({ status: z.literal("unavailable"), reason: z.enum(["webgpu", "model", "error"]) }),
-  z.object({ status: z.literal("done"), result: pronunciationResultSchema }),
+  unavailableSchema,
+  doneSchema,
+]);
+
+export const pronunciationOutcomeSchema = z.discriminatedUnion("status", [
+  unavailableSchema,
+  doneSchema,
 ]);
 
 export type Phone = z.infer<typeof phoneSchema>;
@@ -55,3 +67,4 @@ export type SpokenTurn = z.infer<typeof spokenTurnSchema>;
 export type PendingCheck = z.infer<typeof pendingCheckSchema>;
 export type PronunciationResult = z.infer<typeof pronunciationResultSchema>;
 export type PronunciationState = z.infer<typeof pronunciationStateSchema>;
+export type PronunciationOutcome = z.infer<typeof pronunciationOutcomeSchema>;

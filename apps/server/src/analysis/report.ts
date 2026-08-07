@@ -5,6 +5,7 @@ import type { Review } from "@triolingo/shared/review";
 import { and, eq, gte, lt } from "drizzle-orm";
 import type { Database } from "../db/client";
 import * as schema from "../db/schema";
+import { pronunciationReport } from "../pronunciation/report";
 import { turnsWithWords } from "./pipeline";
 import { locateQuote, type TurnWords } from "./turns";
 
@@ -22,6 +23,7 @@ function findDoneAnalysis(db: Database, sessionId: string) {
       metrics: schema.analyses.metrics,
       review: schema.analyses.review,
       words: schema.analyses.words,
+      pronunciation: schema.analyses.pronunciation,
     })
     .from(schema.analyses)
     .innerJoin(schema.sessions, eq(schema.sessions.id, schema.analyses.sessionId))
@@ -86,7 +88,8 @@ export function findReport(db: Database, sessionId: string): Report | undefined 
   if (analysis === undefined) {
     return undefined;
   }
-  const { language, settings, startedAt, speakingMs, metrics, review, words } = analysis;
+  const { language, settings, startedAt, speakingMs, metrics, review, words, pronunciation } =
+    analysis;
   if (speakingMs === null || metrics === null || review === null || words === null) {
     return undefined;
   }
@@ -110,5 +113,6 @@ export function findReport(db: Database, sessionId: string): Report | undefined 
       natural,
       why,
     })),
+    pronunciation: pronunciationReport(pronunciation),
   };
 }

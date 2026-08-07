@@ -42,7 +42,9 @@ export const pronunciationResultSchema = z.object({
   unclear: z.array(exampleSchema),
 });
 
-const unavailableSchema = z.object({
+export const pendingSchema = z.object({ status: z.literal("pending") });
+
+export const unavailableSchema = z.object({
   status: z.literal("unavailable"),
   reason: z.enum(["webgpu", "model", "error"]),
 });
@@ -50,7 +52,7 @@ const unavailableSchema = z.object({
 const doneSchema = z.object({ status: z.literal("done"), result: pronunciationResultSchema });
 
 export const pronunciationStateSchema = z.discriminatedUnion("status", [
-  z.object({ status: z.literal("pending") }),
+  pendingSchema,
   z.object({ status: z.literal("skipped") }),
   unavailableSchema,
   doneSchema,

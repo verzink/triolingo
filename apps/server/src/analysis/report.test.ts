@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 import type { AnalysisState } from "@triolingo/shared/analysis";
 import type { LanguageCode } from "@triolingo/shared/languages";
 import type { MetricKey } from "@triolingo/shared/metrics";
+import type { PronunciationState } from "@triolingo/shared/pronunciation";
 import type { Review } from "@triolingo/shared/review";
 import { defaultSettings, type Settings } from "@triolingo/shared/settings";
 import { type Database, openDatabase } from "../db/client";
@@ -21,6 +22,7 @@ type ConversationOptions = {
   status?: AnalysisState["status"];
   metrics?: Metrics;
   review?: Review;
+  pronunciation?: PronunciationState | null;
 };
 
 const dayMs = 86_400_000;
@@ -85,6 +87,7 @@ function analyzedConversation(
     status = "done",
     metrics = noMetrics,
     review = sampleReview,
+    pronunciation = null,
   }: ConversationOptions = {},
 ) {
   const id = startSession(db, startedAt, language, { ...defaultSettings, explanationLanguage });
@@ -100,6 +103,7 @@ function analyzedConversation(
       metrics,
       review,
       words: heard,
+      pronunciation,
     })
     .run();
   return id;
@@ -200,6 +204,7 @@ test("a done analysis gives the conversation, its metrics against the baseline a
       natural,
       why,
     })),
+    pronunciation: null,
   });
 });
 
@@ -235,4 +240,40 @@ test("a mistake's snippet spans its quote in the learner turn it names, with mer
     null,
     null,
   ]);
+});
+
+test("the report shows the conversation's stored pronunciation check", () => {
+  const db = openDatabase(":memory:");
+  const pending = analyzedConversation(db, { pronunciation: { status: "pending" } });
+  const done = analyzedConversation(db, {
+    pronunciation: {
+      status: "done",
+      result: {
+        phonesChecked: 24,
+        correctPct: 95.8,
+        sounds: [
+          {
+            expected: "ð",
+            heard: "d",
+            count: 1,
+            examples: [{ word: "the", startMs: 1900, endMs: 2200 }],
+          },
+        ],
+        unreduced: [],
+        unreducedWords: 0,
+        unclear: [],
+      },
+    },
+  });
+
+  expect(findReport(db, pending)?.pronunciation).toEqual({ status: "pending" });
+  expect(findReport(db, done)?.pronunciation).toMatchObject({
+    status: "done",
+    sounds: [
+      {
+        title: "th as in this sounds like d",
+        examples: [{ word: "the", snippet: { startMs: 1750, endMs: 2350 } }],
+      },
+    ],
+  });
 });

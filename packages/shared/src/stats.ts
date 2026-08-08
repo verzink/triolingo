@@ -27,9 +27,18 @@ const patternSchema = patternNoteSchema.extend({
   hits: z.array(hitSchema),
 });
 
+const soundSchema = z.object({
+  key: z.string(),
+  title: z.string(),
+  tip: z.string().nullable(),
+  status: z.enum(patternStatuses),
+  hits: z.array(hitSchema.extend({ examples: z.array(z.object({ word: z.string() })) })),
+});
+
 export const statsSchema = z.object({
   conversations: z.array(conversationSchema),
   patterns: z.array(patternSchema),
+  sounds: z.array(soundSchema),
 });
 
 export type Stats = z.infer<typeof statsSchema>;

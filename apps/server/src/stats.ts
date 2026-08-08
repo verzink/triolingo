@@ -5,6 +5,7 @@ import * as z from "zod";
 import type { Database } from "./db/client";
 import * as schema from "./db/schema";
 import { patternHistories } from "./learning/pattern-history";
+import { soundHistories } from "./pronunciation/sound-history";
 
 export const statsQuerySchema = z.object({ language: languageCodeSchema });
 
@@ -41,5 +42,6 @@ export function readStats(db: Database, language: LanguageCode): Stats {
       status,
       hits,
     })),
+    sounds: soundHistories(db, language),
   };
 }

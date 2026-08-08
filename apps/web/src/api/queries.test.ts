@@ -32,6 +32,7 @@ function oneConversation(analysis: AnalysisState["status"]): Stats {
       },
     ],
     patterns: [],
+    sounds: [],
   };
 }
 

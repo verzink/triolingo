@@ -49,7 +49,7 @@ const auraCommandSchema = z.discriminatedUnion("type", [
 
 const settingsPatchSchema = z.record(z.string(), z.unknown());
 
-const noStats: Stats = { conversations: [], patterns: [] };
+const noStats: Stats = { conversations: [], patterns: [], sounds: [] };
 
 const sampleHost = "https://samples.test";
 

@@ -9,17 +9,21 @@ import { recordingMs } from "../recording";
 import type { Phonemizer } from "./g2p";
 import { pronunciationMetrics } from "./state";
 
-export function pendingChecks(
+export async function pendingChecks(
   db: Database,
   dataDir: string,
-  phonemize: Phonemizer,
-): PendingCheck[] {
+  loadPhonemizer: () => Promise<Phonemizer>,
+): Promise<PendingCheck[]> {
   const pending = db
     .select({ sessionId: schema.analyses.sessionId, words: schema.analyses.words })
     .from(schema.analyses)
     .where(sql`json_extract(${schema.analyses.pronunciation}, '$.status') = 'pending'`)
     .orderBy(asc(schema.analyses.queuedAt), asc(schema.analyses.sessionId))
     .all();
+  if (pending.length === 0) {
+    return [];
+  }
+  const phonemize = await loadPhonemizer();
   return pending.map(({ sessionId, words }) => ({
     sessionId,
     audioMs: recordingMs(dataDir, sessionId),

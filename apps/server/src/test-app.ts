@@ -33,7 +33,7 @@ export function testApp({
   analysisQueue = idleQueue,
   deepgram,
   dataDir = config.dataDir,
-  phonemize = noPhones,
+  phonemizer = () => Promise.resolve(noPhones),
 }: {
   db?: Database;
   voices?: VoiceCatalog;
@@ -41,7 +41,7 @@ export function testApp({
   analysisQueue?: AnalysisQueue;
   deepgram?: { apiKey: string; url: string };
   dataDir?: string;
-  phonemize?: Phonemizer;
+  phonemizer?: () => Promise<Phonemizer>;
 } = {}) {
   return createApp({
     config: { ...config, deepgramApiKey: deepgram?.apiKey ?? null, dataDir },
@@ -50,7 +50,7 @@ export function testApp({
     conversation,
     analysisQueue,
     deepgramUrl: deepgram?.url ?? deepgramUrl,
-    phonemize,
+    phonemizer,
   });
 }
 

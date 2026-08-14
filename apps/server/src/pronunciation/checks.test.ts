@@ -63,6 +63,8 @@ const fiveSeconds = await encodeWav(
 
 const spelled: Phonemizer = (word) => Array.from(word, (symbol) => ({ symbol, stress: 0 }));
 
+const brokenPhonemizer = () => Promise.reject(new Error("espeak failed to load"));
+
 function conversation(db: Database, analysis: AnalysisRow = {}) {
   const id = crypto.randomUUID();
   db.insert(schema.sessions)
@@ -140,7 +142,7 @@ test("GET /api/pronunciation/pending gives the learner's turns with the phones o
   const db = openDatabase(":memory:");
   const id = conversation(db);
   saveRecording(dataDir.path, id, fiveSeconds);
-  const app = testApp({ db, dataDir: dataDir.path, phonemize: spelled });
+  const app = testApp({ db, dataDir: dataDir.path, phonemizer: () => Promise.resolve(spelled) });
 
   const response = await getPending(app);
 
@@ -155,11 +157,11 @@ test("GET /api/pronunciation/pending gives the learner's turns with the phones o
   expect(listed).toEqual(z.array(pendingCheckSchema).parse(listed));
 });
 
-test("GET /api/pronunciation/pending gives an empty list when no conversation is waiting", async () => {
+test("GET /api/pronunciation/pending gives an empty list without loading the phonemizer when no conversation is waiting", async () => {
   const db = openDatabase(":memory:");
   conversation(db, { pronunciation: { status: "skipped" } });
 
-  const response = await getPending(testApp({ db }));
+  const response = await getPending(testApp({ db, phonemizer: brokenPhonemizer }));
 
   expect(response.status).toBe(200);
   expect(await response.json()).toEqual([]);

@@ -18,5 +18,7 @@ export function pronunciationRoutes(deps: AppDeps) {
         headers: { "content-type": "application/octet-stream" },
       });
     })
-    .get("/pending", (context) => context.json(pendingChecks(deps.db, dataDir, deps.phonemize)));
+    .get("/pending", async (context) =>
+      context.json(await pendingChecks(deps.db, dataDir, deps.phonemizer)),
+    );
 }

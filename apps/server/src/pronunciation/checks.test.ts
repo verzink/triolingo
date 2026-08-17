@@ -122,7 +122,7 @@ test("GET /api/pronunciation/pending lists only the conversations waiting for th
   const older = conversation(db, { queuedAt: new Date(2000) });
   const notWaiting: (PronunciationState | null)[] = [
     { status: "skipped" },
-    { status: "unavailable", reason: "model" },
+    { status: "unavailable", reason: "error" },
     { status: "done", result },
     null,
   ];
@@ -245,6 +245,11 @@ test.each([
     "done without a result",
     { status: "done" },
     "result: Invalid input: expected object, received undefined",
+  ],
+  [
+    "a missing model as the reason it couldn't run",
+    { status: "unavailable", reason: "model" },
+    'reason: Invalid option: expected one of "webgpu"|"error"',
   ],
 ])("PUT /api/sessions/:id/pronunciation with %s responds with 400", async (_, body, error) => {
   const db = openDatabase(":memory:");

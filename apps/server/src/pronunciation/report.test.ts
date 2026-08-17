@@ -37,9 +37,9 @@ test("no stored state and a skipped check give no pronunciation section", () => 
 
 test("a pending check and an unavailable one with its reason pass through", () => {
   expect(pronunciationReport({ status: "pending" })).toEqual({ status: "pending" });
-  expect(pronunciationReport({ status: "unavailable", reason: "model" })).toEqual({
+  expect(pronunciationReport({ status: "unavailable", reason: "webgpu" })).toEqual({
     status: "unavailable",
-    reason: "model",
+    reason: "webgpu",
   });
 });
 

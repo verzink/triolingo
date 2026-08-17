@@ -46,7 +46,7 @@ export const pendingSchema = z.object({ status: z.literal("pending") });
 
 export const unavailableSchema = z.object({
   status: z.literal("unavailable"),
-  reason: z.enum(["webgpu", "model", "error"]),
+  reason: z.enum(["webgpu", "error"]),
 });
 
 const doneSchema = z.object({ status: z.literal("done"), result: pronunciationResultSchema });

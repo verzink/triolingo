@@ -16,7 +16,7 @@ test("GET /api/health reports which keys are configured without their values", a
   expect(await response.json()).toEqual({
     status: "ok",
     keys: { anthropic: true, deepgram: false },
-    model: false,
+    pronunciationModel: false,
   });
 });
 
@@ -28,7 +28,7 @@ test("GET /api/health reports an installed pronunciation model", async () => {
     headers: localHeaders,
   });
 
-  expect(await response.json()).toMatchObject({ model: true });
+  expect(await response.json()).toMatchObject({ pronunciationModel: true });
 });
 
 test("the app trusts requests from the configured web port", async () => {

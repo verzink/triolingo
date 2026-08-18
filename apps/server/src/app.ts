@@ -41,7 +41,7 @@ function health(config: Config): Health {
       anthropic: config.anthropicApiKey !== null,
       deepgram: config.deepgramApiKey !== null,
     },
-    model: hasModel(config.dataDir),
+    pronunciationModel: hasModel(config.dataDir),
   };
 }
 

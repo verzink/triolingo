@@ -2,15 +2,16 @@ import * as z from "zod";
 
 const phoneSchema = z.object({ symbol: z.string(), stress: z.literal([0, 1, 2]) });
 
-const spokenWordSchema = z.object({
+const wordSchema = z.object({
   text: z.string(),
   display: z.string(),
   startMs: z.int().min(0),
   endMs: z.int().min(0),
   confidence: z.number(),
   filler: z.boolean(),
-  phones: z.array(phoneSchema).readonly(),
 });
+
+const spokenWordSchema = wordSchema.extend({ phones: z.array(phoneSchema).readonly() });
 
 const spokenTurnSchema = z.object({ words: z.array(spokenWordSchema).readonly() });
 
@@ -64,6 +65,7 @@ export const pronunciationOutcomeSchema = z.discriminatedUnion("status", [
 ]);
 
 export type Phone = z.infer<typeof phoneSchema>;
+export type Word = z.infer<typeof wordSchema>;
 export type SpokenWord = z.infer<typeof spokenWordSchema>;
 export type SpokenTurn = z.infer<typeof spokenTurnSchema>;
 export type PendingCheck = z.infer<typeof pendingCheckSchema>;

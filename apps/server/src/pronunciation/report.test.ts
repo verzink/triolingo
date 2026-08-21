@@ -59,8 +59,8 @@ test("a done check names each sound in plain English with its tip and pads every
         ],
       },
       {
-        title: "short oo as in book sounds like a short oo",
-        tip: null,
+        title: "short oo as in book sounds like a tight oo",
+        tip: "Keep it short and relaxed: full, not fool.",
         count: 1,
         examples: [{ word: "book", snippet: { startMs: 5050, endMs: 5630 } }],
       },

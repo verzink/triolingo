@@ -7,6 +7,12 @@ test("a mix-up is titled with the names of both sounds", () => {
   expect(soundTitle("ŋ", "n")).toBe("ng as in sing sounds like n");
 });
 
+test("a short vowel heard as its tense neighbour is called tight, with a tip to relax it", () => {
+  expect(soundTitle("ʊ", "u")).toBe("short oo as in book sounds like a tight oo");
+  expect(soundTitle("ɪ", "i")).toBe("short i as in sit sounds like a tight ee");
+  expect(soundTip("ʊ", "u")).toBe("Keep it short and relaxed: full, not fool.");
+});
+
 test("a mix-up has a tip only when one is written for that pair", () => {
   expect(soundTip("z", "s")).toBe("Keep your voice on to the end of the word: his, dogs.");
   expect(soundTip("s", "z")).toBeNull();

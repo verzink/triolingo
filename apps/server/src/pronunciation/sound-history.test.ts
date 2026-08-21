@@ -90,8 +90,8 @@ test("each sound comes once, in the order it was first reported, with its hits o
   expect(soundHistories(db, "en")).toEqual([
     {
       key: "ʊ>u",
-      title: "short oo as in book sounds like a short oo",
-      tip: null,
+      title: "short oo as in book sounds like a tight oo",
+      tip: "Keep it short and relaxed: full, not fool.",
       status: "new",
       hits: [{ sessionId: earlier, startedAt: 1000, count: 1, examples: [{ word: "book" }] }],
     },

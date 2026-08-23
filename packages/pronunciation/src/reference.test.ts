@@ -86,6 +86,15 @@ function spokenTurnOf({ words }: Turn): SpokenTurn {
   };
 }
 
+function checkedPhonesOf({ turns, verdicts }: Case): string[] {
+  const checked = verdicts.flatMap(({ turn, word, phone, verdict }) => {
+    const pair = turns[turn]?.words[word]?.phones[phone];
+    const isChecked = verdict === "ok" || verdict === "sound";
+    return isChecked && pair !== undefined && isPhone(pair) ? [pair[0]] : [];
+  });
+  return [...new Set(checked)];
+}
+
 function unreducedWordsOf({ verdicts }: Case): number {
   const unreduced = verdicts.filter(({ verdict }) => verdict === "unreduced");
   return new Set(unreduced.map(({ turn, word }) => `${turn}/${word}`)).size;
@@ -122,6 +131,10 @@ test.each(reference.cases)("$name: turns are assessed as in the reference", asyn
   const result = await assess(turns, Math.max(...ends) + trailingSilenceMs, logProbsOf);
 
   expect(ranges).toEqual(fixtureCase.chunks.map(({ startMs, endMs }) => ({ startMs, endMs })));
-  expect(result).toEqual({ ...fixtureCase.result, unreducedWords: unreducedWordsOf(fixtureCase) });
+  expect(result).toEqual({
+    ...fixtureCase.result,
+    checkedPhones: checkedPhonesOf(fixtureCase),
+    unreducedWords: unreducedWordsOf(fixtureCase),
+  });
   expect(pronunciationResultSchema.parse(result)).toEqual(result);
 });

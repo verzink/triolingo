@@ -70,6 +70,7 @@ const thinkAsSink: PronunciationState = {
   status: "done",
   result: {
     phonesChecked: 20,
+    checkedPhones: ["θ", "ɪ", "ŋ", "k"],
     correctPct: 95,
     sounds: [
       {

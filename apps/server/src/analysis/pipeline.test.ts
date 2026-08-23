@@ -52,6 +52,7 @@ const checked: PronunciationState = {
   status: "done",
   result: {
     phonesChecked: 40,
+    checkedPhones: ["w", "ɛ", "n", "t", "h", "oʊ", "m"],
     correctPct: 92.5,
     sounds: [],
     unreduced: [],

@@ -34,6 +34,7 @@ const secondTurn = speech(4000, "Alone.");
 
 const result: PronunciationResult = {
   phonesChecked: 12,
+  checkedPhones: ["w", "ɛ", "n", "t", "h", "oʊ", "m"],
   correctPct: 91.7,
   sounds: [],
   unreduced: [],

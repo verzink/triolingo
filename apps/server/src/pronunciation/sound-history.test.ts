@@ -14,6 +14,7 @@ const nothingChecked: PronunciationState = {
   status: "done",
   result: {
     phonesChecked: 0,
+    checkedPhones: [],
     correctPct: null,
     sounds: [],
     unreduced: [],
@@ -36,6 +37,7 @@ function done(...sounds: ReportedSound[]): PronunciationState {
     status: "done",
     result: {
       phonesChecked: 40,
+      checkedPhones: ["θ", "ɪ", "ŋ", "k", "ʊ"],
       correctPct: 90,
       sounds,
       unreduced: [],

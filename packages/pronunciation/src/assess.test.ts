@@ -123,12 +123,27 @@ test("fillers, unsure words and full vowels in weak syllables are not checked", 
 
   expect(result).toEqual({
     phonesChecked: 0,
+    checkedPhones: [],
     correctPct: null,
     sounds: [],
     unreduced: [{ word: "banana", startMs: 0, endMs: 400, stressed: null }],
     unreducedWords: 2,
     unclear: [{ word: "Saturday", startMs: 0, endMs: 400 }],
   });
+});
+
+test("each sound it checked is listed once, in the order it first came up", () => {
+  const result = summarize([
+    word("sit", { s: "s", ɪ: "ɪ", t: "t" }, { margin: 0 }),
+    word("Um,", { m: "n" }, { filler: true }),
+    word("think", { θ: "s" }),
+    word("Saturday", { d: "t" }, { confidence: 0.2 }),
+    word("banana", { ə: "a" }, { stress: 0 }),
+    word("this", { ð: "d", ɪ: "iː" }),
+    word("sun", { s: "s" }, { margin: 0 }),
+  ]);
+
+  expect(result.checkedPhones).toEqual(["s", "ɪ", "t", "θ", "ð"]);
 });
 
 test("an unsure function word is not listed as unclear", () => {

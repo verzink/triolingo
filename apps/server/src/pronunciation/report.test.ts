@@ -4,6 +4,7 @@ import { pronunciationReport } from "./report";
 
 const result: PronunciationResult = {
   phonesChecked: 64,
+  checkedPhones: ["θ", "ɪ", "ŋ", "k", "ʊ"],
   correctPct: 87.5,
   sounds: [
     {
@@ -76,6 +77,7 @@ test("a done check names each sound in plain English with its tip and pads every
 test("a done check that checked no sound still gives a done section", () => {
   const nothingChecked: PronunciationResult = {
     phonesChecked: 0,
+    checkedPhones: [],
     correctPct: null,
     sounds: [],
     unreduced: [],

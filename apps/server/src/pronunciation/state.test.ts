@@ -9,6 +9,7 @@ const checkOn: Settings = { ...defaultSettings, pronunciationCheck: true };
 
 const result: PronunciationResult = {
   phonesChecked: 40,
+  checkedPhones: ["w", "ɛ", "n", "t"],
   correctPct: 92.5,
   sounds: [],
   unreduced: [],
@@ -45,7 +46,7 @@ test("a done check gives the share of correct sounds and the words with full vow
 });
 
 test("a done check that checked no sound gives no metrics", () => {
-  const nothingChecked = { ...result, phonesChecked: 0, correctPct: null };
+  const nothingChecked = { ...result, phonesChecked: 0, checkedPhones: [], correctPct: null };
 
   expect(pronunciationMetrics({ status: "done", result: nothingChecked }, 60)).toEqual(noMetrics);
 });

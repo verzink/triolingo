@@ -72,14 +72,16 @@ function scoreChunk(words: readonly SpokenWord[], logProbs: LogProbs): ScoredWor
 
 export function summarize(words: readonly ScoredWord[]): PronunciationResult {
   const judged = words.filter(({ word }) => !word.filler).map(judgeWord);
-  const verdicts = judged.flatMap(({ judgements }) => judgements.map(({ verdict }) => verdict));
-  const checked = verdicts.filter((verdict) => verdict !== "unreduced").length;
-  const flagged = verdicts.filter((verdict) => verdict === "sound").length;
+  const checked = judged
+    .flatMap(({ judgements }) => judgements)
+    .filter(({ verdict }) => verdict !== "unreduced");
+  const correct = checked.filter(({ verdict }) => verdict === "ok").length;
   const unreduced = judged.filter(isUnreduced).map(({ word }) => word);
   const unclear = judged.filter(isUnclear).map(({ word }) => word);
   return {
-    phonesChecked: checked,
-    correctPct: checked === 0 ? null : roundToTenth((100 * (checked - flagged)) / checked),
+    phonesChecked: checked.length,
+    checkedPhones: [...new Set(checked.map(({ phone }) => phone.symbol))],
+    correctPct: checked.length === 0 ? null : roundToTenth((100 * correct) / checked.length),
     sounds: reportedSounds(judged),
     unreduced: distinctWords(unreduced.map(unreducedExampleOf), maxWords),
     unreducedWords: unreduced.length,

@@ -250,6 +250,7 @@ test("the report shows the conversation's stored pronunciation check", () => {
       status: "done",
       result: {
         phonesChecked: 24,
+        checkedPhones: ["ð", "ɛ", "n", "s"],
         correctPct: 95.8,
         sounds: [
           {

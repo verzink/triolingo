@@ -8,6 +8,10 @@ import * as schema from "../db/schema";
 
 type Sound = Stats["sounds"][number];
 
+type ReportedSound = Omit<Sound, "status"> & { expected: string };
+
+type DoneCheck = ReturnType<typeof doneChecks>[number];
+
 type SoundTimeline = { reportTimes: number[]; checkedTimes: number[] };
 
 const recurringReportConversations = 2;
@@ -55,17 +59,21 @@ function doneChecks(db: Database, language: LanguageCode) {
     );
 }
 
+function timesChecked(checks: readonly DoneCheck[], expected: string): number[] {
+  return checks
+    .filter(({ result }) => result.checkedPhones.includes(expected))
+    .map(({ startedAt }) => startedAt);
+}
+
 export function soundHistories(db: Database, language: LanguageCode): Stats["sounds"] {
   const checks = doneChecks(db, language);
-  const checkedTimes = checks
-    .filter(({ result }) => result.phonesChecked > 0)
-    .map(({ startedAt }) => startedAt);
-  const sounds = new Map<string, Omit<Sound, "status">>();
+  const sounds = new Map<string, ReportedSound>();
   for (const { sessionId, startedAt, result } of checks) {
     for (const { expected, heard, count, examples } of result.sounds) {
       const key = soundKey(expected, heard);
       const sound = sounds.get(key) ?? {
         key,
+        expected,
         title: soundTitle(expected, heard),
         tip: soundTip(expected, heard),
         hits: [],
@@ -79,11 +87,14 @@ export function soundHistories(db: Database, language: LanguageCode): Stats["sou
       sounds.set(key, sound);
     }
   }
-  return [...sounds.values()].map(({ key, title, tip, hits }) => ({
+  return [...sounds.values()].map(({ key, expected, title, tip, hits }) => ({
     key,
     title,
     tip,
-    status: soundStatus({ reportTimes: hits.map(({ startedAt }) => startedAt), checkedTimes }),
+    status: soundStatus({
+      reportTimes: hits.map(({ startedAt }) => startedAt),
+      checkedTimes: timesChecked(checks, expected),
+    }),
     hits,
   }));
 }

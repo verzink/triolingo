@@ -32,12 +32,12 @@ function sound(expected: string, heard: string, count: number, ...words: string[
   };
 }
 
-function done(...sounds: ReportedSound[]): PronunciationState {
+function checking(checkedPhones: string[], ...sounds: ReportedSound[]): PronunciationState {
   return {
     status: "done",
     result: {
       phonesChecked: 40,
-      checkedPhones: ["θ", "ɪ", "ŋ", "k", "ʊ"],
+      checkedPhones,
       correctPct: 90,
       sounds,
       unreduced: [],
@@ -45,6 +45,10 @@ function done(...sounds: ReportedSound[]): PronunciationState {
       unclear: [],
     },
   };
+}
+
+function done(...sounds: ReportedSound[]): PronunciationState {
+  return checking(["θ", "ɪ", "ŋ", "k", "ʊ"], ...sounds);
 }
 
 function conversation(
@@ -154,6 +158,20 @@ test("a done check that checked no sound after the latest report isn't a clean c
   expect(soundHistories(db, "en").map(({ status }) => status)).toEqual(["new"]);
 
   conversation(db, 4000, done());
+
+  expect(soundHistories(db, "en").map(({ status }) => status)).toEqual(["improving"]);
+});
+
+test("a later check is clean for a sound only when it checked that sound", () => {
+  const db = openDatabase(":memory:");
+  conversation(db, 1000, checking(["ʒ", "ʊ"], sound("ʒ", "ʃ", 2, "usually", "measure")));
+  conversation(db, 2000, checking(["θ", "ɪ"]));
+  conversation(db, 3000, checking(["θ", "ɪ"]));
+
+  expect(soundHistories(db, "en").map(({ status }) => status)).toEqual(["new"]);
+
+  conversation(db, 4000, checking(["ʒ"]));
+  conversation(db, 5000, checking(["θ", "ʒ"]));
 
   expect(soundHistories(db, "en").map(({ status }) => status)).toEqual(["improving"]);
 });

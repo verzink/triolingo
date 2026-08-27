@@ -123,7 +123,7 @@ test("fillers, unsure words and full vowels in weak syllables are not checked", 
 
   expect(result).toEqual({
     phonesChecked: 0,
-    checkedPhones: [],
+    cleanPhones: [],
     correctPct: null,
     sounds: [],
     unreduced: [{ word: "banana", startMs: 0, endMs: 400, stressed: null }],
@@ -132,7 +132,7 @@ test("fillers, unsure words and full vowels in weak syllables are not checked", 
   });
 });
 
-test("each sound it checked is listed once, in the order it first came up", () => {
+test("each sound it found clean is listed once, in the order it first came up", () => {
   const result = summarize([
     word("sit", { s: "s", ɪ: "ɪ", t: "t" }, { margin: 0 }),
     word("Um,", { m: "n" }, { filler: true }),
@@ -143,7 +143,16 @@ test("each sound it checked is listed once, in the order it first came up", () =
     word("sun", { s: "s" }, { margin: 0 }),
   ]);
 
-  expect(result.checkedPhones).toEqual(["s", "ɪ", "t", "θ", "ð"]);
+  expect(result.cleanPhones).toEqual(["s", "ɪ", "t"]);
+});
+
+test("a sound heard wrong even once isn't clean, though it was never reported", () => {
+  const result = summarize([
+    word("thin", { θ: "θ", n: "n" }, { margin: 0 }),
+    word("think", { θ: "s" }),
+  ]);
+
+  expect(result).toMatchObject({ sounds: [], cleanPhones: ["n"] });
 });
 
 test("an unsure function word is not listed as unclear", () => {

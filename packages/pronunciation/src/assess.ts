@@ -80,7 +80,7 @@ export function summarize(words: readonly ScoredWord[]): PronunciationResult {
   const unclear = judged.filter(isUnclear).map(({ word }) => word);
   return {
     phonesChecked: checked.length,
-    checkedPhones: [...new Set(checked.map(({ phone }) => phone.symbol))],
+    cleanPhones: cleanSymbols(checked),
     correctPct: checked.length === 0 ? null : roundToTenth((100 * correct) / checked.length),
     sounds: reportedSounds(judged),
     unreduced: distinctWords(unreduced.map(unreducedExampleOf), maxWords),
@@ -105,8 +105,18 @@ function judgeWord({ word, scores }: ScoredWord): JudgedWord {
   return { word, judgements };
 }
 
+function isMixup({ verdict }: Judgement): boolean {
+  return verdict === "sound";
+}
+
 function mixupsIn({ judgements }: JudgedWord): Judgement[] {
-  return judgements.filter(({ verdict }) => verdict === "sound");
+  return judgements.filter(isMixup);
+}
+
+function cleanSymbols(judgements: readonly Judgement[]): string[] {
+  const mixedUp = new Set(judgements.filter(isMixup).map(({ phone }) => phone.symbol));
+  const symbols = new Set(judgements.map(({ phone }) => phone.symbol));
+  return [...symbols].filter((symbol) => !mixedUp.has(symbol));
 }
 
 function isUnreduced({ judgements }: JudgedWord): boolean {

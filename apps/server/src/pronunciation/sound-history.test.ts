@@ -14,7 +14,7 @@ const nothingChecked: PronunciationState = {
   status: "done",
   result: {
     phonesChecked: 0,
-    checkedPhones: [],
+    cleanPhones: [],
     correctPct: null,
     sounds: [],
     unreduced: [],
@@ -32,12 +32,12 @@ function sound(expected: string, heard: string, count: number, ...words: string[
   };
 }
 
-function checking(checkedPhones: string[], ...sounds: ReportedSound[]): PronunciationState {
+function checking(cleanPhones: string[], ...sounds: ReportedSound[]): PronunciationState {
   return {
     status: "done",
     result: {
       phonesChecked: 40,
-      checkedPhones,
+      cleanPhones,
       correctPct: 90,
       sounds,
       unreduced: [],
@@ -48,7 +48,11 @@ function checking(checkedPhones: string[], ...sounds: ReportedSound[]): Pronunci
 }
 
 function done(...sounds: ReportedSound[]): PronunciationState {
-  return checking(["θ", "ɪ", "ŋ", "k", "ʊ"], ...sounds);
+  const mixedUp = new Set(sounds.map(({ expected }) => expected));
+  return checking(
+    ["θ", "ɪ", "ŋ", "k", "ʊ"].filter((symbol) => !mixedUp.has(symbol)),
+    ...sounds,
+  );
 }
 
 function conversation(
@@ -80,8 +84,8 @@ test.each<[PatternStatus, string, number[], number[]]>([
   ["mastered", "two reports and four clean checks after the latest", [1, 2], [1, 2, 3, 4, 5, 6]],
   ["recurring", "two reports with four clean checks between them", [1, 6], [1, 2, 3, 4, 5, 6]],
   ["new", "one report and one clean check after it", [1], [1, 2]],
-])("a sound is %s after %s", (status, _, reportTimes, checkedTimes) => {
-  expect(soundStatus({ reportTimes, checkedTimes })).toBe(status);
+])("a sound is %s after %s", (status, _, reportTimes, cleanTimes) => {
+  expect(soundStatus({ reportTimes, cleanTimes })).toBe(status);
 });
 
 test("each sound comes once, in the order it was first reported, with its hits oldest first", () => {
@@ -162,9 +166,9 @@ test("a done check that checked no sound after the latest report isn't a clean c
   expect(soundHistories(db, "en").map(({ status }) => status)).toEqual(["improving"]);
 });
 
-test("a later check is clean for a sound only when it checked that sound", () => {
+test("a later check is clean for a sound only when it lists that sound as clean", () => {
   const db = openDatabase(":memory:");
-  conversation(db, 1000, checking(["ʒ", "ʊ"], sound("ʒ", "ʃ", 2, "usually", "measure")));
+  conversation(db, 1000, checking(["ʊ"], sound("ʒ", "ʃ", 2, "usually", "measure")));
   conversation(db, 2000, checking(["θ", "ɪ"]));
   conversation(db, 3000, checking(["θ", "ɪ"]));
 

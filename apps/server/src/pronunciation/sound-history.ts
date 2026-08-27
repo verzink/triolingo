@@ -12,21 +12,21 @@ type ReportedSound = Omit<Sound, "status"> & { expected: string };
 
 type DoneCheck = ReturnType<typeof doneChecks>[number];
 
-type SoundTimeline = { reportTimes: number[]; checkedTimes: number[] };
+type SoundTimeline = { reportTimes: number[]; cleanTimes: number[] };
 
 const recurringReportConversations = 2;
 
-const improvingCheckedConversations = 2;
+const improvingCleanConversations = 2;
 
-const masteredCheckedConversations = 4;
+const masteredCleanConversations = 4;
 
-export function soundStatus({ reportTimes, checkedTimes }: SoundTimeline): PatternStatus {
+export function soundStatus({ reportTimes, cleanTimes }: SoundTimeline): PatternStatus {
   const latestReport = Math.max(...reportTimes);
-  const checkedAfter = checkedTimes.filter((time) => time > latestReport).length;
-  if (checkedAfter >= masteredCheckedConversations) {
+  const cleanAfter = cleanTimes.filter((time) => time > latestReport).length;
+  if (cleanAfter >= masteredCleanConversations) {
     return "mastered";
   }
-  if (checkedAfter >= improvingCheckedConversations) {
+  if (cleanAfter >= improvingCleanConversations) {
     return "improving";
   }
   if (reportTimes.length >= recurringReportConversations) {
@@ -59,9 +59,9 @@ function doneChecks(db: Database, language: LanguageCode) {
     );
 }
 
-function timesChecked(checks: readonly DoneCheck[], expected: string): number[] {
+function timesClean(checks: readonly DoneCheck[], expected: string): number[] {
   return checks
-    .filter(({ result }) => result.checkedPhones.includes(expected))
+    .filter(({ result }) => result.cleanPhones.includes(expected))
     .map(({ startedAt }) => startedAt);
 }
 
@@ -93,7 +93,7 @@ export function soundHistories(db: Database, language: LanguageCode): Stats["sou
     tip,
     status: soundStatus({
       reportTimes: hits.map(({ startedAt }) => startedAt),
-      checkedTimes: timesChecked(checks, expected),
+      cleanTimes: timesClean(checks, expected),
     }),
     hits,
   }));

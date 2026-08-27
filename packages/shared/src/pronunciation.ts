@@ -36,7 +36,7 @@ const soundSchema = z.object({
 
 export const pronunciationResultSchema = z.object({
   phonesChecked: z.int().min(0),
-  checkedPhones: z.array(z.string()),
+  cleanPhones: z.array(z.string()),
   correctPct: z.number().min(0).max(100).nullable(),
   sounds: z.array(soundSchema),
   unreduced: z.array(exampleSchema.extend({ stressed: z.string().nullable() })),

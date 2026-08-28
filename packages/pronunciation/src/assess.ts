@@ -1,7 +1,7 @@
 import type { PronunciationResult } from "@triolingo/shared/pronunciation";
 import { type LogProbs, type PhoneScore, ctcAlign, margin, scorePhones } from "./align";
 import { type AudioRange, type SpokenTurn, type SpokenWord, speechChunks } from "./chunks";
-import { type Verdict, isFunctionWord, judge } from "./judge";
+import { type Verdict, isFunctionWord, isWeakVowel, judge } from "./judge";
 import { type Phone, cleanWord, fitToVocab, isVowel } from "./phones";
 import { isHighImpact, soundKey } from "./sounds";
 import { blankId, phoneId, phoneSymbol, specialIds } from "./vocab";
@@ -80,7 +80,7 @@ export function summarize(words: readonly ScoredWord[]): PronunciationResult {
   const unclear = judged.filter(isUnclear).map(({ word }) => word);
   return {
     phonesChecked: checked.length,
-    cleanPhones: cleanSymbols(checked),
+    cleanPhones: cleanSymbols(judged.flatMap(soundChecksIn)),
     correctPct: checked.length === 0 ? null : roundToTenth((100 * correct) / checked.length),
     sounds: reportedSounds(judged),
     unreduced: distinctWords(unreduced.map(unreducedExampleOf), maxWords),
@@ -111,6 +111,10 @@ function isMixup({ verdict }: Judgement): boolean {
 
 function mixupsIn({ judgements }: JudgedWord): Judgement[] {
   return judgements.filter(isMixup);
+}
+
+function soundChecksIn({ word, judgements }: JudgedWord): Judgement[] {
+  return judgements.filter(({ phone }) => !isWeakVowel(word.text, phone));
 }
 
 function cleanSymbols(judgements: readonly Judgement[]): string[] {

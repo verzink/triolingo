@@ -155,6 +155,12 @@ test("a sound heard wrong even once isn't clean, though it was never reported", 
   expect(result).toMatchObject({ sounds: [], cleanPhones: ["n"] });
 });
 
+test("a vowel in a weak syllable counts as checked but never as clean", () => {
+  const result = summarize([word("going", { ɪ: "iː" }, { margin: -8, stress: 0 })]);
+
+  expect(result).toMatchObject({ phonesChecked: 1, correctPct: 100, cleanPhones: [] });
+});
+
 test("an unsure function word is not listed as unclear", () => {
   const result = summarize([
     word("the", {}, { confidence: 0.4 }),

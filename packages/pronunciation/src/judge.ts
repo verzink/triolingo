@@ -72,16 +72,18 @@ export function isFunctionWord(word: string): boolean {
   return functionWords.has(cleanWord(word));
 }
 
+export function isWeakVowel(word: string, phone: Phone): boolean {
+  return phone.stress === 0 && !isFunctionWord(word) && reducedVowels.has(phone.symbol);
+}
+
 export function judge(
   word: string,
   phone: Phone,
   score: PhoneScore,
   heard: string,
 ): Verdict | null {
-  const vowel = isVowel(phone);
-  const functionWord = isFunctionWord(word);
   const accepted = acceptable.has(soundKey(phone.symbol, heard));
-  if (phone.stress === 0 && !functionWord && reducedVowels.has(phone.symbol)) {
+  if (isWeakVowel(word, phone)) {
     const unreduced =
       fullVowels.has(heard) &&
       margin(score) <= vowelMargin &&
@@ -92,7 +94,8 @@ export function judge(
   if (ignoredExpected.has(phone.symbol)) {
     return null;
   }
-  if (vowel && (functionWord || phone.stress !== 1)) {
+  const vowel = isVowel(phone);
+  if (vowel && (isFunctionWord(word) || phone.stress !== 1)) {
     return null;
   }
   const limit = vowel ? vowelMargin : consonantMargin;

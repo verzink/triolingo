@@ -27,7 +27,7 @@ export type AppDeps = {
   conversation: ConversationModel | null;
   analysisQueue: AnalysisQueue;
   deepgramUrl: string;
-  phonemizer: () => Promise<Phonemizer>;
+  loadPhonemizer: () => Promise<Phonemizer>;
 };
 
 const patchBodySchema = z

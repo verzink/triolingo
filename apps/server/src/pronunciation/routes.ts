@@ -19,6 +19,6 @@ export function pronunciationRoutes(deps: AppDeps) {
       });
     })
     .get("/pending", async (context) =>
-      context.json(await pendingChecks(deps.db, dataDir, deps.phonemizer)),
+      context.json(await pendingChecks(deps.db, dataDir, deps.loadPhonemizer)),
     );
 }

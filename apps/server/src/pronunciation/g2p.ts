@@ -19,3 +19,8 @@ export async function createPhonemizer(): Promise<Phonemizer> {
     return parsePhones(text);
   };
 }
+
+export function lazyPhonemizer(): () => Promise<Phonemizer> {
+  let loaded: Promise<Phonemizer> | undefined;
+  return () => (loaded ??= createPhonemizer());
+}

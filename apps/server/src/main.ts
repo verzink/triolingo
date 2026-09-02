@@ -11,7 +11,7 @@ import { loadConfig } from "./config";
 import { createClaudeConversation } from "./conversation/claude";
 import { openDatabase } from "./db/client";
 import { deepgramUrl, relaySockets } from "./deepgram-relay";
-import { type Phonemizer, createPhonemizer } from "./pronunciation/g2p";
+import { lazyPhonemizer } from "./pronunciation/g2p";
 import { abandonLiveSessions } from "./sessions";
 import { createVoiceCatalog, fetchDeepgramModels } from "./voices";
 
@@ -20,8 +20,7 @@ await mkdir(config.dataDir, { recursive: true });
 const db = openDatabase(join(config.dataDir, "triolingo.db"));
 abandonLiveSessions(db);
 const voices = createVoiceCatalog(fetchDeepgramModels);
-let loadedPhonemizer: Promise<Phonemizer> | undefined;
-const loadPhonemizer = () => (loadedPhonemizer ??= createPhonemizer());
+const loadPhonemizer = lazyPhonemizer();
 const anthropic =
   config.anthropicApiKey === null ? null : new Anthropic({ apiKey: config.anthropicApiKey });
 const conversation = anthropic === null ? null : createClaudeConversation(anthropic);

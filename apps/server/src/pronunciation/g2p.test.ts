@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { createPhonemizer } from "./g2p";
+import { createPhonemizer, lazyPhonemizer } from "./g2p";
 
 const phonemize = await createPhonemizer();
 
@@ -31,4 +31,12 @@ test("a filler gets phones like any other word", () => {
     { symbol: "ʌ", stress: 1 },
     { symbol: "m", stress: 0 },
   ]);
+});
+
+test("a lazy phonemizer loads espeak once and shares it between calls", async () => {
+  const load = lazyPhonemizer();
+  const first = load();
+
+  expect(load()).toBe(first);
+  expect((await first)("um")).toEqual(phonemize("um"));
 });

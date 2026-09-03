@@ -8,7 +8,7 @@ import * as schema from "../db/schema";
 
 type Sound = Stats["sounds"][number];
 
-type ReportedSound = Omit<Sound, "status"> & { expected: string };
+type SoundEntry = Omit<Sound, "status"> & { expected: string };
 
 type DoneCheck = ReturnType<typeof doneChecks>[number];
 
@@ -67,7 +67,7 @@ function timesClean(checks: readonly DoneCheck[], expected: string): number[] {
 
 export function soundHistories(db: Database, language: LanguageCode): Stats["sounds"] {
   const checks = doneChecks(db, language);
-  const sounds = new Map<string, ReportedSound>();
+  const sounds = new Map<string, SoundEntry>();
   for (const { sessionId, startedAt, result } of checks) {
     for (const { expected, heard, count, examples } of result.sounds) {
       const key = soundKey(expected, heard);

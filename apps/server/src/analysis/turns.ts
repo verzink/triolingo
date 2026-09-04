@@ -11,6 +11,8 @@ export type TurnWords = {
   words: Word[];
 };
 
+type Snippet = { startMs: number; endMs: number };
+
 const beforeTurnMs = 1000;
 const afterTurnMs = 500;
 const maxTurnMs = 30_000;
@@ -73,10 +75,11 @@ function sharedCount(window: readonly string[], target: readonly string[]): numb
   return shared;
 }
 
-export function locateQuote(
-  quote: string,
-  words: readonly Word[],
-): { startMs: number; endMs: number } | null {
+export function paddedSnippet(startMs: number, endMs: number): Snippet {
+  return { startMs: Math.max(startMs - quotePadMs, 0), endMs: endMs + quotePadMs };
+}
+
+export function locateQuote(quote: string, words: readonly Word[]): Snippet | null {
   const target = quote
     .split(/\s+/)
     .map(normalizeToken)
@@ -103,8 +106,5 @@ export function locateQuote(
   if (first === undefined || last === undefined || best.shared / target.length < minQuoteOverlap) {
     return null;
   }
-  return {
-    startMs: Math.max(first.word.startMs - quotePadMs, 0),
-    endMs: last.word.endMs + quotePadMs,
-  };
+  return paddedSnippet(first.word.startMs, last.word.endMs);
 }

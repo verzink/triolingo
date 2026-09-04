@@ -11,6 +11,9 @@ import type { Database } from "./db/client";
 import { createDeepgramRelay } from "./deepgram-relay";
 import { localOnly } from "./local-only";
 import { deletePracticeData } from "./practice-data";
+import type { Phonemizer } from "./pronunciation/g2p";
+import { hasModel } from "./pronunciation/model";
+import { pronunciationRoutes } from "./pronunciation/routes";
 import { sessionRoutes } from "./session-routes";
 import { readSettings, writeSettings } from "./settings";
 import { readStats, statsQuerySchema } from "./stats";
@@ -24,6 +27,7 @@ export type AppDeps = {
   conversation: ConversationModel | null;
   analysisQueue: AnalysisQueue;
   deepgramUrl: string;
+  loadPhonemizer: () => Promise<Phonemizer>;
 };
 
 const patchBodySchema = z
@@ -37,6 +41,7 @@ function health(config: Config): Health {
       anthropic: config.anthropicApiKey !== null,
       deepgram: config.deepgramApiKey !== null,
     },
+    pronunciationModel: hasModel(config.dataDir),
   };
 }
 
@@ -91,6 +96,7 @@ export function createApp(deps: AppDeps) {
       },
     )
     .route("/api/sessions", sessionRoutes(deps))
+    .route("/api/pronunciation", pronunciationRoutes(deps))
     .get("/api/deepgram/listen", deepgramRelay("listen"))
     .get("/api/deepgram/speak", deepgramRelay("speak"));
 }

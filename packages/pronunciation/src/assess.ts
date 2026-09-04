@@ -1,7 +1,7 @@
 import type { PronunciationResult } from "@triolingo/shared/pronunciation";
 import { type LogProbs, type PhoneScore, ctcAlign, margin, scorePhones } from "./align";
 import { type AudioRange, type SpokenTurn, type SpokenWord, speechChunks } from "./chunks";
-import { type Verdict, isFunctionWord, judge } from "./judge";
+import { type Verdict, isFunctionWord, isWeakVowel, judge } from "./judge";
 import { type Phone, cleanWord, fitToVocab, isVowel } from "./phones";
 import { isHighImpact, soundKey } from "./sounds";
 import { blankId, phoneId, phoneSymbol, specialIds } from "./vocab";
@@ -72,14 +72,16 @@ function scoreChunk(words: readonly SpokenWord[], logProbs: LogProbs): ScoredWor
 
 export function summarize(words: readonly ScoredWord[]): PronunciationResult {
   const judged = words.filter(({ word }) => !word.filler).map(judgeWord);
-  const verdicts = judged.flatMap(({ judgements }) => judgements.map(({ verdict }) => verdict));
-  const checked = verdicts.filter((verdict) => verdict !== "unreduced").length;
-  const flagged = verdicts.filter((verdict) => verdict === "sound").length;
+  const checked = judged
+    .flatMap(({ judgements }) => judgements)
+    .filter(({ verdict }) => verdict !== "unreduced");
+  const correct = checked.filter(({ verdict }) => verdict === "ok").length;
   const unreduced = judged.filter(isUnreduced).map(({ word }) => word);
   const unclear = judged.filter(isUnclear).map(({ word }) => word);
   return {
-    phonesChecked: checked,
-    correctPct: checked === 0 ? null : roundToTenth((100 * (checked - flagged)) / checked),
+    phonesChecked: checked.length,
+    cleanPhones: cleanSymbols(judged.flatMap(soundChecksIn)),
+    correctPct: checked.length === 0 ? null : roundToTenth((100 * correct) / checked.length),
     sounds: reportedSounds(judged),
     unreduced: distinctWords(unreduced.map(unreducedExampleOf), maxWords),
     unreducedWords: unreduced.length,
@@ -103,8 +105,22 @@ function judgeWord({ word, scores }: ScoredWord): JudgedWord {
   return { word, judgements };
 }
 
+function isMixup({ verdict }: Judgement): boolean {
+  return verdict === "sound";
+}
+
 function mixupsIn({ judgements }: JudgedWord): Judgement[] {
-  return judgements.filter(({ verdict }) => verdict === "sound");
+  return judgements.filter(isMixup);
+}
+
+function soundChecksIn({ word, judgements }: JudgedWord): Judgement[] {
+  return judgements.filter(({ phone }) => !isWeakVowel(word.text, phone));
+}
+
+function cleanSymbols(judgements: readonly Judgement[]): string[] {
+  const mixedUp = new Set(judgements.filter(isMixup).map(({ phone }) => phone.symbol));
+  const symbols = new Set(judgements.map(({ phone }) => phone.symbol));
+  return [...symbols].filter((symbol) => !mixedUp.has(symbol));
 }
 
 function isUnreduced({ judgements }: JudgedWord): boolean {

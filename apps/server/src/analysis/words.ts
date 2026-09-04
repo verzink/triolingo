@@ -1,13 +1,6 @@
 import { type LanguageCode, languages } from "@triolingo/shared/languages";
 
-export type Word = {
-  text: string;
-  display: string;
-  startMs: number;
-  endMs: number;
-  confidence: number;
-  filler: boolean;
-};
+export type { Word } from "@triolingo/shared/pronunciation";
 
 const hesitationSounds = new Set(["uh", "um", "umm", "uhm", "er", "erm", "ah", "eh", "hmm", "mm"]);
 

@@ -7,6 +7,7 @@ import type { Config } from "./config";
 import type { ConversationModel } from "./conversation/claude";
 import { type Database, openDatabase } from "./db/client";
 import { deepgramUrl } from "./deepgram-relay";
+import type { Phonemizer } from "./pronunciation/g2p";
 import type { VoiceCatalog } from "./voices";
 
 const config: Config = {
@@ -21,6 +22,8 @@ const emptyCatalog: VoiceCatalog = { list: () => Promise.resolve([]) };
 
 const idleQueue: AnalysisQueue = { wake: () => Promise.resolve() };
 
+const noPhones: Phonemizer = () => [];
+
 export const localHeaders = { Host: `127.0.0.1:${config.port}` };
 
 export function testApp({
@@ -30,6 +33,7 @@ export function testApp({
   analysisQueue = idleQueue,
   deepgram,
   dataDir = config.dataDir,
+  loadPhonemizer = () => Promise.resolve(noPhones),
 }: {
   db?: Database;
   voices?: VoiceCatalog;
@@ -37,6 +41,7 @@ export function testApp({
   analysisQueue?: AnalysisQueue;
   deepgram?: { apiKey: string; url: string };
   dataDir?: string;
+  loadPhonemizer?: () => Promise<Phonemizer>;
 } = {}) {
   return createApp({
     config: { ...config, deepgramApiKey: deepgram?.apiKey ?? null, dataDir },
@@ -45,6 +50,7 @@ export function testApp({
     conversation,
     analysisQueue,
     deepgramUrl: deepgram?.url ?? deepgramUrl,
+    loadPhonemizer,
   });
 }
 

@@ -2,6 +2,7 @@ import { analysisStatuses } from "@triolingo/shared/analysis";
 import type { LanguageCode } from "@triolingo/shared/languages";
 import type { MetricKey } from "@triolingo/shared/metrics";
 import type { PatternNote } from "@triolingo/shared/patterns";
+import type { PronunciationState } from "@triolingo/shared/pronunciation";
 import { type Review, mistakeCategories } from "@triolingo/shared/review";
 import { sessionStatuses, speakers, turnTriggers } from "@triolingo/shared/session";
 import type { Settings } from "@triolingo/shared/settings";
@@ -61,6 +62,7 @@ export const analyses = sqliteTable("analyses", {
   metrics: text({ mode: "json" }).$type<Record<MetricKey, number | null>>(),
   review: text({ mode: "json" }).$type<Review>(),
   words: text({ mode: "json" }).$type<Word[]>(),
+  pronunciation: text({ mode: "json" }).$type<PronunciationState>(),
 });
 
 export const memories = sqliteTable(

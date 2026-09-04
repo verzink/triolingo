@@ -1,10 +1,12 @@
 import { expect, test } from "bun:test";
 import type { LanguageCode } from "@triolingo/shared/languages";
 import type { MetricKey } from "@triolingo/shared/metrics";
+import type { PronunciationState } from "@triolingo/shared/pronunciation";
 import type { Review } from "@triolingo/shared/review";
 import type { SessionSummary } from "@triolingo/shared/session";
 import { defaultSettings } from "@triolingo/shared/settings";
 import { statsSchema } from "@triolingo/shared/stats";
+import { eq } from "drizzle-orm";
 import { queueAnalysis } from "./analysis/queue";
 import { sampleReview } from "./analysis/test-review";
 import { type Database, openDatabase } from "./db/client";
@@ -63,6 +65,26 @@ const ayer: Mistake = {
 };
 
 const finishedOnMonday = { patternId: 1, correctUses: 1, example: "I finished it on Monday." };
+
+const thinkAsSink: PronunciationState = {
+  status: "done",
+  result: {
+    phonesChecked: 20,
+    cleanPhones: ["ɪ", "ŋ", "k"],
+    correctPct: 95,
+    sounds: [
+      {
+        expected: "θ",
+        heard: "s",
+        count: 1,
+        examples: [{ word: "think", startMs: 400, endMs: 700 }],
+      },
+    ],
+    unreduced: [],
+    unreducedWords: 0,
+    unclear: [],
+  },
+};
 
 function startSession(
   db: Database,
@@ -182,6 +204,30 @@ test("GET /api/stats responds with the stats of the requested language", async (
   expect(statsSchema.parse(await response.json())).toMatchObject({
     conversations: [{ id: spanish }],
   });
+});
+
+test("GET /api/stats gives the sounds of the stored pronunciation checks", async () => {
+  const db = openDatabase(":memory:");
+  const id = analyzedConversation(db, 1000, sampleReview);
+  db.update(schema.analyses)
+    .set({ pronunciation: thinkAsSink })
+    .where(eq(schema.analyses.sessionId, id))
+    .run();
+
+  const response = await testApp({ db }).request("/api/stats?language=en", {
+    headers: localHeaders,
+  });
+
+  expect(response.status).toBe(200);
+  expect(statsSchema.parse(await response.json()).sounds).toEqual([
+    {
+      key: "θ>s",
+      title: "th as in think sounds like s",
+      tip: expect.any(String),
+      status: "new",
+      hits: [{ sessionId: id, startedAt: 1000, count: 1, examples: [{ word: "think" }] }],
+    },
+  ]);
 });
 
 test("GET /api/stats rejects a missing or unsupported language", async () => {

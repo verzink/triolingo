@@ -62,4 +62,5 @@ export const sampleReport = {
       why: "Design works as a verb on its own, which is shorter and sounds more natural.",
     },
   ],
+  pronunciation: null,
 } satisfies Report;

@@ -334,4 +334,5 @@ export const sampleStats: Stats = {
       hits: [hit(2, 61, ["I did a mistake", "I made a mistake"])],
     },
   ],
+  sounds: [],
 };

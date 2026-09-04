@@ -3,7 +3,7 @@ import { pronunciationResultSchema } from "@triolingo/shared/pronunciation";
 import { type LogProbs, type PhoneScore, ctcAlign, scorePhones } from "./align";
 import { assess } from "./assess";
 import type { AudioRange, SpokenTurn } from "./chunks";
-import { judge } from "./judge";
+import { isWeakVowel, judge } from "./judge";
 import type { Stress } from "./phones";
 import reference from "./reference.fixture.json";
 import { blankId, phoneId, phoneSymbol, specialIds, vocabSize } from "./vocab";
@@ -86,6 +86,25 @@ function spokenTurnOf({ words }: Turn): SpokenTurn {
   };
 }
 
+function cleanPhonesOf({ turns, verdicts }: Case): string[] {
+  const checked = verdicts.flatMap(({ turn, word, phone, verdict }) => {
+    const spoken = turns[turn]?.words[word];
+    const pair = spoken?.phones[phone];
+    if (spoken === undefined || pair === undefined || !isPhone(pair)) {
+      return [];
+    }
+    const [symbol, stress] = pair;
+    const bySoundRules =
+      verdict !== null && isStress(stress) && !isWeakVowel(spoken.text, { symbol, stress });
+    return bySoundRules ? [{ symbol, verdict }] : [];
+  });
+  const mixedUp = new Set(
+    checked.filter(({ verdict }) => verdict === "sound").map(({ symbol }) => symbol),
+  );
+  const symbols = new Set(checked.map(({ symbol }) => symbol));
+  return [...symbols].filter((symbol) => !mixedUp.has(symbol));
+}
+
 function unreducedWordsOf({ verdicts }: Case): number {
   const unreduced = verdicts.filter(({ verdict }) => verdict === "unreduced");
   return new Set(unreduced.map(({ turn, word }) => `${turn}/${word}`)).size;
@@ -122,6 +141,10 @@ test.each(reference.cases)("$name: turns are assessed as in the reference", asyn
   const result = await assess(turns, Math.max(...ends) + trailingSilenceMs, logProbsOf);
 
   expect(ranges).toEqual(fixtureCase.chunks.map(({ startMs, endMs }) => ({ startMs, endMs })));
-  expect(result).toEqual({ ...fixtureCase.result, unreducedWords: unreducedWordsOf(fixtureCase) });
+  expect(result).toEqual({
+    ...fixtureCase.result,
+    cleanPhones: cleanPhonesOf(fixtureCase),
+    unreducedWords: unreducedWordsOf(fixtureCase),
+  });
   expect(pronunciationResultSchema.parse(result)).toEqual(result);
 });

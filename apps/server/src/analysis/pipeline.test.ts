@@ -1,5 +1,6 @@
 import { expect, mock, test } from "bun:test";
 import type { PatternNote } from "@triolingo/shared/patterns";
+import type { PronunciationState } from "@triolingo/shared/pronunciation";
 import type { Review } from "@triolingo/shared/review";
 import { type Settings, defaultSettings } from "@triolingo/shared/settings";
 import { encodeWav, recordingSampleRate } from "@triolingo/shared/wav";
@@ -44,6 +45,21 @@ const silence = await encodeWav(
   [new Int16Array(9 * recordingSampleRate)],
   recordingSampleRate,
 ).bytes();
+
+const pronunciationCheckOn: Settings = { ...defaultSettings, pronunciationCheck: true };
+
+const checked: PronunciationState = {
+  status: "done",
+  result: {
+    phonesChecked: 40,
+    cleanPhones: ["w", "ɛ", "n", "t", "h", "oʊ", "m"],
+    correctPct: 92.5,
+    sounds: [],
+    unreduced: [],
+    unreducedWords: 3,
+    unclear: [],
+  },
+};
 
 const preterite: Review["mistakes"][number] = {
   turn: 1,
@@ -140,6 +156,7 @@ function storedAnalysis(db: Database, sessionId: string) {
       speakingMs: schema.analyses.speakingMs,
       metrics: schema.analyses.metrics,
       review: schema.analyses.review,
+      pronunciation: schema.analyses.pronunciation,
     })
     .from(schema.analyses)
     .where(eq(schema.analyses.sessionId, sessionId))
@@ -166,7 +183,7 @@ function learnedFrom(db: Database, sessionId: string) {
   };
 }
 
-test("a queued analysis ends done with the words, the rates, the review and what was learned from it", async () => {
+test("a queued analysis ends done with the words, the rates, the review and what was learned from it, and skips the pronunciation check when it is off", async () => {
   await using dataDir = await temporaryDataDir();
   const db = openDatabase(":memory:");
   const id = keptConversation(db, dataDir.path);
@@ -192,6 +209,7 @@ test("a queued analysis ends done with the words, the rates, the review and what
       unreducedVowels: null,
     },
     review: sampleReview,
+    pronunciation: { status: "skipped" },
   });
   expect(learnedFrom(db, id)).toEqual({
     patterns: sampleReview.mistakes.map(({ patternTitle }) => patternTitle),
@@ -392,6 +410,72 @@ test("only high and medium mistakes count toward the error rate", async () => {
   await analyzeSession({ db, dataDir: dataDir.path, transcriber, reviewer }, id);
 
   expect(storedAnalysis(db, id)?.metrics?.errors).toBe(20);
+});
+
+test("an English conversation with the pronunciation check on waits for the check as soon as its words are saved, and ends done without pronunciation metrics", async () => {
+  await using dataDir = await temporaryDataDir();
+  const db = openDatabase(":memory:");
+  const id = keptConversation(db, dataDir.path, { settings: pronunciationCheckOn });
+  const stages: ReturnType<typeof storedAnalysis>[] = [];
+  const reviewer = {
+    review: mock(() => {
+      stages.push(storedAnalysis(db, id));
+      return Promise.resolve(sampleReview);
+    }),
+  };
+  const transcriber = fakeTranscriber(heard);
+
+  await analyzeSession({ db, dataDir: dataDir.path, transcriber, reviewer }, id);
+
+  expect(stages).toMatchObject([{ status: "reviewing", pronunciation: { status: "pending" } }]);
+  expect(storedAnalysis(db, id)).toMatchObject({
+    status: "done",
+    metrics: { correctSounds: null, unreducedVowels: null },
+    pronunciation: { status: "pending" },
+  });
+});
+
+test("a pronunciation result stored while the conversation is reviewed ends up in its metrics", async () => {
+  await using dataDir = await temporaryDataDir();
+  const db = openDatabase(":memory:");
+  const id = keptConversation(db, dataDir.path, { settings: pronunciationCheckOn });
+  const reviewer = {
+    review: mock(() => {
+      db.update(schema.analyses)
+        .set({ pronunciation: checked })
+        .where(eq(schema.analyses.sessionId, id))
+        .run();
+      return Promise.resolve(sampleReview);
+    }),
+  };
+  const transcriber = fakeTranscriber(heard);
+
+  await analyzeSession({ db, dataDir: dataDir.path, transcriber, reviewer }, id);
+
+  expect(storedAnalysis(db, id)).toMatchObject({
+    status: "done",
+    metrics: { correctSounds: 92.5, unreducedVowels: 30 },
+    pronunciation: checked,
+  });
+});
+
+test("a retry keeps the stored pronunciation state and its result ends up in the metrics", async () => {
+  await using dataDir = await temporaryDataDir();
+  const db = openDatabase(":memory:");
+  const id = keptConversation(db, dataDir.path, { settings: pronunciationCheckOn });
+  db.update(schema.analyses)
+    .set({ words: heard, pronunciation: checked })
+    .where(eq(schema.analyses.sessionId, id))
+    .run();
+  const deps = { db, dataDir: dataDir.path, transcriber: null, reviewer: fakeReviewer() };
+
+  await analyzeSession(deps, id);
+
+  expect(storedAnalysis(db, id)).toMatchObject({
+    status: "done",
+    metrics: { correctSounds: 92.5, unreducedVowels: 30 },
+    pronunciation: checked,
+  });
 });
 
 test("an unknown conversation or one without an analysis resolves without transcribing or reviewing", async () => {

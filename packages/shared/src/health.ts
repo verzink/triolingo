@@ -6,6 +6,7 @@ export const healthSchema = z.object({
     anthropic: z.boolean(),
     deepgram: z.boolean(),
   }),
+  pronunciationModel: z.boolean(),
 });
 
 export type Health = z.infer<typeof healthSchema>;

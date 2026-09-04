@@ -37,6 +37,7 @@ DEFAULT_CONFIDENCE = 0.98
 DECIMALS = 3
 CUTOFF = -10.0
 FLOOR = -30
+G2P_WORDS = Path(__file__).with_name("g2p-words.txt")
 
 
 @dataclass(frozen=True)
@@ -252,6 +253,11 @@ def dumps(value: object) -> str:
     return json.dumps(value, ensure_ascii=False, separators=(",", ":"))
 
 
+def write_g2p(path: Path, words: dict[str, list[list[str | int]]]) -> None:
+    lines = [f"    {dumps(word)}: {dumps(phones)}" for word, phones in words.items()]
+    path.write_text('{\n  "words": {\n' + ",\n".join(lines) + "\n  }\n}\n", encoding="utf-8")
+
+
 def write_reference(path: Path, cases: list[dict]) -> None:
     lines = [f"    {dumps(case)}" for case in cases]
     path.write_text(f'{{\n  "floor": {FLOOR},\n  "cases": [\n' + ",\n".join(lines) + "\n  ]\n}\n", encoding="utf-8")
@@ -271,6 +277,8 @@ def main() -> None:
     old = importlib.import_module("app.analysis.pronunciation.assess")
     model = old.get_model()
     args.out.mkdir(parents=True, exist_ok=True)
+    words = G2P_WORDS.read_text(encoding="utf-8").split()
+    write_g2p(args.out / "g2p.fixture.json", {word: phone_pairs(phones_of(old, model.vocab, word)) for word in words})
     cases = [run_case(old, model, name, phrases) for name, phrases in CASES.items()]
     write_reference(args.out / "reference.fixture.json", cases)
 

@@ -76,6 +76,11 @@ export function deleteRecordings(dataDir: string): void {
   rmSync(audioDir(dataDir), { recursive: true, force: true });
 }
 
+export function recordingMs(dataDir: string, sessionId: string): number {
+  const audioBytes = Bun.file(recordingPath(dataDir, sessionId)).size - headerSize;
+  return Math.max(0, Math.floor(audioBytes / bytesPerMs));
+}
+
 export async function readSnippet(
   dataDir: string,
   sessionId: string,

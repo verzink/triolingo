@@ -33,6 +33,7 @@ const oneFailedConversation: Stats = {
     },
   ],
   patterns: [],
+  sounds: [],
 };
 
 const oneConversationLongAgo: Stats = {
@@ -47,6 +48,7 @@ const oneConversationLongAgo: Stats = {
     },
   ],
   patterns: [],
+  sounds: [],
 };
 
 const feedbackOnlyBeforeThisWeek: Stats = {
@@ -84,6 +86,7 @@ const feedbackOnlyBeforeThisWeek: Stats = {
       ],
     },
   ],
+  sounds: [],
 };
 
 async function openStats(page: Page, path = "/stats") {

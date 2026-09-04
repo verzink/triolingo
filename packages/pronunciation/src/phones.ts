@@ -1,8 +1,9 @@
+import type { Phone } from "@triolingo/shared/pronunciation";
 import { phoneId } from "./vocab";
 
-export type Stress = 0 | 1 | 2;
+export type { Phone };
 
-export type Phone = { symbol: string; stress: Stress };
+export type Stress = Phone["stress"];
 
 const vowels = new Set([
   "a",

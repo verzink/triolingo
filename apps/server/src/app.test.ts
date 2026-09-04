@@ -1,6 +1,7 @@
 import { afterEach, expect, mock, spyOn, test } from "bun:test";
 import { HTTPException } from "hono/http-exception";
-import { localHeaders, testApp } from "./test-app";
+import { writeSparseModel } from "./pronunciation/test-model";
+import { localHeaders, temporaryDataDir, testApp } from "./test-app";
 
 afterEach(() => {
   mock.restore();
@@ -15,7 +16,19 @@ test("GET /api/health reports which keys are configured without their values", a
   expect(await response.json()).toEqual({
     status: "ok",
     keys: { anthropic: true, deepgram: false },
+    pronunciationModel: false,
   });
+});
+
+test("GET /api/health reports an installed pronunciation model", async () => {
+  await using dataDir = await temporaryDataDir();
+  await writeSparseModel(dataDir.path);
+
+  const response = await testApp({ dataDir: dataDir.path }).request("/api/health", {
+    headers: localHeaders,
+  });
+
+  expect(await response.json()).toMatchObject({ pronunciationModel: true });
 });
 
 test("the app trusts requests from the configured web port", async () => {

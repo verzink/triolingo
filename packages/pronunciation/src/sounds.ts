@@ -46,11 +46,11 @@ const heardNames = new Map([
   ["f", "f"],
   ["v", "v"],
   ["w", "w"],
-  ["i", "a short ee"],
+  ["i", "a tight ee"],
   ["e", "a flat e"],
   ["o", "a flat o"],
   ["a", "an open a"],
-  ["u", "a short oo"],
+  ["u", "a tight oo"],
 ]);
 
 const tips = new Map([
@@ -88,6 +88,7 @@ const tips = new Map([
   [soundKey("ɪ", "iː"), "Keep it short and relaxed: sit, not seat."],
   [soundKey("ɪ", "i"), "Keep it short and relaxed: sit, not seat."],
   [soundKey("iː", "ɪ"), "Make it long and tense, with spread lips: seat, not sit."],
+  [soundKey("ʊ", "u"), "Keep it short and relaxed: full, not fool."],
   [soundKey("æ", "ɛ"), "Drop your jaw and open your mouth wider: bad, not bed."],
   [soundKey("æ", "e"), "Drop your jaw and open your mouth wider: bad, not bed."],
   [

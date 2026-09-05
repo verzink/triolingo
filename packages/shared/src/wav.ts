@@ -13,6 +13,12 @@ export function encodeWav(chunks: readonly Int16Array<ArrayBuffer>[], sampleRate
   return new Blob([header, ...chunks], { type: "audio/wav" });
 }
 
+export function wavSamples(bytes: Uint8Array): Int16Array {
+  const body = bytes.subarray(headerSize);
+  const data = body.byteOffset % Int16Array.BYTES_PER_ELEMENT === 0 ? body : body.slice();
+  return new Int16Array(data.buffer, data.byteOffset, data.length / Int16Array.BYTES_PER_ELEMENT);
+}
+
 function writeHeader(view: DataView, sampleRate: number, dataSize: number) {
   writeAscii(view, 0, "RIFF");
   view.setUint32(4, headerSize - 8 + dataSize, true);

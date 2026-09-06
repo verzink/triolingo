@@ -13,6 +13,7 @@
     "@gsap/react": "^2.1.2",
     "@tanstack/react-query": "^5.104.1",
     "@tanstack/react-router": "^1.170.41",
+    "@triolingo/pronunciation": "workspace:*",
     "@triolingo/shared": "workspace:*",
     "@xstate/react": "^6.1.0",
     "d3-scale": "^4.0.2",

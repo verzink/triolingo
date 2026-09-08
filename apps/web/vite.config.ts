@@ -15,6 +15,9 @@ export default defineConfig(({ mode }) => ({
     babel({ presets: [reactCompilerPreset()] }),
     tailwindcss(),
   ],
+  optimizeDeps: {
+    include: ["onnxruntime-web/webgpu"],
+  },
   server: {
     port: Number(loadEnv(mode, repoRoot, "TRIOLINGO_").TRIOLINGO_WEB_PORT || 5173),
     strictPort: true,

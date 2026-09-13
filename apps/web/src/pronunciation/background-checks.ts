@@ -1,0 +1,47 @@
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useEffect, useState } from "react";
+import { modelInstalled, pendingChecks, savePronunciation } from "../api/pronunciation";
+import { analysisQuery } from "../api/queries";
+import { Conversation } from "../conversation/context";
+import { conversationStatus } from "../conversation/machine";
+import { checkPronunciation } from "./check";
+import { createPronunciationRunner } from "./runner";
+
+export function useBackgroundChecks(busy: boolean): void {
+  const queryClient = useQueryClient();
+  const [runner] = useState(() =>
+    createPronunciationRunner({
+      modelInstalled,
+      pendingChecks,
+      check: checkPronunciation,
+      save: savePronunciation,
+      saved: () => {
+        void queryClient.invalidateQueries({ queryKey: ["sessions"] });
+      },
+    }),
+  );
+  const savedSessionId = Conversation.useSelector((snapshot) =>
+    conversationStatus(snapshot) === "ended" && snapshot.context.result?.kept === true
+      ? snapshot.context.session?.id
+      : undefined,
+  );
+  const { data: analysis } = useQuery({
+    ...analysisQuery(savedSessionId ?? ""),
+    enabled: savedSessionId !== undefined,
+  });
+  const analysisStatus = analysis?.status;
+
+  useEffect(() => {
+    if (busy) {
+      runner.stop();
+    } else {
+      void runner.wake();
+    }
+  }, [busy, runner]);
+
+  useEffect(() => {
+    if (analysisStatus !== undefined) {
+      void runner.wake();
+    }
+  }, [analysisStatus, runner]);
+}

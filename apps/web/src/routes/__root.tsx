@@ -4,6 +4,7 @@ import { settingsQuery } from "../api/queries";
 import { Conversation } from "../conversation/context";
 import { conversationStatus } from "../conversation/machine";
 import { useDocumentSettings } from "../document-settings";
+import { useBackgroundChecks } from "../pronunciation/background-checks";
 
 export const Route = createRootRoute({
   component: RootLayout,
@@ -26,6 +27,7 @@ function RootLayout() {
     return status !== "idle" && status !== "ended";
   });
   useBlocker({ shouldBlockFn: keepPage, disabled: !busy });
+  useBackgroundChecks(busy);
 
   return (
     <div className="mx-auto flex max-w-3xl flex-col gap-12 px-6 py-8">

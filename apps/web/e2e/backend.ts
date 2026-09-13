@@ -1,5 +1,6 @@
 import type { Page, WebSocketRoute } from "@playwright/test";
 import type { AnalysisState } from "@triolingo/shared/analysis";
+import type { Health } from "@triolingo/shared/health";
 import { type LanguageCode, languageCodeSchema } from "@triolingo/shared/languages";
 import { type ReplyRequest, replyRequestSchema } from "@triolingo/shared/reply";
 import type { SessionStart } from "@triolingo/shared/session";
@@ -30,6 +31,7 @@ type BackendOptions = {
   replies?: string[];
   analysis?: AnalysisState["status"][] | null;
   clipSeconds?: number;
+  pronunciationModel?: boolean;
 };
 
 const session = {
@@ -116,6 +118,7 @@ export async function mockBackend(
     replies = [],
     analysis = ["queued"],
     clipSeconds = 1,
+    pronunciationModel,
   }: BackendOptions = {},
 ) {
   const uploads: Upload[] = [];
@@ -132,6 +135,18 @@ export async function mockBackend(
     await page.route("**/api/settings", (route) =>
       route.fulfill({ json: { ...defaultSettings, ...settings } }),
     );
+  }
+  if (pronunciationModel !== undefined) {
+    await page.route("**/api/health", (route) =>
+      route.fulfill({
+        json: {
+          status: "ok",
+          keys: { anthropic: true, deepgram: true },
+          pronunciationModel,
+        } satisfies Health,
+      }),
+    );
+    await page.route("**/api/pronunciation/pending", (route) => route.fulfill({ json: [] }));
   }
   await page.route("**/api/sessions", (route) =>
     startFails

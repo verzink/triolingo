@@ -4,6 +4,7 @@ import {
   analysisStateSchema,
   unfinishedStatuses,
 } from "@triolingo/shared/analysis";
+import { healthSchema } from "@triolingo/shared/health";
 import type { LanguageCode } from "@triolingo/shared/languages";
 import { reportSchema } from "@triolingo/shared/report";
 import { settingsSchema } from "@triolingo/shared/settings";
@@ -31,6 +32,11 @@ function beingAnalysed({ analysis }: Stats["conversations"][number]): boolean {
 export const settingsQuery = queryOptions({
   queryKey: ["settings"],
   queryFn: ({ signal }) => fetchJson("/api/settings", settingsSchema, { signal }),
+});
+
+export const healthQuery = queryOptions({
+  queryKey: ["health"],
+  queryFn: ({ signal }) => fetchJson("/api/health", healthSchema, { signal }),
 });
 
 export function voicesQuery(language: LanguageCode) {

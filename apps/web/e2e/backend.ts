@@ -22,6 +22,8 @@ type StatsOptions = {
   holdStats?: LanguageCode;
 };
 
+type SettingsOptions = { pronunciationModel?: boolean };
+
 type BackendOptions = {
   startFails?: boolean;
   kept?: boolean;
@@ -107,6 +109,18 @@ function turnMessages(text: string): string[] {
   ].map((message) => JSON.stringify(message));
 }
 
+export async function mockHealth(page: Page, pronunciationModel: boolean) {
+  await page.route("**/api/health", (route) =>
+    route.fulfill({
+      json: {
+        status: "ok",
+        keys: { anthropic: true, deepgram: true },
+        pronunciationModel,
+      } satisfies Health,
+    }),
+  );
+}
+
 export async function mockBackend(
   page: Page,
   {
@@ -137,15 +151,7 @@ export async function mockBackend(
     );
   }
   if (pronunciationModel !== undefined) {
-    await page.route("**/api/health", (route) =>
-      route.fulfill({
-        json: {
-          status: "ok",
-          keys: { anthropic: true, deepgram: true },
-          pronunciationModel,
-        } satisfies Health,
-      }),
-    );
+    await mockHealth(page, pronunciationModel);
     await page.route("**/api/pronunciation/pending", (route) => route.fulfill({ json: [] }));
   }
   await page.route("**/api/sessions", (route) =>
@@ -240,7 +246,11 @@ export async function mockBackend(
   };
 }
 
-export async function mockSettings(page: Page, initial: Partial<Settings> = {}) {
+export async function mockSettings(
+  page: Page,
+  initial: Partial<Settings> = {},
+  { pronunciationModel }: SettingsOptions = {},
+) {
   let settings: Settings = { ...defaultSettings, ...initial };
   let nextSaveFails = false;
   const patches: Record<string, unknown>[] = [];
@@ -249,6 +259,9 @@ export async function mockSettings(page: Page, initial: Partial<Settings> = {}) 
   const silence = encodeWav([new Int16Array(recordingSampleRate)], recordingSampleRate);
 
   await page.route("**/api/**", (route) => route.abort());
+  if (pronunciationModel !== undefined) {
+    await mockHealth(page, pronunciationModel);
+  }
   await page.route("**/api/settings", (route) => {
     const request = route.request();
     if (request.method() === "GET") {

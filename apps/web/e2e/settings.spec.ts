@@ -1,7 +1,8 @@
 import { expect, test } from "@playwright/test";
 import { defaultSettings } from "@triolingo/shared/settings";
-import { mockSettings } from "./backend";
+import { mockHealth, mockSettings } from "./backend";
 
+const installCommand = /bun run setup:model/;
 const microphoneHelp = "Your partner hears you through this one.";
 const hiddenMicrophonesHelp = `${microphoneHelp} Your browser shows your microphones here once you let it use one.`;
 const hideMicrophonesUntilOneOpens = `{
@@ -191,6 +192,44 @@ test("saves the feedback language and strictness and keeps them after a reload",
   await page.reload();
   await expect(feedbackLanguage).toHaveValue("uk");
   await expect(allMistakes).toBeChecked();
+});
+
+test("turns the pronunciation check on and keeps it on after a reload", async ({ page }) => {
+  const backend = await mockSettings(page);
+  await page.goto("/settings");
+  const pronunciationCheck = page.getByRole("switch", { name: "Check my pronunciation" });
+
+  await expect(pronunciationCheck).not.toBeChecked();
+  await pronunciationCheck.click();
+
+  await expect.poll(() => backend.patches).toEqual([{ pronunciationCheck: true }]);
+  await page.reload();
+  await expect(pronunciationCheck).toBeChecked();
+});
+
+test("says how to install the pronunciation model until it's installed", async ({ page }) => {
+  await mockSettings(page, {}, { pronunciationModel: false });
+  await page.goto("/settings");
+  const pronunciationCheck = page.getByRole("switch", { name: "Check my pronunciation" });
+
+  await expect(pronunciationCheck).toHaveAccessibleDescription(installCommand);
+  await mockHealth(page, true);
+  await page.getByRole("link", { name: "Home" }).click();
+  await expect(pronunciationCheck).toBeHidden();
+  await page.getByRole("link", { name: "Settings" }).click();
+
+  await expect(pronunciationCheck).not.toHaveAccessibleDescription(installCommand);
+});
+
+test("leaves the install note out while the server hasn't said the model is missing", async ({
+  page,
+}) => {
+  await mockSettings(page);
+  await page.goto("/settings");
+
+  await expect(
+    page.getByRole("switch", { name: "Check my pronunciation" }),
+  ).toHaveAccessibleDescription(/WebGPU\.$/);
 });
 
 test("applies the theme and reduced motion at once and saves the app choices", async ({ page }) => {

@@ -1,12 +1,12 @@
 import { type LanguageCode, languages } from "@triolingo/shared/languages";
 import type { Report as ReportData } from "@triolingo/shared/report";
-import { Play, Square } from "lucide-react";
 import { snippetUrl } from "../api/sessions";
 import { useClipPlayer } from "../audio/clip-player";
 import { Section } from "../ui/Section";
 import { speakingTime } from "./format";
 import { MetricTable } from "./MetricTable";
 import { Rewrite } from "./Rewrite";
+import { SnippetButton } from "./SnippetButton";
 
 const dateTime = new Intl.DateTimeFormat("en-GB", { dateStyle: "long", timeStyle: "short" });
 
@@ -152,27 +152,5 @@ function Mistake({
         {mistake.explanation}
       </p>
     </li>
-  );
-}
-
-function SnippetButton({
-  quote,
-  playing,
-  onToggle,
-}: {
-  quote: string;
-  playing: boolean;
-  onToggle: () => void;
-}) {
-  const Icon = playing ? Square : Play;
-  return (
-    <button
-      type="button"
-      aria-label={`${playing ? "Stop" : "Play"} “${quote}”`}
-      className="grid size-6 shrink-0 place-items-center self-start rounded-full text-muted transition-colors hover:text-ink"
-      onClick={onToggle}
-    >
-      <Icon aria-hidden className="size-4" />
-    </button>
   );
 }

@@ -5,6 +5,7 @@ import { useClipPlayer } from "../audio/clip-player";
 import { Section } from "../ui/Section";
 import { speakingTime } from "./format";
 import { MetricTable } from "./MetricTable";
+import { PronunciationSection } from "./PronunciationSection";
 import { Rewrite } from "./Rewrite";
 import { SnippetButton } from "./SnippetButton";
 
@@ -101,6 +102,13 @@ export function Report({ report }: { report: ReportData }) {
             ))}
           </ul>
         </Section>
+      )}
+      {report.pronunciation !== null && (
+        <PronunciationSection
+          sessionId={report.sessionId}
+          pronunciation={report.pronunciation}
+          player={player}
+        />
       )}
       {report.metrics.length > 0 && (
         <Section title="Your numbers">

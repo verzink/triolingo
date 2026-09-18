@@ -3,6 +3,7 @@ import type { AnalysisState } from "@triolingo/shared/analysis";
 import type { Health } from "@triolingo/shared/health";
 import { type LanguageCode, languageCodeSchema } from "@triolingo/shared/languages";
 import { type ReplyRequest, replyRequestSchema } from "@triolingo/shared/reply";
+import type { Report } from "@triolingo/shared/report";
 import type { SessionStart } from "@triolingo/shared/session";
 import { defaultSettings, type Settings, settingsSchema } from "@triolingo/shared/settings";
 import type { Stats } from "@triolingo/shared/stats";
@@ -34,6 +35,7 @@ type BackendOptions = {
   analysis?: AnalysisState["status"][] | null;
   clipSeconds?: number;
   pronunciationModel?: boolean;
+  report?: Report;
 };
 
 const session = {
@@ -133,6 +135,7 @@ export async function mockBackend(
     analysis = ["queued"],
     clipSeconds = 1,
     pronunciationModel,
+    report = sampleReport,
   }: BackendOptions = {},
 ) {
   const uploads: Upload[] = [];
@@ -189,7 +192,7 @@ export async function mockBackend(
     retries.push(route.request().method());
     return route.fulfill({ status: 202, json: { status: "queued" } satisfies AnalysisState });
   });
-  await page.route("**/api/sessions/*/report", (route) => route.fulfill({ json: sampleReport }));
+  await page.route("**/api/sessions/*/report", (route) => route.fulfill({ json: report }));
   await page.route("**/api/data", (route) => route.fulfill({ status: 204 }));
   await page.route(
     (url) => url.pathname === `/api/sessions/${sampleReport.sessionId}/audio`,

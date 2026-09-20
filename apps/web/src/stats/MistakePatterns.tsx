@@ -17,7 +17,7 @@ import { Rewrite } from "../report/Rewrite";
 import { outlineButton } from "../ui/outline-button";
 import { Section } from "../ui/Section";
 import { conversationTime } from "./history";
-import { mistakeCounts } from "./mistakes";
+import { howOften } from "./how-often";
 import { periodPhrases } from "./period";
 
 const batchSize = 5;
@@ -112,7 +112,7 @@ function MistakePattern({
         </span>
       </h3>
       <p className="mt-1 text-sm text-muted">
-        {rule} · {mistakeCounts(inPeriod, overall, period)}
+        {rule} · {howOften(inPeriod, overall, period)}
       </p>
       <ul className="mt-3 space-y-3">
         {examples.map(({ sessionId, startedAt, quote, correction }, index) => (

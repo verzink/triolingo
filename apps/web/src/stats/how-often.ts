@@ -6,7 +6,7 @@ const timesWords = new Map([
   [2, "Twice"],
 ]);
 
-export function mistakeCounts(inPeriod: number, overall: number, period: Period): string {
+export function howOften(inPeriod: number, overall: number, period: Period): string {
   const times = `${timesWords.get(inPeriod) ?? `${inPeriod} times`} ${periodPhrases[period]}`;
   return overall > inPeriod ? `${times}, ${overall} in total` : times;
 }

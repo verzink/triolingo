@@ -1,7 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import type { LanguageCode } from "@triolingo/shared/languages";
-import type { PatternStatus } from "@triolingo/shared/patterns";
 import {
   type Period,
   type PeriodMistake,
@@ -19,15 +18,9 @@ import { Section } from "../ui/Section";
 import { conversationTime } from "./history";
 import { howOften } from "./how-often";
 import { periodPhrases } from "./period";
+import { StatusBadge } from "./StatusBadge";
 
 const batchSize = 5;
-
-const statusLabels: Record<PatternStatus, string> = {
-  new: "New",
-  recurring: "Recurring",
-  improving: "Improving",
-  mastered: "Mastered",
-};
 
 export function MistakePatterns({
   patterns,
@@ -106,10 +99,7 @@ function MistakePattern({
   return (
     <li>
       <h3 tabIndex={-1} className="flex flex-wrap items-baseline gap-x-2 gap-y-1 font-medium">
-        <span lang={explanationLanguage}>{title}</span>{" "}
-        <span className="rounded border border-line px-1.5 text-xs font-normal text-muted">
-          {statusLabels[status]}
-        </span>
+        <span lang={explanationLanguage}>{title}</span> <StatusBadge status={status} />
       </h3>
       <p className="mt-1 text-sm text-muted">
         {rule} · {howOften(inPeriod, overall, period)}

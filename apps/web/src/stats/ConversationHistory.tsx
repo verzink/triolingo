@@ -1,13 +1,12 @@
 import { Link } from "@tanstack/react-router";
 import { type Period, splitByPeriod } from "@triolingo/shared/progress";
 import type { Stats } from "@triolingo/shared/stats";
-import { useRef, useState } from "react";
-import { flushSync } from "react-dom";
 import { speakingTime } from "../report/format";
 import { outlineButton } from "../ui/outline-button";
 import { Section } from "../ui/Section";
 import { conversationTime, conversationTopic, feedbackNote } from "./history";
 import { periodPhrases } from "./period";
+import { useShowMore } from "./show-more";
 
 type Conversation = Stats["conversations"][number];
 
@@ -22,15 +21,8 @@ export function ConversationHistory({
   period: Period;
   now: number;
 }) {
-  const [shownCount, setShownCount] = useState(batchSize);
-  const list = useRef<HTMLUListElement>(null);
   const newestFirst = splitByPeriod(conversations, period, now).current.toReversed();
-  const nextBatch = Math.min(batchSize, newestFirst.length - shownCount);
-
-  const showMore = () => {
-    flushSync(() => setShownCount(shownCount + batchSize));
-    list.current?.querySelectorAll("a")[shownCount]?.focus();
-  };
+  const { list, shown, nextBatch, showMore } = useShowMore(newestFirst.length, batchSize, "a");
 
   return (
     <Section title="Conversations">
@@ -39,7 +31,7 @@ export function ConversationHistory({
       ) : (
         <>
           <ul ref={list}>
-            {newestFirst.slice(0, shownCount).map((conversation) => (
+            {newestFirst.slice(0, shown).map((conversation) => (
               <HistoryItem key={conversation.id} conversation={conversation} />
             ))}
           </ul>

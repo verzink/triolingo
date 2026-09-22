@@ -9,8 +9,6 @@ import {
 } from "@triolingo/shared/progress";
 import type { Settings } from "@triolingo/shared/settings";
 import type { Stats } from "@triolingo/shared/stats";
-import { useRef, useState } from "react";
-import { flushSync } from "react-dom";
 import { settingsQuery } from "../api/queries";
 import { Rewrite } from "../report/Rewrite";
 import { outlineButton } from "../ui/outline-button";
@@ -18,6 +16,7 @@ import { Section } from "../ui/Section";
 import { conversationTime } from "./history";
 import { howOften } from "./how-often";
 import { periodPhrases } from "./period";
+import { useShowMore } from "./show-more";
 import { StatusBadge } from "./StatusBadge";
 
 const batchSize = 5;
@@ -35,20 +34,13 @@ export function MistakePatterns({
   now: number;
   language: LanguageCode;
 }) {
-  const [shownCount, setShownCount] = useState(batchSize);
-  const list = useRef<HTMLUListElement>(null);
   const explanationLanguage = useQuery(settingsQuery).data?.explanationLanguage;
   const periodConversations = splitByPeriod(conversations, period, now).current;
   const noFeedbackYet =
     periodConversations.length > 0 &&
     periodConversations.every(({ analysis }) => analysis !== "done");
   const mistakes = periodMistakes(patterns, period, now);
-  const nextBatch = Math.min(batchSize, mistakes.length - shownCount);
-
-  const showMore = () => {
-    flushSync(() => setShownCount(shownCount + batchSize));
-    list.current?.querySelectorAll("h3")[shownCount]?.focus();
-  };
+  const { list, shown, nextBatch, showMore } = useShowMore(mistakes.length, batchSize, "h3");
 
   return (
     <Section title="Mistake patterns">
@@ -62,7 +54,7 @@ export function MistakePatterns({
             Mistakes {periodPhrases[period]}, grouped by the rule behind them.
           </p>
           <ul ref={list} className="mt-6 space-y-8">
-            {mistakes.slice(0, shownCount).map((mistake) => (
+            {mistakes.slice(0, shown).map((mistake) => (
               <MistakePattern
                 key={mistake.id}
                 mistake={mistake}

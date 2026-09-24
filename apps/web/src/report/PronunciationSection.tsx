@@ -8,6 +8,7 @@ import type { ClipPlayer } from "../audio/clip-player";
 import { Section } from "../ui/Section";
 import { metricValue, timesText } from "./format";
 import { SnippetButton } from "./SnippetButton";
+import { Tip } from "./Tip";
 
 type Pronunciation = NonNullable<Report["pronunciation"]>;
 
@@ -161,13 +162,5 @@ function WordList({
         );
       })}
     </ul>
-  );
-}
-
-function Tip({ text }: { text: string }) {
-  return (
-    <p className="mt-2">
-      <span className="font-medium">Tip:</span> {text}
-    </p>
   );
 }

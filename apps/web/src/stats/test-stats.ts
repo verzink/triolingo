@@ -5,6 +5,8 @@ type Conversation = Stats["conversations"][number];
 
 type Hit = Stats["patterns"][number]["hits"][number];
 
+type SoundHit = Stats["sounds"][number]["hits"][number];
+
 type MeasuredKey = Exclude<MetricKey, "correctSounds" | "unreducedVowels">;
 
 export const statsNow = new Date(2026, 9, 23, 12).getTime();
@@ -27,6 +29,15 @@ function hit(
     startedAt: daysAgo(days),
     count: examples.length,
     examples: examples.map(([quote, correction]) => ({ quote, correction })),
+  };
+}
+
+function heard(conversation: number, days: number, count: number, ...words: string[]): SoundHit {
+  return {
+    sessionId: sessionId(conversation),
+    startedAt: daysAgo(days),
+    count,
+    examples: words.map((word) => ({ word })),
   };
 }
 
@@ -335,4 +346,85 @@ export const sampleStats: Stats = {
     },
   ],
   sounds: [],
+};
+
+const pronunciationChecks = new Map([
+  [sessionId(5), { correctSounds: 84.6, unreducedVowels: 3.8 }],
+  [sessionId(6), { correctSounds: 86.2, unreducedVowels: 3.3 }],
+  [sessionId(7), { correctSounds: 85.4, unreducedVowels: 3.5 }],
+  [sessionId(8), { correctSounds: 87.9, unreducedVowels: 2.8 }],
+  [sessionId(9), { correctSounds: 88.6, unreducedVowels: 2.5 }],
+  [sessionId(10), { correctSounds: 90.1, unreducedVowels: 2.1 }],
+  [sessionId(12), { correctSounds: 91.7, unreducedVowels: 1.5 }],
+  [sessionId(13), { correctSounds: 93.4, unreducedVowels: 1.1 }],
+]);
+
+function withCheck(conversation: Conversation): Conversation {
+  const check = pronunciationChecks.get(conversation.id);
+  if (check === undefined || conversation.metrics === null) {
+    return conversation;
+  }
+  return { ...conversation, metrics: { ...conversation.metrics, ...check } };
+}
+
+export const soundStats: Stats = {
+  ...sampleStats,
+  conversations: sampleStats.conversations.map(withCheck),
+  sounds: [
+    {
+      key: "ɪ>iː",
+      title: "short i as in sit sounds like long ee as in see",
+      tip: "Keep it short and relaxed: sit, not seat.",
+      status: "improving",
+      hits: [
+        heard(5, 33, 2, "live", "still"),
+        heard(7, 26, 2, "it", "big"),
+        heard(9, 12, 1, "live"),
+      ],
+    },
+    {
+      key: "æ>ɛ",
+      title: "a as in cat sounds like e as in bed",
+      tip: "Drop your jaw and open your mouth wider: bad, not bed.",
+      status: "mastered",
+      hits: [heard(5, 33, 2, "bad", "back"), heard(6, 31, 1, "plan")],
+    },
+    {
+      key: "θ>s",
+      title: "th as in think sounds like s",
+      tip: "Put the tip of your tongue between your teeth and blow gently. For s it stays behind the teeth.",
+      status: "recurring",
+      hits: [
+        heard(6, 31, 3, "think", "three", "method"),
+        heard(8, 19, 2, "thing", "month"),
+        heard(10, 9, 2, "thanks", "birthday"),
+        heard(13, 1, 3, "think", "nothing", "both"),
+      ],
+    },
+    {
+      key: "w>v",
+      title: "w as in want sounds like v",
+      tip: "Round your lips as if to whistle, then open them. Your teeth shouldn't touch your lip.",
+      status: "recurring",
+      hits: [
+        heard(7, 26, 1, "work"),
+        heard(9, 12, 3, "we", "weekend", "away"),
+        heard(12, 2, 2, "work", "web"),
+      ],
+    },
+    {
+      key: "ð>d",
+      title: "th as in this sounds like d",
+      tip: "Keep the tip of your tongue between your teeth and let the sound flow instead of tapping the ridge behind them.",
+      status: "new",
+      hits: [heard(12, 2, 3, "they", "that")],
+    },
+    {
+      key: "z>s",
+      title: "z as in his sounds like s",
+      tip: "Keep your voice on to the end of the word: his, dogs.",
+      status: "new",
+      hits: [heard(13, 1, 2, "was", "plans")],
+    },
+  ],
 };

@@ -101,7 +101,7 @@ test("checks the waiting conversations one at a time, oldest first, saving each 
   ]);
 });
 
-test("logs a failed check, goes on with the others and leaves it waiting for the next wake", async () => {
+test("logs a failed check, goes on with the others and leaves it waiting until the app opens again", async () => {
   const consoleError = vi.spyOn(console, "error").mockImplementation(() => undefined);
   const lostDevice = new Error("The GPU device was lost");
   const server = fakeServer(oldest, newer);
@@ -127,7 +127,9 @@ test("logs a failed check, goes on with the others and leaves it waiting for the
 
   server.answers.check.mockResolvedValue(done);
   await runner.wake();
+  expect(server.waiting).toEqual(new Set([oldest]));
 
+  await createPronunciationRunner(server.deps).wake();
   expect(server.waiting.size).toBe(0);
 });
 

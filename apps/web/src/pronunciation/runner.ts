@@ -11,12 +11,13 @@ type RunnerDeps = {
 type PronunciationRunner = { wake(): Promise<void>; stop(): void };
 
 export function createPronunciationRunner(deps: RunnerDeps): PronunciationRunner {
+  const failed = new Set<string>();
   let running = false;
   let lookAgain = false;
   let stopped = false;
   let run = Promise.resolve();
 
-  const nextCheck = async (failed: ReadonlySet<string>) => {
+  const nextCheck = async () => {
     if (stopped) {
       return undefined;
     }
@@ -33,8 +34,8 @@ export function createPronunciationRunner(deps: RunnerDeps): PronunciationRunner
     }
   };
 
-  const checkWaiting = async (failed: Set<string>) => {
-    let next = await nextCheck(failed);
+  const checkWaiting = async () => {
+    let next = await nextCheck();
     while (next !== undefined) {
       const outcome = await outcomeOf(next);
       if (outcome === null) {
@@ -43,17 +44,16 @@ export function createPronunciationRunner(deps: RunnerDeps): PronunciationRunner
         await deps.save(next.sessionId, outcome);
         deps.saved();
       }
-      next = await nextCheck(failed);
+      next = await nextCheck();
     }
   };
 
   const runUntilNothingLeft = async () => {
-    const failed = new Set<string>();
     try {
       do {
         lookAgain = false;
         if (await deps.modelInstalled()) {
-          await checkWaiting(failed);
+          await checkWaiting();
         }
       } while (lookAgain);
     } finally {

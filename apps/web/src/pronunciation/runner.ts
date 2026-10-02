@@ -6,6 +6,7 @@ type RunnerDeps = {
   check: (check: PendingCheck) => Promise<PronunciationOutcome>;
   save: (sessionId: string, outcome: PronunciationOutcome) => Promise<void>;
   saved: () => void;
+  exclusively: (work: () => Promise<void>) => Promise<void>;
 };
 
 type PronunciationRunner = { wake(): Promise<void>; stop(): void };
@@ -68,7 +69,7 @@ export function createPronunciationRunner(deps: RunnerDeps): PronunciationRunner
         lookAgain = true;
       } else {
         running = true;
-        run = runUntilNothingLeft().catch(() => undefined);
+        run = deps.exclusively(runUntilNothingLeft).catch(() => undefined);
       }
       return run;
     },

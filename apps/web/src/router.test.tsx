@@ -4,12 +4,14 @@ import { cleanup, render, screen } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { Conversation } from "./conversation/context";
+import { grantLocks } from "./pronunciation/test-locks";
 import { createAppRouter } from "./router";
 
 beforeEach(() => {
   vi.stubGlobal("scrollTo", vi.fn());
   vi.stubGlobal("matchMedia", () => Object.assign(new EventTarget(), { matches: false }));
   vi.stubGlobal("fetch", () => new Promise(() => {}));
+  grantLocks();
 });
 
 afterEach(cleanup);

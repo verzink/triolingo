@@ -68,8 +68,18 @@ function fakeServer(...sessionIds: string[]) {
       return answers.save(sessionId);
     },
     saved: () => record("saved"),
+    exclusively: (work: () => Promise<void>) => work(),
   };
   return { waiting, calls, answers, deps };
+}
+
+function sharedLock() {
+  let released = Promise.resolve();
+  return (work: () => Promise<void>) => {
+    const held = released.then(work);
+    released = held.catch(() => undefined);
+    return held;
+  };
 }
 
 test("asks for nothing else while the pronunciation model is missing", async () => {
@@ -245,4 +255,30 @@ test("a stop while the list is on its way starts no check", async () => {
   await run;
 
   expect(server.calls).toEqual(["model", "list"]);
+});
+
+test("a runner in another tab waits for the lock, then finds nothing left to check", async () => {
+  const server = fakeServer(oldest);
+  const checking = Promise.withResolvers<PronunciationOutcome>();
+  server.answers.check.mockReturnValueOnce(checking.promise);
+  const exclusively = sharedLock();
+  const thisTab = createPronunciationRunner({ ...server.deps, exclusively });
+  const otherTab = createPronunciationRunner({ ...server.deps, exclusively });
+
+  const runs = [thisTab.wake()];
+  await vi.waitFor(() => expect(server.calls).toContain(`check ${oldest}`));
+  runs.push(otherTab.wake());
+  checking.resolve(done);
+  await Promise.all(runs);
+
+  expect(server.calls).toEqual([
+    "model",
+    "list",
+    `check ${oldest}`,
+    `save done for ${oldest}`,
+    "saved",
+    "list",
+    "model",
+    "list",
+  ]);
 });

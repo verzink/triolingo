@@ -7,6 +7,8 @@ import { conversationStatus } from "../conversation/machine";
 import { checkPronunciation } from "./check";
 import { createPronunciationRunner } from "./runner";
 
+const lockName = "triolingo-pronunciation";
+
 export function useBackgroundChecks(busy: boolean): void {
   const queryClient = useQueryClient();
   const [runner] = useState(() =>
@@ -18,6 +20,7 @@ export function useBackgroundChecks(busy: boolean): void {
       saved: () => {
         void queryClient.invalidateQueries({ queryKey: ["sessions"] });
       },
+      exclusively: (work) => navigator.locks.request(lockName, work),
     }),
   );
   const savedSessionId = Conversation.useSelector((snapshot) =>

@@ -2,11 +2,12 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { PendingCheck, PronunciationOutcome } from "@triolingo/shared/pronunciation";
 import { act, cleanup, renderHook } from "@testing-library/react";
 import type { ReactNode } from "react";
-import { afterEach, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { modelInstalled, pendingChecks, savePronunciation } from "../api/pronunciation";
 import { Conversation } from "../conversation/context";
 import { useBackgroundChecks } from "./background-checks";
 import type { checkPronunciation } from "./check";
+import { grantLocks } from "./test-locks";
 
 const fakes = vi.hoisted(() => ({
   modelInstalled: vi.fn<typeof modelInstalled>(),
@@ -38,6 +39,8 @@ const done: PronunciationOutcome = {
     unclear: [],
   },
 };
+
+beforeEach(grantLocks);
 
 afterEach(() => {
   cleanup();

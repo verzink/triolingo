@@ -1,12 +1,9 @@
 import type { Period } from "@triolingo/shared/progress";
+import { timesText } from "../report/format";
 import { periodPhrases } from "./period";
 
-const timesWords = new Map([
-  [1, "Once"],
-  [2, "Twice"],
-]);
-
 export function howOften(inPeriod: number, overall: number, period: Period): string {
-  const times = `${timesWords.get(inPeriod) ?? `${inPeriod} times`} ${periodPhrases[period]}`;
-  return overall > inPeriod ? `${times}, ${overall} in total` : times;
+  const times = timesText(inPeriod);
+  const sentence = `${times.charAt(0).toUpperCase()}${times.slice(1)} ${periodPhrases[period]}`;
+  return overall > inPeriod ? `${sentence}, ${overall} in total` : sentence;
 }

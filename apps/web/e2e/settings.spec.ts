@@ -229,7 +229,7 @@ test("leaves the install note out while the server hasn't said the model is miss
 
   await expect(
     page.getByRole("switch", { name: "Check my pronunciation" }),
-  ).toHaveAccessibleDescription(/WebGPU\.$/);
+  ).toHaveAccessibleDescription(/such as Chrome\.$/);
 });
 
 test("applies the theme and reduced motion at once and saves the app choices", async ({ page }) => {

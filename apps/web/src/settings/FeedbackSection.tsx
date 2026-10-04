@@ -15,7 +15,7 @@ const strictnessHints: Record<Settings["strictness"], string> = {
 };
 
 const pronunciationHelp =
-  "After each English conversation, this computer listens to it again and points out sounds that came out differently. It needs Chrome with WebGPU.";
+  "After each English conversation, this computer listens to it again and points out sounds that came out differently. It needs a browser with WebGPU, such as Chrome.";
 const missingModelHelp = `${pronunciationHelp} The pronunciation model isn't installed yet: run bun run setup:model in the triolingo folder (a one-time 632 MB download), then reload this page.`;
 
 const languageOptions = settingsSchema.shape.explanationLanguage

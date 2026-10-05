@@ -125,7 +125,7 @@ function leadLine(correctPct: number | null, phonesChecked: number): string {
     return "There wasn't enough clear speech to check your sounds this time.";
   }
   const percent = metricValue(correctPct, metrics.correctSounds);
-  return `${percent}% of the ${phonesChecked.toLocaleString("en-GB")} sounds checked sounded right.`;
+  return `${percent}% of the ${phonesChecked.toLocaleString("en-GB")} sounds checked came out right.`;
 }
 
 function Group({ title, children }: { title: string; children: ReactNode }) {

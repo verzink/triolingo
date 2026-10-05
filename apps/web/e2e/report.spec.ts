@@ -77,7 +77,7 @@ test("shows the pronunciation check and plays a word from it", async ({ page }) 
   await page.goto(reportPath);
 
   await expect(page.getByRole("heading", { level: 2, name: "Pronunciation" })).toBeVisible();
-  await expect(page.getByText("87.5% of the 160 sounds checked sounded right.")).toBeVisible();
+  await expect(page.getByText("87.5% of the 160 sounds checked came out right.")).toBeVisible();
   await page.getByRole("button", { name: "Play “think”" }).click();
 
   await expect.poll(() => backend.snippets).toEqual([{ startMs: "27160", endMs: "27710" }]);

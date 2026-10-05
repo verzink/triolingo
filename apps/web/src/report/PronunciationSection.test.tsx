@@ -85,7 +85,7 @@ test("puts the pronunciation check between the better phrasing and the numbers",
 test("shows how many sounds came out right and what stood out", () => {
   renderSection(sampleCheck);
 
-  expect(screen.queryByText("87.5% of the 160 sounds checked sounded right.")).not.toBeNull();
+  expect(screen.queryByText("87.5% of the 160 sounds checked came out right.")).not.toBeNull();
   expect(screen.queryByText("Nothing stood out this time.")).toBeNull();
   expect(headings(3)).toEqual([
     "Sounds that came out differently",
@@ -146,7 +146,7 @@ test("says when there wasn't enough clear speech to check", () => {
 test("says nothing stood out when every checked sound came out right", () => {
   renderSection({ ...sampleCheck, ...nothingFound, correctPct: 100, phonesChecked: 1_204 });
 
-  expect(screen.queryByText("100% of the 1,204 sounds checked sounded right.")).not.toBeNull();
+  expect(screen.queryByText("100% of the 1,204 sounds checked came out right.")).not.toBeNull();
   expect(screen.queryByText("Nothing stood out this time.")).not.toBeNull();
 });
 

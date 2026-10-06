@@ -1,14 +1,5 @@
-import {
-  type PendingCheck,
-  type PronunciationOutcome,
-  pronunciationOutcomeSchema,
-} from "@triolingo/shared/pronunciation";
-import * as z from "zod";
-
-const replySchema = z.union([
-  z.object({ outcome: pronunciationOutcomeSchema }),
-  z.object({ error: z.string() }),
-]);
+import type { PendingCheck, PronunciationOutcome } from "@triolingo/shared/pronunciation";
+import { checkReplySchema } from "./check-reply";
 
 function replyFrom(worker: Worker, check: PendingCheck): Promise<unknown> {
   return new Promise((resolve, reject) => {
@@ -26,7 +17,7 @@ function replyFrom(worker: Worker, check: PendingCheck): Promise<unknown> {
 export async function checkPronunciation(check: PendingCheck): Promise<PronunciationOutcome> {
   const worker = new Worker(new URL("./worker.ts", import.meta.url), { type: "module" });
   try {
-    const reply = replySchema.parse(await replyFrom(worker, check));
+    const reply = checkReplySchema.parse(await replyFrom(worker, check));
     if ("error" in reply) {
       throw new Error(reply.error);
     }

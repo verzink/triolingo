@@ -12,9 +12,8 @@ import wasmUrl from "onnxruntime-web/ort-wasm-simd-threaded.asyncify.wasm?url";
 import * as ort from "onnxruntime-web/webgpu";
 import { fetchOk } from "../api/client";
 import { snippetUrl } from "../api/sessions";
+import type { CheckReply } from "./check-reply";
 import { logSoftmax, modelInput } from "./log-probs";
-
-type Reply = { outcome: PronunciationOutcome } | { error: string };
 
 const modelUrl = "/api/pronunciation/model";
 const errorsOnly = 3;
@@ -82,7 +81,7 @@ async function outcomeOf(check: PendingCheck): Promise<PronunciationOutcome> {
   }
 }
 
-async function replyTo(message: unknown): Promise<Reply> {
+async function replyTo(message: unknown): Promise<CheckReply> {
   try {
     return { outcome: await outcomeOf(pendingCheckSchema.parse(message)) };
   } catch (error) {

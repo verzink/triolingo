@@ -1,12 +1,11 @@
 import { expect, test } from "bun:test";
-import { encodeWav, recordingSampleRate } from "@triolingo/shared/wav";
+import { encodeWav, recordingSampleRate, wavSamples } from "@triolingo/shared/wav";
 import {
   isRecordingWav,
   readSnippet,
   recordingMs,
   recordingPath,
   saveRecording,
-  wavSamples,
 } from "./recording";
 import { temporaryDataDir } from "./test-app";
 
@@ -69,14 +68,6 @@ test.each([
   ["an odd number of sample bytes", oddSized()],
 ])("isRecordingWav rejects %s", (_, bytes) => {
   expect(isRecordingWav(bytes)).toBe(false);
-});
-
-test("wavSamples reads the samples back, even from bytes at an odd offset", () => {
-  const shifted = new Uint8Array(recording.length + 1);
-  shifted.set(recording, 1);
-
-  expect(wavSamples(recording)).toEqual(samples);
-  expect(wavSamples(shifted.subarray(1))).toEqual(samples);
 });
 
 test("recordingPath puts a session's WAV in the audio folder of the data dir", () => {

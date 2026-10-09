@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 
-export function useClipPlayer(): { playing: string | null; toggle: (src: string) => void } {
+export type ClipPlayer = { playing: string | null; toggle: (src: string) => void };
+
+export function useClipPlayer(): ClipPlayer {
   const [playing, setPlaying] = useState<string | null>(null);
   const audio = useRef<HTMLAudioElement>(null);
 

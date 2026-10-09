@@ -48,12 +48,6 @@ export function isRecordingWav(bytes: Uint8Array): boolean {
   );
 }
 
-export function wavSamples(bytes: Uint8Array): Int16Array {
-  const body = bytes.subarray(headerSize);
-  const data = body.byteOffset % Int16Array.BYTES_PER_ELEMENT === 0 ? body : body.slice();
-  return new Int16Array(data.buffer, data.byteOffset, data.length / Int16Array.BYTES_PER_ELEMENT);
-}
-
 function audioDir(dataDir: string): string {
   return join(dataDir, "audio");
 }

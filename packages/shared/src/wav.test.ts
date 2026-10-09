@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { encodeWav } from "./wav";
+import { encodeWav, wavSamples } from "./wav";
 
 async function readWav(blob: Blob) {
   const view = new DataView(await blob.arrayBuffer());
@@ -63,4 +63,14 @@ test("encodes an empty recording as the header alone", async () => {
   expect(blob.size).toBe(44);
   expect(header).toMatchObject({ riffSize: 36, dataSize: 0 });
   expect(samples).toEqual([]);
+});
+
+test("reads the samples back, even from bytes at an odd offset", async () => {
+  const samples = Int16Array.of(0, 1200, -1200, 32767, -32768);
+  const recording = await encodeWav([samples], 16000).bytes();
+  const shifted = new Uint8Array(recording.length + 1);
+  shifted.set(recording, 1);
+
+  expect(wavSamples(recording)).toEqual(samples);
+  expect(wavSamples(shifted.subarray(1))).toEqual(samples);
 });

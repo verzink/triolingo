@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { sampleReport } from "../src/report/test-report";
+import { sampleCheck, sampleReport } from "../src/report/test-report";
 import { mockBackend } from "./backend";
 
 test.use({ timezoneId: "UTC" });
@@ -67,4 +67,35 @@ test("stops the clip when the learner presses stop", async ({ page }) => {
   await page.getByRole("button", { name: "Stop “Last year I work on a big website”" }).click();
 
   await expect(play).toBeVisible();
+});
+
+test("shows the pronunciation check and plays a word from it", async ({ page }) => {
+  const backend = await mockBackend(page, {
+    analysis: ["done"],
+    report: { ...sampleReport, pronunciation: sampleCheck },
+  });
+  await page.goto(reportPath);
+
+  await expect(page.getByRole("heading", { level: 2, name: "Pronunciation" })).toBeVisible();
+  await expect(page.getByText("87.5% of the 160 sounds checked came out right.")).toBeVisible();
+  await page.getByRole("button", { name: "Play “think”" }).click();
+
+  await expect.poll(() => backend.snippets).toEqual([{ startMs: "27160", endMs: "27710" }]);
+});
+
+test("says how to install the pronunciation model while the check waits for it", async ({
+  page,
+}) => {
+  await mockBackend(page, {
+    analysis: ["done"],
+    report: { ...sampleReport, pronunciation: { status: "pending" } },
+    pronunciationModel: false,
+  });
+  await page.goto(reportPath);
+
+  await expect(
+    page.getByText(
+      "Your pronunciation will be checked once the pronunciation model is installed: run bun run setup:model in the triolingo folder, then reload this page.",
+    ),
+  ).toBeVisible();
 });

@@ -64,3 +64,38 @@ export const sampleReport = {
   ],
   pronunciation: null,
 } satisfies Report;
+
+export const sampleCheck = {
+  status: "done",
+  correctPct: 87.5,
+  phonesChecked: 160,
+  sounds: [
+    {
+      title: "th as in think sounds like s",
+      tip: "Put the tip of your tongue between your teeth and blow gently. For s it stays behind the teeth.",
+      count: 3,
+      examples: [
+        { word: "think", snippet: { startMs: 27_160, endMs: 27_710 } },
+        { word: "thanks", snippet: { startMs: 63_870, endMs: 64_540 } },
+        { word: "three", snippet: { startMs: 102_630, endMs: 103_200 } },
+      ],
+    },
+    {
+      title: "w as in want sounds like v",
+      tip: "Round your lips as if to whistle, then open them. Your teeth shouldn't touch your lip.",
+      count: 2,
+      examples: [
+        { word: "went", snippet: { startMs: 88_300, endMs: 88_790 } },
+        { word: "west", snippet: { startMs: 167_090, endMs: 167_710 } },
+      ],
+    },
+  ],
+  unreduced: [
+    {
+      word: "photographer",
+      stressed: "photOgrapher",
+      snippet: { startMs: 18_490, endMs: 19_480 },
+    },
+  ],
+  unclear: [{ word: "museum", snippet: { startMs: 131_750, endMs: 132_620 } }],
+} satisfies Report["pronunciation"];

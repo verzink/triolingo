@@ -1,6 +1,8 @@
+import { useQuery } from "@tanstack/react-query";
 import { explanationLanguages, type Settings, settingsSchema } from "@triolingo/shared/settings";
+import { healthQuery } from "../api/queries";
 import { Section } from "../ui/Section";
-import { ChoiceField, SelectField } from "./fields";
+import { ChoiceField, SelectField, SwitchField } from "./fields";
 
 const strictnessLabels: Record<Settings["strictness"], string> = {
   essentials: "The ones that matter",
@@ -11,6 +13,10 @@ const strictnessHints: Record<Settings["strictness"], string> = {
   essentials: "Leaves out small slips.",
   everything: "Small slips too, marked as minor.",
 };
+
+const pronunciationHelp =
+  "After each English conversation, this computer listens to it again and points out sounds that came out differently. It needs a browser with WebGPU, such as Chrome.";
+const missingModelHelp = `${pronunciationHelp} The pronunciation model isn't installed yet: run bun run setup:model in the triolingo folder (a one-time 632 MB download), then reload this page.`;
 
 const languageOptions = settingsSchema.shape.explanationLanguage
   .unwrap()
@@ -29,6 +35,8 @@ export function FeedbackSection({
   settings: Settings;
   save: (patch: Partial<Settings>) => void;
 }) {
+  const { data: health } = useQuery(healthQuery);
+
   return (
     <Section title="Feedback">
       <div className="space-y-6">
@@ -44,6 +52,12 @@ export function FeedbackSection({
           options={strictnessOptions}
           value={settings.strictness}
           onChange={(strictness) => save({ strictness })}
+        />
+        <SwitchField
+          label="Check my pronunciation"
+          help={health?.pronunciationModel === false ? missingModelHelp : pronunciationHelp}
+          checked={settings.pronunciationCheck}
+          onChange={(pronunciationCheck) => save({ pronunciationCheck })}
         />
       </div>
     </Section>

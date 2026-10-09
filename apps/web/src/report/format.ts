@@ -16,3 +16,10 @@ export function metricValue(
 ): string {
   return value.toLocaleString("en-GB", { maximumFractionDigits: decimals });
 }
+
+export function timesText(count: number): string {
+  if (count === 1) {
+    return "once";
+  }
+  return count === 2 ? "twice" : `${count} times`;
+}

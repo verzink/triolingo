@@ -1,7 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import type { LanguageCode } from "@triolingo/shared/languages";
-import type { PatternStatus } from "@triolingo/shared/patterns";
 import {
   type Period,
   type PeriodMistake,
@@ -10,24 +9,17 @@ import {
 } from "@triolingo/shared/progress";
 import type { Settings } from "@triolingo/shared/settings";
 import type { Stats } from "@triolingo/shared/stats";
-import { useRef, useState } from "react";
-import { flushSync } from "react-dom";
 import { settingsQuery } from "../api/queries";
 import { Rewrite } from "../report/Rewrite";
 import { outlineButton } from "../ui/outline-button";
 import { Section } from "../ui/Section";
 import { conversationTime } from "./history";
-import { mistakeCounts } from "./mistakes";
+import { howOften } from "./how-often";
 import { periodPhrases } from "./period";
+import { useShowMore } from "./show-more";
+import { StatusBadge } from "./StatusBadge";
 
 const batchSize = 5;
-
-const statusLabels: Record<PatternStatus, string> = {
-  new: "New",
-  recurring: "Recurring",
-  improving: "Improving",
-  mastered: "Mastered",
-};
 
 export function MistakePatterns({
   patterns,
@@ -42,20 +34,13 @@ export function MistakePatterns({
   now: number;
   language: LanguageCode;
 }) {
-  const [shownCount, setShownCount] = useState(batchSize);
-  const list = useRef<HTMLUListElement>(null);
   const explanationLanguage = useQuery(settingsQuery).data?.explanationLanguage;
   const periodConversations = splitByPeriod(conversations, period, now).current;
   const noFeedbackYet =
     periodConversations.length > 0 &&
     periodConversations.every(({ analysis }) => analysis !== "done");
   const mistakes = periodMistakes(patterns, period, now);
-  const nextBatch = Math.min(batchSize, mistakes.length - shownCount);
-
-  const showMore = () => {
-    flushSync(() => setShownCount(shownCount + batchSize));
-    list.current?.querySelectorAll("h3")[shownCount]?.focus();
-  };
+  const { list, shown, nextBatch, showMore } = useShowMore(mistakes.length, batchSize, "h3");
 
   return (
     <Section title="Mistake patterns">
@@ -69,7 +54,7 @@ export function MistakePatterns({
             Mistakes {periodPhrases[period]}, grouped by the rule behind them.
           </p>
           <ul ref={list} className="mt-6 space-y-8">
-            {mistakes.slice(0, shownCount).map((mistake) => (
+            {mistakes.slice(0, shown).map((mistake) => (
               <MistakePattern
                 key={mistake.id}
                 mistake={mistake}
@@ -106,13 +91,10 @@ function MistakePattern({
   return (
     <li>
       <h3 tabIndex={-1} className="flex flex-wrap items-baseline gap-x-2 gap-y-1 font-medium">
-        <span lang={explanationLanguage}>{title}</span>{" "}
-        <span className="rounded border border-line px-1.5 text-xs font-normal text-muted">
-          {statusLabels[status]}
-        </span>
+        <span lang={explanationLanguage}>{title}</span> <StatusBadge status={status} />
       </h3>
       <p className="mt-1 text-sm text-muted">
-        {rule} · {mistakeCounts(inPeriod, overall, period)}
+        {rule} · {howOften(inPeriod, overall, period)}
       </p>
       <ul className="mt-3 space-y-3">
         {examples.map(({ sessionId, startedAt, quote, correction }, index) => (

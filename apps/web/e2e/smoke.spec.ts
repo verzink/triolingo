@@ -8,6 +8,10 @@ const routes = [
 
 const idlePartner = "Your partner is ready to talk";
 
+test.beforeEach(async ({ page }) => {
+  await page.route("**/api/**", (route) => route.abort());
+});
+
 test("moves between pages through the main nav", async ({ page }) => {
   await page.goto("/settings");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Settings");

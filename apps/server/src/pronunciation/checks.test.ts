@@ -123,7 +123,7 @@ test("GET /api/pronunciation/pending lists only the conversations waiting for th
   const older = conversation(db, { queuedAt: new Date(2000) });
   const notWaiting: (PronunciationState | null)[] = [
     { status: "skipped" },
-    { status: "unavailable", reason: "error" },
+    { status: "unavailable", reason: "webgpu" },
     { status: "done", result },
     null,
   ];
@@ -230,7 +230,7 @@ test("a second PUT /api/sessions/:id/pronunciation responds with 409 and keeps t
   const app = testApp({ db });
   await putOutcome(app, id, { status: "done", result });
 
-  const response = await putOutcome(app, id, { status: "unavailable", reason: "error" });
+  const response = await putOutcome(app, id, { status: "unavailable", reason: "webgpu" });
 
   expect(response.status).toBe(409);
   expect(await response.json()).toEqual(notWaitingError);
@@ -254,7 +254,12 @@ test.each([
   [
     "a missing model as the reason it couldn't run",
     { status: "unavailable", reason: "model" },
-    'reason: Invalid option: expected one of "webgpu"|"error"',
+    'reason: Invalid input: expected "webgpu"',
+  ],
+  [
+    "an error as the reason it couldn't run",
+    { status: "unavailable", reason: "error" },
+    'reason: Invalid input: expected "webgpu"',
   ],
 ])("PUT /api/sessions/:id/pronunciation with %s responds with 400", async (_, body, error) => {
   const db = openDatabase(":memory:");

@@ -1,7 +1,7 @@
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import { metrics } from "@triolingo/shared/metrics";
 import type { Stats } from "@triolingo/shared/stats";
-import { sampleStats, statsNow } from "../src/stats/test-stats";
+import { sampleStats, soundStats, statsNow } from "../src/stats/test-stats";
 import { mockStats } from "./backend";
 
 test.use({
@@ -89,6 +89,8 @@ const feedbackOnlyBeforeThisWeek: Stats = {
   sounds: [],
 };
 
+const cleanChecks: Stats = { ...soundStats, sounds: [] };
+
 async function openStats(page: Page, path = "/stats") {
   await page.clock.setFixedTime(statsNow);
   await page.goto(path);
@@ -116,6 +118,10 @@ function measurePicker(page: Page) {
 
 function mistakes(page: Page) {
   return page.getByRole("region", { name: "Mistake patterns" });
+}
+
+function sounds(page: Page) {
+  return page.getByRole("region", { name: "Sounds" });
 }
 
 function calendar(page: Page) {
@@ -648,6 +654,107 @@ test("marks the titles and the examples with their languages", async ({ page }) 
     "lang",
     "es",
   );
+});
+
+test("leaves out the sounds while no conversation has had a pronunciation check", async ({
+  page,
+}) => {
+  await mockStats(page, { stats: { en: sampleStats } });
+  await openStats(page);
+
+  await expect(mistakes(page)).toBeVisible();
+  await expect(sounds(page)).toBeHidden();
+});
+
+test("lists the sounds that came out differently in the last 30 days, recurring ones first", async ({
+  page,
+}) => {
+  await mockStats(page, { stats: { en: soundStats } });
+  await openStats(page);
+  const think = sounds(page)
+    .getByRole("listitem")
+    .filter({ has: page.getByRole("heading", { name: "th as in think sounds like s" }) });
+
+  await expect(
+    sounds(page).getByText("Sounds that came out differently in the last 30 days."),
+  ).toBeVisible();
+  await expect(sounds(page).getByRole("heading", { level: 3 })).toHaveText([
+    "th as in think sounds like s Recurring",
+    "w as in want sounds like v Recurring",
+    "th as in this sounds like d New",
+    "z as in his sounds like s New",
+    "short i as in sit sounds like long ee as in see Improving",
+  ]);
+  await expect(think).toMatchAriaSnapshot(`
+    - listitem:
+      - heading "th as in think sounds like s Recurring" [level=3]
+      - paragraph: 7 times in the last 30 days, 10 in total
+      - list:
+        - /children: equal
+        - listitem:
+          - text: think, nothing, both
+          - link "Thu 22 Oct, 18:30"
+        - listitem:
+          - text: thanks, birthday
+          - link "Wed 14 Oct, 18:30"
+        - listitem:
+          - text: thing, month
+          - link "Sun 4 Oct, 18:30"
+      - paragraph: "Tip: Put the tip of your tongue between your teeth and blow gently. For s it stays behind the teeth."
+  `);
+  await think.getByRole("link", { name: "Wed 14 Oct, 18:30" }).click();
+
+  await expect(page).toHaveURL("/stats/sessions/00000000-0000-4000-8000-000000000010");
+});
+
+test("follows the period for the sounds", async ({ page }) => {
+  await mockStats(page, { stats: { en: soundStats } });
+  await openStats(page);
+
+  await page.getByText("7 days", { exact: true }).click();
+
+  await expect(sounds(page).getByRole("heading", { level: 3 })).toHaveText([
+    "th as in think sounds like s Recurring",
+    "w as in want sounds like v Recurring",
+    "th as in this sounds like d New",
+    "z as in his sounds like s New",
+  ]);
+  await expect(
+    sounds(page).getByText("3 times in the last 7 days, 10 in total", { exact: true }),
+  ).toBeVisible();
+  await expect(
+    sounds(page).getByText("Twice in the last 7 days, 6 in total", { exact: true }),
+  ).toBeVisible();
+});
+
+test("shows five sounds at a time", async ({ page }) => {
+  await mockStats(page, { stats: { en: soundStats } });
+  await openStats(page, "/stats?period=all");
+
+  const titles = sounds(page).getByRole("heading", { level: 3 });
+  await expect(titles).toHaveCount(5);
+  await sounds(page).getByRole("button", { name: "Show 1 more" }).click();
+
+  await expect(titles).toHaveCount(6);
+  await expect(
+    sounds(page).getByRole("heading", { name: "a as in cat sounds like e as in bed Mastered" }),
+  ).toBeFocused();
+  await expect(sounds(page).getByRole("button")).toBeHidden();
+});
+
+test("says when no sound came out differently in the period", async ({ page }) => {
+  await mockStats(page, { stats: { en: cleanChecks } });
+  await openStats(page, "/stats?period=7");
+
+  await expect(sounds(page)).toContainText("No sounds came out differently in the last 7 days.");
+});
+
+test("says when the period has no pronunciation checks", async ({ page }) => {
+  await mockStats(page, { stats: { en: soundStats } });
+  await page.clock.setFixedTime(new Date(2026, 9, 30, 12));
+  await page.goto("/stats?period=7");
+
+  await expect(sounds(page)).toContainText("No pronunciation checks in the last 7 days.");
 });
 
 test("shows the practice days of the last 12 weeks whatever the period", async ({ page }) => {

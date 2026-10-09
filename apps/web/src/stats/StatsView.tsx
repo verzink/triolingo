@@ -11,6 +11,7 @@ import { LoadStatus } from "./LoadStatus";
 import { MistakePatterns } from "./MistakePatterns";
 import { PracticeCalendar } from "./PracticeCalendar";
 import { ProgressSection } from "./ProgressSection";
+import { SoundsSection } from "./SoundsSection";
 import { StatsFilters } from "./StatsFilters";
 
 export function StatsView({
@@ -62,6 +63,12 @@ export function StatsView({
                 period={period}
                 now={now}
                 language={language}
+              />
+              <SoundsSection
+                sounds={stats.sounds}
+                conversations={stats.conversations}
+                period={period}
+                now={now}
               />
               <PracticeCalendar conversations={stats.conversations} now={now} />
               <ConversationHistory conversations={stats.conversations} period={period} now={now} />

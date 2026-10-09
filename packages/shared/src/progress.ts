@@ -12,6 +12,14 @@ type Pattern = Stats["patterns"][number];
 
 type Hit = Pattern["hits"][number];
 
+type Sound = Stats["sounds"][number];
+
+type SoundHit = Sound["hits"][number];
+
+type CountedHit = { startedAt: number; count: number };
+
+type Ranked = { status: PatternStatus; inPeriod: number };
+
 type Windows<T> = { current: T[]; previous: T[] | null };
 
 type Total = { current: number; previous: number | null };
@@ -26,6 +34,12 @@ export type PeriodMistake = Omit<Pattern, "hits"> & {
   examples: { sessionId: string; startedAt: number; quote: string; correction: string }[];
 };
 
+export type PeriodSound = Omit<Sound, "hits"> & {
+  inPeriod: number;
+  overall: number;
+  examples: { sessionId: string; startedAt: number; words: string[] }[];
+};
+
 const calendarWeeks = 12;
 
 const daysPerWeek = 7;
@@ -35,6 +49,8 @@ const monday = 1;
 const rollingAverageConversations = 3;
 
 const examplesPerMistake = 3;
+
+const examplesPerSound = 3;
 
 const statusOrder: PatternStatus[] = ["recurring", "new", "improving", "mastered"];
 
@@ -59,7 +75,7 @@ function perWindow<T, R>({ current, previous }: Windows<T>, measure: (items: T[]
   return { current: measure(current), previous: previous === null ? null : measure(previous) };
 }
 
-function mistakeCount(hits: readonly Hit[]): number {
+function hitCount(hits: readonly CountedHit[]): number {
   return sum(hits.map(({ count }) => count));
 }
 
@@ -72,8 +88,43 @@ function newestExamples(hits: readonly Hit[]): PeriodMistake["examples"] {
     .toReversed();
 }
 
-function byStatusThenCount(a: PeriodMistake, b: PeriodMistake): number {
+function newestWords(hits: readonly SoundHit[]): PeriodSound["examples"] {
+  return hits
+    .slice(-examplesPerSound)
+    .toReversed()
+    .map(({ sessionId, startedAt, examples }) => ({
+      sessionId,
+      startedAt,
+      words: examples.map(({ word }) => word),
+    }));
+}
+
+function byStatusThenCount(a: Ranked, b: Ranked): number {
   return statusOrder.indexOf(a.status) - statusOrder.indexOf(b.status) || b.inPeriod - a.inPeriod;
+}
+
+function periodHistories<H extends CountedHit, T extends { status: PatternStatus; hits: H[] }, E>(
+  histories: readonly T[],
+  period: Period,
+  now: number,
+  examplesOf: (hits: H[]) => E[],
+) {
+  return histories
+    .flatMap(({ hits, ...history }) => {
+      const { current } = splitByPeriod(hits, period, now);
+      if (current.length === 0) {
+        return [];
+      }
+      return [
+        {
+          ...history,
+          inPeriod: hitCount(current),
+          overall: hitCount(hits),
+          examples: examplesOf(current),
+        },
+      ];
+    })
+    .toSorted(byStatusThenCount);
 }
 
 export function splitByPeriod<T extends { startedAt: number }>(
@@ -165,20 +216,9 @@ export function periodMistakes(
   period: Period,
   now: number,
 ): PeriodMistake[] {
-  return patterns
-    .flatMap(({ hits, ...pattern }) => {
-      const { current } = splitByPeriod(hits, period, now);
-      if (current.length === 0) {
-        return [];
-      }
-      return [
-        {
-          ...pattern,
-          inPeriod: mistakeCount(current),
-          overall: mistakeCount(hits),
-          examples: newestExamples(current),
-        },
-      ];
-    })
-    .toSorted(byStatusThenCount);
+  return periodHistories(patterns, period, now, newestExamples);
+}
+
+export function periodSounds(sounds: Stats["sounds"], period: Period, now: number): PeriodSound[] {
+  return periodHistories(sounds, period, now, newestWords);
 }

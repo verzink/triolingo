@@ -1,7 +1,9 @@
 import type { Page, WebSocketRoute } from "@playwright/test";
 import type { AnalysisState } from "@triolingo/shared/analysis";
+import type { Health } from "@triolingo/shared/health";
 import { type LanguageCode, languageCodeSchema } from "@triolingo/shared/languages";
 import { type ReplyRequest, replyRequestSchema } from "@triolingo/shared/reply";
+import type { Report } from "@triolingo/shared/report";
 import type { SessionStart } from "@triolingo/shared/session";
 import { defaultSettings, type Settings, settingsSchema } from "@triolingo/shared/settings";
 import type { Stats } from "@triolingo/shared/stats";
@@ -21,6 +23,8 @@ type StatsOptions = {
   holdStats?: LanguageCode;
 };
 
+type SettingsOptions = { pronunciationModel?: boolean };
+
 type BackendOptions = {
   startFails?: boolean;
   kept?: boolean;
@@ -30,6 +34,8 @@ type BackendOptions = {
   replies?: string[];
   analysis?: AnalysisState["status"][] | null;
   clipSeconds?: number;
+  pronunciationModel?: boolean;
+  report?: Report;
 };
 
 const session = {
@@ -105,6 +111,18 @@ function turnMessages(text: string): string[] {
   ].map((message) => JSON.stringify(message));
 }
 
+export async function mockHealth(page: Page, pronunciationModel: boolean) {
+  await page.route("**/api/health", (route) =>
+    route.fulfill({
+      json: {
+        status: "ok",
+        keys: { anthropic: true, deepgram: true },
+        pronunciationModel,
+      } satisfies Health,
+    }),
+  );
+}
+
 export async function mockBackend(
   page: Page,
   {
@@ -116,6 +134,8 @@ export async function mockBackend(
     replies = [],
     analysis = ["queued"],
     clipSeconds = 1,
+    pronunciationModel,
+    report = sampleReport,
   }: BackendOptions = {},
 ) {
   const uploads: Upload[] = [];
@@ -132,6 +152,10 @@ export async function mockBackend(
     await page.route("**/api/settings", (route) =>
       route.fulfill({ json: { ...defaultSettings, ...settings } }),
     );
+  }
+  if (pronunciationModel !== undefined) {
+    await mockHealth(page, pronunciationModel);
+    await page.route("**/api/pronunciation/pending", (route) => route.fulfill({ json: [] }));
   }
   await page.route("**/api/sessions", (route) =>
     startFails
@@ -168,7 +192,7 @@ export async function mockBackend(
     retries.push(route.request().method());
     return route.fulfill({ status: 202, json: { status: "queued" } satisfies AnalysisState });
   });
-  await page.route("**/api/sessions/*/report", (route) => route.fulfill({ json: sampleReport }));
+  await page.route("**/api/sessions/*/report", (route) => route.fulfill({ json: report }));
   await page.route("**/api/data", (route) => route.fulfill({ status: 204 }));
   await page.route(
     (url) => url.pathname === `/api/sessions/${sampleReport.sessionId}/audio`,
@@ -225,7 +249,11 @@ export async function mockBackend(
   };
 }
 
-export async function mockSettings(page: Page, initial: Partial<Settings> = {}) {
+export async function mockSettings(
+  page: Page,
+  initial: Partial<Settings> = {},
+  { pronunciationModel }: SettingsOptions = {},
+) {
   let settings: Settings = { ...defaultSettings, ...initial };
   let nextSaveFails = false;
   const patches: Record<string, unknown>[] = [];
@@ -234,6 +262,9 @@ export async function mockSettings(page: Page, initial: Partial<Settings> = {}) 
   const silence = encodeWav([new Int16Array(recordingSampleRate)], recordingSampleRate);
 
   await page.route("**/api/**", (route) => route.abort());
+  if (pronunciationModel !== undefined) {
+    await mockHealth(page, pronunciationModel);
+  }
   await page.route("**/api/settings", (route) => {
     const request = route.request();
     if (request.method() === "GET") {

@@ -7,6 +7,7 @@ import {
   metricMeans,
   metricSeries,
   periodMistakes,
+  periodSounds,
   practiceCalendar,
   practiceTotals,
   splitByPeriod,
@@ -18,6 +19,10 @@ type Conversation = Stats["conversations"][number];
 type Pattern = Stats["patterns"][number];
 
 type Hit = Pattern["hits"][number];
+
+type Sound = Stats["sounds"][number];
+
+type SoundHit = Sound["hits"][number];
 
 const at = (date: number, hour = 12, minute = 0) => new Date(2026, 9, date, hour, minute).getTime();
 
@@ -69,7 +74,20 @@ function hit(startedAt: number, count: number, examples: Hit["examples"] = []): 
   return { sessionId: crypto.randomUUID(), startedAt, count, examples };
 }
 
-function conversationOf({ sessionId, startedAt }: Hit) {
+function mixUp(key: string, status: PatternStatus, hits: SoundHit[]): Sound {
+  return { key, title: `Sound ${key}`, tip: `Tip ${key}`, status, hits };
+}
+
+function heard(startedAt: number, count: number, ...words: string[]): SoundHit {
+  return {
+    sessionId: crypto.randomUUID(),
+    startedAt,
+    count,
+    examples: words.map((word) => ({ word })),
+  };
+}
+
+function conversationOf({ sessionId, startedAt }: Hit | SoundHit) {
   return { sessionId, startedAt };
 }
 
@@ -305,6 +323,77 @@ describe("periodMistakes", () => {
     );
 
     expect(mistakes.map(({ id }) => id)).toEqual([5, 4, 3, 6, 2, 1]);
+  });
+});
+
+describe("periodSounds", () => {
+  test("keeps the sounds mixed up in the period and counts the mix-ups in it and overall", () => {
+    const sounds = periodSounds(
+      [
+        mixUp("æ>ɛ", "mastered", [heard(at(3), 1, "bad")]),
+        mixUp("θ>s", "recurring", [
+          heard(at(5), 2, "think"),
+          heard(at(18), 1, "three"),
+          heard(at(22), 3, "thing", "both"),
+        ]),
+      ],
+      7,
+      now,
+    );
+
+    expect(sounds).toMatchObject([
+      {
+        key: "θ>s",
+        title: "Sound θ>s",
+        tip: "Tip θ>s",
+        status: "recurring",
+        inPeriod: 4,
+        overall: 6,
+      },
+    ]);
+  });
+
+  test("shows the newest three conversations of the period, newest first, with their words", () => {
+    const monday = heard(at(19), 1, "think");
+    const tuesday = heard(at(20), 2, "three", "thing");
+    const wednesday = heard(at(21), 1, "both");
+    const thursday = heard(at(22), 3, "month", "think");
+    const [sound] = periodSounds(
+      [mixUp("θ>s", "recurring", [monday, tuesday, wednesday, thursday])],
+      7,
+      now,
+    );
+
+    expect(sound?.examples).toEqual([
+      { ...conversationOf(thursday), words: ["month", "think"] },
+      { ...conversationOf(wednesday), words: ["both"] },
+      { ...conversationOf(tuesday), words: ["three", "thing"] },
+    ]);
+  });
+
+  test("takes no conversations from before the period", () => {
+    const earlier = heard(at(12), 2, "think", "three");
+    const tuesday = heard(at(20), 1, "both");
+    const [sound] = periodSounds([mixUp("θ>s", "recurring", [earlier, tuesday])], 7, now);
+
+    expect(sound?.examples).toEqual([{ ...conversationOf(tuesday), words: ["both"] }]);
+  });
+
+  test("lists recurring sounds first, then new, improving and mastered ones, the most frequent first", () => {
+    const sounds = periodSounds(
+      [
+        mixUp("æ>ɛ", "mastered", [heard(at(18), 5)]),
+        mixUp("ɪ>iː", "improving", [heard(at(19), 1)]),
+        mixUp("ð>d", "new", [heard(at(20), 3)]),
+        mixUp("w>v", "recurring", [heard(at(21), 1)]),
+        mixUp("θ>s", "recurring", [heard(at(22), 2)]),
+        mixUp("z>s", "new", [heard(at(23), 3)]),
+      ],
+      7,
+      now,
+    );
+
+    expect(sounds.map(({ key }) => key)).toEqual(["θ>s", "w>v", "ð>d", "z>s", "ɪ>iː", "æ>ɛ"]);
   });
 });
 

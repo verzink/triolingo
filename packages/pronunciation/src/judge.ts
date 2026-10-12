@@ -5,7 +5,8 @@ import { soundKey } from "./sounds";
 export type Verdict = "ok" | "sound" | "unreduced";
 
 const consonantMargin = -2;
-const vowelMargin = -2.5;
+const vowelMargin = -2;
+const unreducedMargin = -2.5;
 const minRivalLp = Math.log(0.15);
 const minUnreducedLp = Math.log(0.3);
 
@@ -86,7 +87,7 @@ export function judge(
   if (isWeakVowel(word, phone)) {
     const unreduced =
       fullVowels.has(heard) &&
-      margin(score) <= vowelMargin &&
+      margin(score) <= unreducedMargin &&
       score.rivalLp >= minUnreducedLp &&
       !accepted;
     return unreduced ? "unreduced" : "ok";

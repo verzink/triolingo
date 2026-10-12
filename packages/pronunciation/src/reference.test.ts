@@ -16,6 +16,10 @@ type Judgement = Case["verdicts"][number];
 
 const trailingSilenceMs = 500;
 
+const movedByVowelLimit = [
+  { name: "full vowels in weak syllables", turn: 0, word: 1, phone: 3, verdict: "sound" },
+] as const;
+
 function isEntry(entry: number[]): entry is [number, number] {
   return entry.length === 2;
 }
@@ -110,6 +114,28 @@ function unreducedWordsOf({ verdicts }: Case): number {
   return new Set(unreduced.map(({ turn, word }) => `${turn}/${word}`)).size;
 }
 
+function correctPctOf({ verdicts }: Case): number {
+  const checked = verdicts.filter(({ verdict }) => verdict === "ok" || verdict === "sound");
+  const correct = checked.filter(({ verdict }) => verdict === "ok").length;
+  return Math.round(((100 * correct) / checked.length) * 10) / 10;
+}
+
+function withMovedVerdicts(fixtureCase: Case): Case {
+  const verdicts = fixtureCase.verdicts.map((judgement) => {
+    const moved = movedByVowelLimit.find(
+      ({ name, turn, word, phone }) =>
+        name === fixtureCase.name &&
+        turn === judgement.turn &&
+        word === judgement.word &&
+        phone === judgement.phone,
+    );
+    return moved === undefined ? judgement : { ...judgement, verdict: moved.verdict };
+  });
+  return { ...fixtureCase, verdicts };
+}
+
+const recalibratedCases = reference.cases.map(withMovedVerdicts);
+
 test.each(reference.cases)("$name: phones align and score as in the reference", (fixtureCase) => {
   const chunks = fixtureCase.chunks.map((chunk) => alignChunk(fixtureCase, chunk));
 
@@ -119,32 +145,41 @@ test.each(reference.cases)("$name: phones align and score as in the reference", 
   expect(chunks.flatMap(({ scores }) => scores)).toEqual(fixtureCase.scores.map(phoneScoreOf));
 });
 
-test.each(reference.cases)("$name: phones are judged as in the reference", (fixtureCase) => {
-  const verdicts = fixtureCase.verdicts.flatMap((judgement) => judgeAgain(fixtureCase, judgement));
+test.each(recalibratedCases)(
+  "$name: phones are judged as in the reference with the recalibrated vowel limit",
+  (fixtureCase) => {
+    const verdicts = fixtureCase.verdicts.flatMap((judgement) =>
+      judgeAgain(fixtureCase, judgement),
+    );
 
-  expect(verdicts).toEqual(fixtureCase.verdicts);
-});
+    expect(verdicts).toEqual(fixtureCase.verdicts);
+  },
+);
 
-test.each(reference.cases)("$name: turns are assessed as in the reference", async (fixtureCase) => {
-  const turns = fixtureCase.turns.map(spokenTurnOf);
-  const ends = turns.flatMap(({ words }) => words.map(({ endMs }) => endMs));
-  const ranges: AudioRange[] = [];
-  const logProbsOf = async (range: AudioRange) => {
-    const chunk = fixtureCase.chunks[ranges.length];
-    ranges.push(range);
-    if (chunk === undefined) {
-      throw new Error(`the reference has no chunk at ${range.startMs}..${range.endMs} ms`);
-    }
-    return recordedLogProbs(chunk);
-  };
+test.each(recalibratedCases)(
+  "$name: turns are assessed as in the reference with the recalibrated vowel limit",
+  async (fixtureCase) => {
+    const turns = fixtureCase.turns.map(spokenTurnOf);
+    const ends = turns.flatMap(({ words }) => words.map(({ endMs }) => endMs));
+    const ranges: AudioRange[] = [];
+    const logProbsOf = async (range: AudioRange) => {
+      const chunk = fixtureCase.chunks[ranges.length];
+      ranges.push(range);
+      if (chunk === undefined) {
+        throw new Error(`the reference has no chunk at ${range.startMs}..${range.endMs} ms`);
+      }
+      return recordedLogProbs(chunk);
+    };
 
-  const result = await assess(turns, Math.max(...ends) + trailingSilenceMs, logProbsOf);
+    const result = await assess(turns, Math.max(...ends) + trailingSilenceMs, logProbsOf);
 
-  expect(ranges).toEqual(fixtureCase.chunks.map(({ startMs, endMs }) => ({ startMs, endMs })));
-  expect(result).toEqual({
-    ...fixtureCase.result,
-    cleanPhones: cleanPhonesOf(fixtureCase),
-    unreducedWords: unreducedWordsOf(fixtureCase),
-  });
-  expect(pronunciationResultSchema.parse(result)).toEqual(result);
-});
+    expect(ranges).toEqual(fixtureCase.chunks.map(({ startMs, endMs }) => ({ startMs, endMs })));
+    expect(result).toEqual({
+      ...fixtureCase.result,
+      correctPct: correctPctOf(fixtureCase),
+      cleanPhones: cleanPhonesOf(fixtureCase),
+      unreducedWords: unreducedWordsOf(fixtureCase),
+    });
+    expect(pronunciationResultSchema.parse(result)).toEqual(result);
+  },
+);

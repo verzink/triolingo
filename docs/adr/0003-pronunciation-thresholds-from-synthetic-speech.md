@@ -56,9 +56,9 @@ old limits.
 
 ## Decision
 
-We move the stressed-vowel limit from -2.5 to -2. Everything else stays as the old app had it:
-consonants at -2, a rival of at least 0.15, and the report rule. The weak-syllable rule keeps -2.5,
-now as its own constant.
+We move the stressed-vowel limit from -2.5 to -2, where the consonant limit already was, so one
+limit now covers every sound. Everything else stays as the old app had it: a rival of at least
+0.15 and the report rule. The weak-syllable rule keeps -2.5, now as its own constant.
 
 | Target                                      | Goal  | Vowel -2.5   | Vowel -2     |
 | ------------------------------------------- | ----- | ------------ | ------------ |

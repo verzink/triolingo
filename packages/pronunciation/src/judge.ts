@@ -4,8 +4,7 @@ import { soundKey } from "./sounds";
 
 export type Verdict = "ok" | "sound" | "unreduced";
 
-const consonantMargin = -2;
-const vowelMargin = -2;
+const soundMargin = -2;
 const unreducedMargin = -2.5;
 const minRivalLp = Math.log(0.15);
 const minUnreducedLp = Math.log(0.3);
@@ -95,11 +94,9 @@ export function judge(
   if (ignoredExpected.has(phone.symbol)) {
     return null;
   }
-  const vowel = isVowel(phone);
-  if (vowel && (isFunctionWord(word) || phone.stress !== 1)) {
+  if (isVowel(phone) && (isFunctionWord(word) || phone.stress !== 1)) {
     return null;
   }
-  const limit = vowel ? vowelMargin : consonantMargin;
-  const wrong = margin(score) <= limit && score.rivalLp >= minRivalLp && !accepted;
+  const wrong = margin(score) <= soundMargin && score.rivalLp >= minRivalLp && !accepted;
   return wrong ? "sound" : "ok";
 }

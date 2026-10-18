@@ -41,8 +41,10 @@ each. The two runs agree closely:
   old vowel limit) and Arcas's "anything" ɛ (-2.80 vs -1.72).
 
 We set four targets and measure them on the Chrome scores, since that's what the app runs: natives
-come out at least 96% correct, pooled; no native recording reports a sound; no unlabelled sound is
-reported in two or more recordings; and at least 80% of the labelled substitutions get flagged.
+come out at least 96% correct, pooled; no native recording reports a sound; no imitation reports a
+sound it wasn't labelled with; and at least 80% of the labelled substitutions get flagged. The
+third one is strict on purpose. The set has no unlabelled report at all, and a softer version
+(no unlabelled sound in two or more recordings) wouldn't notice a looser report rule.
 
 With the old limits the first three held with room to spare: natives 98.9% (602/609), no native
 report (7 single flags, such as "question" s>ʃ twice and "brother" b>ɡ), and no unlabelled sound
@@ -64,7 +66,7 @@ limit now covers every sound. Everything else stays as the old app had it: a riv
 | ------------------------------------------- | ----- | ------------ | ------------ |
 | Natives correct, pooled                     | ≥ 96% | 98.9%        | 98.9%        |
 | Native recordings that report a sound       | 0     | 0            | 0            |
-| Unlabelled sounds reported in 2+ recordings | 0     | 0            | 0            |
+| Imitations that report an unlabelled sound  | 0     | 0            | 0            |
 | Flagged, of the 52 labels the audio carries | ≥ 0.8 | 39/52 (0.75) | 43/52 (0.83) |
 | Flagged, of all 72 labels                   |       | 39/72 (0.54) | 43/72 (0.60) |
 

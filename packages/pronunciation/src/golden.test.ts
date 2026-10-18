@@ -16,6 +16,7 @@ const minNativeCorrectPct = 96;
 const minRecall = 0.8;
 
 const natives = golden.recordings.filter(({ kind }) => kind === "native");
+const imitations = golden.recordings.filter(({ kind }) => kind === "imitation");
 
 function isPhone(pair: (string | number)[]): pair is [string, number] {
   return pair.length === 2 && typeof pair[0] === "string" && typeof pair[1] === "number";
@@ -119,13 +120,10 @@ test("at least 80% of the labelled substitutions the audio carries are flagged",
   expect(carried.filter(isFlagged).length / carried.length).toBeGreaterThanOrEqual(minRecall);
 });
 
-test("no unlabelled sound is reported in two or more recordings", () => {
-  const recordingsBySound = new Map<string, string[]>();
-  for (const recording of golden.recordings) {
-    for (const key of unlabelledSounds(recording)) {
-      recordingsBySound.set(key, [...(recordingsBySound.get(key) ?? []), recording.name]);
-    }
-  }
+test("no imitation reports a sound it wasn't labelled with", () => {
+  const unlabelled = imitations.flatMap((recording) =>
+    unlabelledSounds(recording).map((key) => `${recording.name} ${key}`),
+  );
 
-  expect([...recordingsBySound].filter(([, names]) => names.length > 1)).toEqual([]);
+  expect(unlabelled).toEqual([]);
 });

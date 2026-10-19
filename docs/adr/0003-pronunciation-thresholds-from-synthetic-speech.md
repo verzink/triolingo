@@ -83,8 +83,10 @@ single flags, and still no unlabelled sound is reported. Only three recordings c
 
 Why this step and no bigger one:
 
-- It's the smallest change that reaches 0.8. Consonants at -1.5 give 0.77, consonants at -1 give
-  0.79 and one more native flag, and a lower minimum rival probability adds nothing.
+- It's the smallest step on the grid we tried (margins in steps of 0.5) that reaches 0.8. A vowel
+  limit of -2.4 would just reach it too (42/52), but -2 also takes Samantha's "sit" (-2.18), leaves
+  one label of room and matches the consonant limit. Consonants at -1.5 give 0.77 and at -1 give
+  0.79, each with one more native flag, and a lower minimum rival probability adds nothing.
 - All 125 combinations of the three limits we tried keep the synthetic natives clean (98.4–99.5%),
   so the native targets don't hold us back here. But synthetic natives are cleaner than people,
   and the looser combinations add native flags (9–10 instead of 7) and unlabelled flags (15–17

@@ -112,12 +112,12 @@ test("no native recording reports a sound", () => {
   expect(reporting.map(({ name }) => name)).toEqual([]);
 });
 
-test("at least 80% of the labelled substitutions the audio carries are flagged", () => {
-  const carried = golden.recordings
+test("at least 80% of the labels the model hears as another phone are flagged", () => {
+  const misheard = golden.recordings
     .flatMap(labelledPhones)
     .filter(({ score }) => margin(score) < 0);
 
-  expect(carried.filter(isFlagged).length / carried.length).toBeGreaterThanOrEqual(minRecall);
+  expect(misheard.filter(isFlagged).length / misheard.length).toBeGreaterThanOrEqual(minRecall);
 });
 
 test("no imitation reports a sound it wasn't labelled with", () => {

@@ -53,8 +53,8 @@ heard the expected phone. For example, "neat a" came out with a flapped t, which
 of "need", in every voice; "hiss" was still heard as "his" in every voice; and all four of Thalia's
 æ words kept their æ. One more is an accepted American variant (Arcas's "bed", with the d heard as
 a flap). So no thresholds can flag more than 51 of the 72 labels (0.71). We count recall on the 52
-labels whose audio carries the substitution (Chrome margin below 0) instead: 39/52 (0.75) with the
-old limits.
+labels the model hears as another phone instead (Chrome margin below 0, the flapped "bed"
+included): 39/52 (0.75) with the old limits.
 
 ## Decision
 
@@ -62,13 +62,13 @@ We move the stressed-vowel limit from -2.5 to -2, where the consonant limit alre
 limit now covers every sound. Everything else stays as the old app had it: a rival of at least
 0.15 and the report rule. The weak-syllable rule keeps -2.5, now as its own constant.
 
-| Target                                      | Goal  | Vowel -2.5   | Vowel -2     |
-| ------------------------------------------- | ----- | ------------ | ------------ |
-| Natives correct, pooled                     | ≥ 96% | 98.9%        | 98.9%        |
-| Native recordings that report a sound       | 0     | 0            | 0            |
-| Imitations that report an unlabelled sound  | 0     | 0            | 0            |
-| Flagged, of the 52 labels the audio carries | ≥ 0.8 | 39/52 (0.75) | 43/52 (0.83) |
-| Flagged, of all 72 labels                   |       | 39/72 (0.54) | 43/72 (0.60) |
+| Target                                     | Goal  | Vowel -2.5   | Vowel -2     |
+| ------------------------------------------ | ----- | ------------ | ------------ |
+| Natives correct, pooled                    | ≥ 96% | 98.9%        | 98.9%        |
+| Native recordings that report a sound      | 0     | 0            | 0            |
+| Imitations that report an unlabelled sound | 0     | 0            | 0            |
+| Flagged, of the 52 heard as another phone  | ≥ 0.8 | 39/52 (0.75) | 43/52 (0.83) |
+| Flagged, of all 72 labels                  |       | 39/72 (0.54) | 43/72 (0.60) |
 
 The four new catches are real substitutions that fell just short of the old limit: Samantha's
 "sit" ɪ>iː (-2.18), Arcas's "sit" (-2.42) and "still" ɪ>eː (-2.43), and Samantha's "sat" æ>ɛ

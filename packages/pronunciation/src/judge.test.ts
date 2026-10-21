@@ -38,3 +38,13 @@ test("evidence right at the limits still counts", () => {
   expect(judgeCase("thursday", { symbol: "θ", stress: 0 }, -2, 0.15, "s")).toBe("sound");
   expect(judgeCase("photographer", { symbol: "ə", stress: 0 }, -2.5, 0.3, "oʊ")).toBe("unreduced");
 });
+
+test("a stressed vowel substitution counts right at the vowel limit, not short of it", () => {
+  expect(judgeCase("sat", { symbol: "æ", stress: 1 }, -2, 0.15, "ɛ")).toBe("sound");
+  expect(judgeCase("sat", { symbol: "æ", stress: 1 }, -1.9, 0.15, "ɛ")).toBe("ok");
+});
+
+test("a full vowel in a weak syllable needs stronger evidence than a stressed vowel", () => {
+  expect(judgeCase("photographer", { symbol: "ə", stress: 0 }, -2.2, 0.8, "oʊ")).toBe("ok");
+  expect(judgeCase("photographer", { symbol: "ɑː", stress: 1 }, -2.2, 0.8, "oʊ")).toBe("sound");
+});

@@ -19,6 +19,7 @@ import { readSettings, writeSettings } from "./settings";
 import { readStats, statsQuerySchema } from "./stats";
 import { validate } from "./validate";
 import { type VoiceCatalog, voicesQuerySchema } from "./voices";
+import { serveWebApp } from "./web-app";
 
 export type AppDeps = {
   config: Config;
@@ -28,6 +29,7 @@ export type AppDeps = {
   analysisQueue: AnalysisQueue;
   deepgramUrl: string;
   loadPhonemizer: () => Promise<Phonemizer>;
+  webDir: string | null;
 };
 
 const patchBodySchema = z
@@ -98,5 +100,6 @@ export function createApp(deps: AppDeps) {
     .route("/api/sessions", sessionRoutes(deps))
     .route("/api/pronunciation", pronunciationRoutes(deps))
     .get("/api/deepgram/listen", deepgramRelay("listen"))
-    .get("/api/deepgram/speak", deepgramRelay("speak"));
+    .get("/api/deepgram/speak", deepgramRelay("speak"))
+    .get("*", serveWebApp(deps.webDir));
 }

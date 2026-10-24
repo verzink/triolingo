@@ -2,7 +2,6 @@ import Anthropic from "@anthropic-ai/sdk";
 import { mkdir } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import { fileURLToPath } from "node:url";
 import { analyzeSession } from "./analysis/pipeline";
 import { createAnalysisQueue } from "./analysis/queue";
 import { createClaudeReviewer } from "./analysis/review";
@@ -40,7 +39,7 @@ const app = createApp({
   analysisQueue,
   deepgramUrl,
   loadPhonemizer,
-  webDir: fileURLToPath(new URL("../../web/dist", import.meta.url)),
+  webDir: join(import.meta.dirname, "..", "..", "web", "dist"),
 });
 
 const server = Bun.serve({

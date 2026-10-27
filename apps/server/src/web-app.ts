@@ -14,7 +14,7 @@ function decodedPath(pathname: string): string | null {
 }
 
 function isInside(dir: string, path: string): boolean {
-  return path.startsWith(`${dir}${sep}`);
+  return path.startsWith(join(dir, sep));
 }
 
 function isFile(path: string): Promise<boolean> {

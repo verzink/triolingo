@@ -13,7 +13,7 @@ async function builtWebApp() {
   await writeFile(join(webDir, "assets", "app-1a2b.js"), "console.log('app')");
   await writeFile(join(webDir, "icon.svg"), '<svg xmlns="http://www.w3.org/2000/svg"/>');
   await writeFile(join(folder.path, "secret.txt"), "secret");
-  return { app: testApp({ webDir }), [Symbol.asyncDispose]: folder[Symbol.asyncDispose] };
+  return { webDir, app: testApp({ webDir }), [Symbol.asyncDispose]: folder[Symbol.asyncDispose] };
 }
 
 test("the start page is index.html, checked again on every load", async () => {
@@ -25,6 +25,17 @@ test("the start page is index.html, checked again on every load", async () => {
   expect(response.headers.get("content-type")).toStartWith("text/html");
   expect(response.headers.get("cache-control")).toBe("no-cache");
   expect(await response.text()).toBe(indexHtml);
+});
+
+test("a web folder written with a trailing slash serves the app too", async () => {
+  await using web = await builtWebApp();
+  const app = testApp({ webDir: `${web.webDir}/` });
+
+  const page = await app.request("/", { headers: localHeaders });
+  const asset = await app.request("/assets/app-1a2b.js", { headers: localHeaders });
+
+  expect(await page.text()).toBe(indexHtml);
+  expect(asset.headers.get("cache-control")).toBe("public, max-age=31536000, immutable");
 });
 
 test.each(["/stats/sessions/abc", "/assets", "/%00"])(

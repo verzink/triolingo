@@ -12,7 +12,7 @@ async function builtWebApp() {
   await writeFile(join(webDir, "index.html"), indexHtml);
   await writeFile(join(webDir, "assets", "app-1a2b.js"), "console.log('app')");
   await writeFile(join(webDir, "icon.svg"), '<svg xmlns="http://www.w3.org/2000/svg"/>');
-  await writeFile(join(folder.path, "secret.txt"), "secret");
+  await writeFile(join(folder.path, "dist-secret.txt"), "secret");
   return { webDir, app: testApp({ webDir }), [Symbol.asyncDispose]: folder[Symbol.asyncDispose] };
 }
 
@@ -82,10 +82,10 @@ test.each(["/assets/app-9z9z.js", "/robots.txt", "/api/missing", "/%E0%A4%A"])(
 );
 
 test.each([
-  "/..%2fsecret.txt",
-  "/%2e%2e/secret.txt",
-  "/assets/..%5c..%5csecret.txt",
-  "//..%2fsecret.txt",
+  "/..%2fdist-secret.txt",
+  "/%2e%2e/dist-secret.txt",
+  "/assets/..%5c..%5cdist-secret.txt",
+  "//..%2fdist-secret.txt",
 ])("%s can't reach a file next to the web folder", async (path) => {
   await using web = await builtWebApp();
 

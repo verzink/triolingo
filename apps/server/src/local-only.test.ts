@@ -49,3 +49,25 @@ test("localOnly rejects an allowed hostname on another port", async () => {
 test("localOnly rejects a cross-site request that has no Origin", async () => {
   expect(await statusFor({ Host: "127.0.0.1:8787", "Sec-Fetch-Site": "cross-site" })).toBe(403);
 });
+
+test("localOnly lets a link from another site open the app", async () => {
+  expect(
+    await statusFor({
+      Host: "localhost:8787",
+      "Sec-Fetch-Site": "cross-site",
+      "Sec-Fetch-Mode": "navigate",
+      "Sec-Fetch-Dest": "document",
+    }),
+  ).toBe(200);
+});
+
+test("localOnly rejects the app inside another site's frame", async () => {
+  expect(
+    await statusFor({
+      Host: "localhost:8787",
+      "Sec-Fetch-Site": "cross-site",
+      "Sec-Fetch-Mode": "navigate",
+      "Sec-Fetch-Dest": "iframe",
+    }),
+  ).toBe(403);
+});

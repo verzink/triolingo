@@ -34,6 +34,7 @@ export function testApp({
   deepgram,
   dataDir = config.dataDir,
   loadPhonemizer = () => Promise.resolve(noPhones),
+  webDir = null,
 }: {
   db?: Database;
   voices?: VoiceCatalog;
@@ -42,6 +43,7 @@ export function testApp({
   deepgram?: { apiKey: string; url: string };
   dataDir?: string;
   loadPhonemizer?: () => Promise<Phonemizer>;
+  webDir?: string | null;
 } = {}) {
   return createApp({
     config: { ...config, deepgramApiKey: deepgram?.apiKey ?? null, dataDir },
@@ -51,6 +53,7 @@ export function testApp({
     analysisQueue,
     deepgramUrl: deepgram?.url ?? deepgramUrl,
     loadPhonemizer,
+    webDir,
   });
 }
 

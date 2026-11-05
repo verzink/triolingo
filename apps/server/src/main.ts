@@ -39,6 +39,7 @@ const app = createApp({
   analysisQueue,
   deepgramUrl,
   loadPhonemizer,
+  webDir: join(import.meta.dirname, "..", "..", "web", "dist"),
 });
 
 const server = Bun.serve({

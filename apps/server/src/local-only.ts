@@ -18,7 +18,8 @@ export function localOnly(port: number, webPort: number) {
     const allowed =
       hosts.has(context.req.header("host") ?? "") &&
       (origin === undefined || origins.has(origin)) &&
-      context.req.header("sec-fetch-site") !== "cross-site";
+      (context.req.header("sec-fetch-site") !== "cross-site" ||
+        context.req.header("sec-fetch-dest") === "document");
     if (!allowed) {
       return context.json({ error: "Forbidden" }, 403);
     }

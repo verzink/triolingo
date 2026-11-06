@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 140 140">
+  <defs>
+    <radialGradient id="triolingo-icon-body" cx=".38" cy=".32" r=".75">
+      <stop offset="0" stop-color="#bbc8e7"/>
+      <stop offset=".55" stop-color="#899ed2"/>
+      <stop offset="1" stop-color="#4963b3"/>
+    </radialGradient>
+    <radialGradient id="triolingo-icon-blush">
+      <stop offset="0" stop-color="#e476a7" stop-opacity=".75"/>
+      <stop offset="1" stop-color="#e476a7" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <path fill="url(#triolingo-icon-body)" d="M137.2 70C137.2 84.33 128.72 102.86 117.51 112.99C106.32 123.12 85.83 130.8 70 130.8C54.17 130.8 33.68 123.12 22.49 112.99C11.28 102.86 2.8 84.33 2.8 70C2.8 55.67 11.28 37.14 22.49 27.01C33.68 16.88 54.17 9.2 70 9.2C85.83 9.2 106.32 16.88 117.51 27.01C128.72 37.14 137.2 55.67 137.2 70Z"/>
+  <g fill="url(#triolingo-icon-blush)">
+    <ellipse cx="27.74" cy="85.98" rx="13.28" ry="7.1"/>
+    <ellipse cx="112.26" cy="85.98" rx="13.28" ry="7.1"/>
+  </g>
+  <g fill="#02040f">
+    <ellipse cx="43.44" cy="71.78" rx="9.9" ry="12.02"/>
+    <ellipse cx="96.56" cy="71.78" rx="9.9" ry="12.02"/>
+  </g>
+  <g fill="#fff">
+    <ellipse cx="46.82" cy="67.19" rx="3.5" ry="3.17"/>
+    <ellipse cx="99.95" cy="67.19" rx="3.5" ry="3.17"/>
+  </g>
+  <path fill="none" stroke="#02040f" stroke-width="3.93" stroke-linecap="round" d="M60.34 87.02C65.17 90.46 74.83 90.46 79.66 87.02"/>
+</svg>

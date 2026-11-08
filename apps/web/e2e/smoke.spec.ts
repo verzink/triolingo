@@ -73,4 +73,16 @@ test("applies the saved theme and motion settings over the system ones", async (
   await expect(html).toHaveAttribute("data-theme", "dark");
   await expect(html).toHaveAttribute("data-motion", "reduce");
   await expect(page.locator("body")).toHaveCSS("background-color", "oklch(0.185 0.009 260)");
+  await expect(page.locator('head > meta[name="theme-color"]')).toHaveAttribute(
+    "content",
+    "#101317",
+  );
+});
+
+test("matches the browser bar to the system theme while no theme is saved", async ({ page }) => {
+  await page.goto("/");
+
+  await expect(
+    page.locator('head > meta[name="theme-color"][media="(prefers-color-scheme: dark)"]'),
+  ).toHaveAttribute("content", "#101317");
 });

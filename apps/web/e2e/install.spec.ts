@@ -7,15 +7,11 @@ const icons = [
   { src: "/icon-maskable-512.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
 ];
 
-test.beforeEach(async ({ page }) => {
-  await page.route("**/api/**", (route) => route.abort());
-});
-
 test("serves a manifest whose four icons all load", async ({ request }) => {
   const manifest = await request.get("/manifest.webmanifest");
 
   expect(manifest.headers()["content-type"]).toBe("application/manifest+json");
-  expect(await manifest.json()).toMatchObject({ icons });
+  expect(await manifest.json()).toMatchObject({ name: "triolingo", display: "standalone", icons });
   for (const { src, type } of icons) {
     const icon = await request.get(src);
     await expect(icon).toBeOK();
@@ -23,28 +19,18 @@ test("serves a manifest whose four icons all load", async ({ request }) => {
   }
 });
 
-test("gives Chrome a manifest it can install the app from", async ({ page }) => {
-  await page.goto("/");
-  const session = await page.context().newCDPSession(page);
-
-  const { errors, manifest } = await session.send("Page.getAppManifest");
-
-  expect(errors).toEqual([]);
-  expect(manifest).toMatchObject({
-    name: "triolingo",
-    display: "kStandalone",
-    icons: icons.map(({ src, type }) => ({ url: new URL(src, page.url()).href, type })),
+test("lets Chrome install the app from a fresh profile", async ({ playwright, baseURL }) => {
+  await using context = await playwright.chromium.launchPersistentContext("", {
+    channel: "chrome",
+    baseURL,
   });
-});
-
-test("points the browser tab at an icon that loads", async ({ page }) => {
+  const page = await context.newPage();
+  await page.route("**/api/**", (route) => route.abort());
   await page.goto("/");
-  const href = await page
-    .locator('link[rel="icon"]')
-    .evaluate((link: HTMLLinkElement) => link.href);
+  const session = await context.newCDPSession(page);
 
-  const icon = await page.request.get(href);
+  const { installabilityErrors } = await session.send("Page.getInstallabilityErrors");
 
-  await expect(icon).toBeOK();
-  expect(icon.headers()["content-type"]).toBe("image/svg+xml");
+  expect(installabilityErrors).toEqual([]);
+  await expect(page.locator('head > link[rel="icon"]')).toHaveAttribute("href", "/icon.svg");
 });

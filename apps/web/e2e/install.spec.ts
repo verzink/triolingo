@@ -22,11 +22,10 @@ test("serves a manifest whose four icons all load", async ({ request }) => {
 test("lets Chrome install the app from a fresh profile", async ({ playwright, baseURL }) => {
   await using context = await playwright.chromium.launchPersistentContext("", {
     channel: "chrome",
-    baseURL,
   });
   const page = await context.newPage();
   await page.route("**/api/**", (route) => route.abort());
-  await page.goto("/");
+  await page.goto(new URL("/", baseURL).href);
   const session = await context.newCDPSession(page);
 
   const { installabilityErrors } = await session.send("Page.getInstallabilityErrors");

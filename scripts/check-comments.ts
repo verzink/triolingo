@@ -4,9 +4,11 @@ import { extname } from "node:path";
 import { parseSync } from "oxc-parser";
 
 const parsedExtensions = new Set([".ts", ".tsx", ".js", ".mjs", ".cjs"]);
+const jsonExtensions = new Set([".json", ".webmanifest"]);
 const commentMarkers = new Map([
   [".css", "/*"],
   [".html", "<!--"],
+  [".svg", "<!--"],
 ]);
 
 async function listFiles(): Promise<string[]> {
@@ -19,7 +21,11 @@ function shouldCheck(path: string): boolean {
     return false;
   }
   const extension = extname(path);
-  return extension === ".json" || parsedExtensions.has(extension) || commentMarkers.has(extension);
+  return (
+    jsonExtensions.has(extension) ||
+    parsedExtensions.has(extension) ||
+    commentMarkers.has(extension)
+  );
 }
 
 function lineNumberAt(source: string, offset: number): number {
@@ -45,7 +51,7 @@ function isStrictJson(source: string): boolean {
 
 function commentLocations(path: string): string[] {
   const source = readFileSync(path, "utf8");
-  if (extname(path) === ".json") {
+  if (jsonExtensions.has(extname(path))) {
     return isStrictJson(source) ? [] : [path];
   }
   return commentLines(path, source).map((line) => `${path}:${line}`);

@@ -52,6 +52,8 @@ const heardNames = new Map([
   ["x", "a throaty h"],
   ["r", "a rolled r"],
   ["ɾ", "a tapped r"],
+  ["ʔ", "a catch in the throat"],
+  ["n̩", "n"],
   ["s", "s"],
   ["z", "z"],
   ["t", "t"],

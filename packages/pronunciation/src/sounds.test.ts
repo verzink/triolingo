@@ -25,6 +25,11 @@ test("a short vowel heard as its tense neighbour is called tight, with a tip to 
   expect(soundTip("ʊ", "u")).toBe("Keep it short and relaxed: full, not fool.");
 });
 
+test("a glottal stop or a syllabic n heard instead gets a plain name of its own", () => {
+  expect(soundTitle("k", "ʔ")).toBe("k sounds like a catch in the throat");
+  expect(soundTitle("m", "n̩")).toBe("m sounds like n");
+});
+
 test("a mix-up has a tip only when one is written for that pair", () => {
   expect(soundTip("z", "s")).toBe("Keep your voice on to the end of the word: his, dogs.");
   expect(soundTip("s", "z")).toBeNull();

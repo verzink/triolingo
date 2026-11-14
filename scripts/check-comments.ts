@@ -3,41 +3,71 @@ import { existsSync, readFileSync } from "node:fs";
 import { extname } from "node:path";
 import { parseSync } from "oxc-parser";
 
-const parsedExtensions = new Set([".ts", ".tsx", ".js", ".mjs", ".cjs"]);
+const parsedExtensions = new Set([".ts", ".tsx", ".mts", ".cts", ".js", ".jsx", ".mjs", ".cjs"]);
 const jsonExtensions = new Set([".json", ".webmanifest"]);
-const commentMarkers = new Map([
-  [".css", "/*"],
-  [".html", "<!--"],
-  [".svg", "<!--"],
-]);
+const markupExtensions = new Set([".html", ".svg"]);
+const inlineScripts = /(<script\b[^>]*>)([\s\S]*?)<\/script>/g;
+const inlineStyles = /(<style\b[^>]*>)([\s\S]*?)<\/style>/g;
 
 async function listFiles(): Promise<string[]> {
   const output = await $`git ls-files -z --cached --others --exclude-standard`.text();
   return output.split("\0").filter((path) => path !== "" && existsSync(path));
 }
 
-function shouldCheck(path: string): boolean {
+export function shouldCheck(path: string): boolean {
   if (path.endsWith(".gen.ts")) {
     return false;
   }
   const extension = extname(path);
   return (
+    extension === ".css" ||
     jsonExtensions.has(extension) ||
     parsedExtensions.has(extension) ||
-    commentMarkers.has(extension)
+    markupExtensions.has(extension)
   );
+}
+
+function offsetsOf(source: string, marker: string): number[] {
+  const offsets: number[] = [];
+  for (let at = source.indexOf(marker); at !== -1; at = source.indexOf(marker, at + 1)) {
+    offsets.push(at);
+  }
+  return offsets;
+}
+
+function scriptComments(path: string, source: string): number[] {
+  return parseSync(path, source).comments.map((comment) => comment.start);
+}
+
+function inlineComments(
+  source: string,
+  blocks: RegExp,
+  find: (body: string) => number[],
+): number[] {
+  return [...source.matchAll(blocks)].flatMap((match) => {
+    const [, opening = "", body = ""] = match;
+    return find(body).map((offset) => match.index + opening.length + offset);
+  });
+}
+
+function markupComments(source: string): number[] {
+  return [
+    ...offsetsOf(source, "<!--"),
+    ...inlineComments(source, inlineScripts, (body) => scriptComments("inline.js", body)),
+    ...inlineComments(source, inlineStyles, (body) => offsetsOf(body, "/*")),
+  ];
+}
+
+function commentOffsets(path: string, source: string): number[] {
+  const extension = extname(path);
+  if (markupExtensions.has(extension)) {
+    return markupComments(source);
+  }
+  return extension === ".css" ? offsetsOf(source, "/*") : scriptComments(path, source);
 }
 
 function lineNumberAt(source: string, offset: number): number {
   return source.slice(0, offset).split("\n").length;
-}
-
-function commentLines(path: string, source: string): number[] {
-  const marker = commentMarkers.get(extname(path));
-  if (marker === undefined) {
-    return parseSync(path, source).comments.map((comment) => lineNumberAt(source, comment.start));
-  }
-  return source.split("\n").flatMap((line, index) => (line.includes(marker) ? [index + 1] : []));
 }
 
 function isStrictJson(source: string): boolean {
@@ -49,17 +79,21 @@ function isStrictJson(source: string): boolean {
   }
 }
 
-function commentLocations(path: string): string[] {
-  const source = readFileSync(path, "utf8");
+export function commentLocations(path: string, source: string): string[] {
   if (jsonExtensions.has(extname(path))) {
     return isStrictJson(source) ? [] : [path];
   }
-  return commentLines(path, source).map((line) => `${path}:${line}`);
+  const lines = new Set(commentOffsets(path, source).map((offset) => lineNumberAt(source, offset)));
+  return [...lines].toSorted((a, b) => a - b).map((line) => `${path}:${line}`);
 }
 
-const findings = (await listFiles()).filter(shouldCheck).flatMap(commentLocations);
+if (import.meta.main) {
+  const findings = (await listFiles())
+    .filter(shouldCheck)
+    .flatMap((path) => commentLocations(path, readFileSync(path, "utf8")));
 
-if (findings.length > 0) {
-  console.log(findings.join("\n"));
-  process.exitCode = 1;
+  if (findings.length > 0) {
+    console.log(findings.join("\n"));
+    process.exitCode = 1;
+  }
 }

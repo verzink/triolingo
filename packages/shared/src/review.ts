@@ -46,11 +46,6 @@ const betterPhrasingSchema = z.object({
   why: z.string(),
 });
 
-const discourseFillerSchema = z.object({
-  word: z.string(),
-  count: z.int(),
-});
-
 const patternUseSchema = z.object({
   patternId: z.int(),
   correctUses: z.int(),
@@ -63,8 +58,6 @@ export const reviewSchema = z.object({
   mistakes: z.array(mistakeSchema),
   keyIssues: z.array(keyIssueSchema),
   betterPhrasing: z.array(betterPhrasingSchema),
-  discourseFillers: z.array(discourseFillerSchema),
-  selfRepairs: z.int(),
   nextFocus: z.array(z.string()),
   contextFeedback: z.string(),
   learnerFacts: z.array(z.string()),

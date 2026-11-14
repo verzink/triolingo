@@ -355,6 +355,8 @@ A VPN adds to every one of these network hops.
 
 ## Good to know
 
+- Headphones work best. Chrome's echo cancellation is on, but if the partner's voice reaches the
+  microphone anyway, two recognised words are enough to make it stop mid-sentence.
 - The feedback can only judge what speech recognition heard. Recognition sometimes fixes a mistake
   on its own (in testing, "I eated" came back as "I ate", so the feedback never saw it), and
   sometimes it mishears correct speech.

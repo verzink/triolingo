@@ -8,6 +8,7 @@ const jsonExtensions = new Set([".json", ".webmanifest"]);
 const markupExtensions = new Set([".html", ".svg"]);
 const inlineScripts = /(<script\b[^>]*>)([\s\S]*?)<\/script>/g;
 const inlineStyles = /(<style\b[^>]*>)([\s\S]*?)<\/style>/g;
+const cdataSection = /^(\s*)(<!\[CDATA\[)([\s\S]*)(\]\]>)(\s*)$/;
 
 async function listFiles(): Promise<string[]> {
   const output = await $`git ls-files -z --cached --others --exclude-standard`.text();
@@ -39,6 +40,15 @@ function scriptComments(path: string, source: string): number[] {
   return parseSync(path, source).comments.map((comment) => comment.start);
 }
 
+function blankCdataMarkers(body: string): string {
+  const section = cdataSection.exec(body);
+  if (section === null) {
+    return body;
+  }
+  const [, before = "", opening = "", code = "", closing = "", after = ""] = section;
+  return `${before}${" ".repeat(opening.length)}${code}${" ".repeat(closing.length)}${after}`;
+}
+
 function inlineComments(
   source: string,
   blocks: RegExp,
@@ -53,7 +63,9 @@ function inlineComments(
 function markupComments(source: string): number[] {
   return [
     ...offsetsOf(source, "<!--"),
-    ...inlineComments(source, inlineScripts, (body) => scriptComments("inline.js", body)),
+    ...inlineComments(source, inlineScripts, (body) =>
+      scriptComments("inline.js", blankCdataMarkers(body)),
+    ),
     ...inlineComments(source, inlineStyles, (body) => offsetsOf(body, "/*")),
   ];
 }

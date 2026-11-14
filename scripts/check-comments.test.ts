@@ -15,6 +15,18 @@ test("a comment in a page's script or style is found on its line", () => {
   expect(commentLocations("index.html", page)).toEqual(["index.html:3", "index.html:6"]);
 });
 
+test("a comment inside an svg script's CDATA section is found too", () => {
+  const icon = [
+    '<svg xmlns="http://www.w3.org/2000/svg">',
+    "<script><![CDATA[",
+    "  const size = 16; // pixels",
+    "]]></script>",
+    "</svg>",
+  ].join("\n");
+
+  expect(commentLocations("icon.svg", icon)).toEqual(["icon.svg:3"]);
+});
+
 test("slashes in links, attributes and strings are not comments", () => {
   const page = [
     '<a href="https://example.com//docs">docs</a>',

@@ -117,7 +117,7 @@ test("blames the missing saved microphone, not the learner's silence", async ({ 
   await page.getByRole("button", { name: "Start" }).click();
 
   await expect(page.getByRole("alert")).toHaveText(
-    "Couldn't use the microphone. Allow access to it in the browser and try again.",
+    "Couldn't use the microphone. Check that it's connected and that your browser is allowed to use it, then try again.",
   );
   await expect(page.getByRole("status")).toHaveText("Nothing to save");
   await expect(page.getByText("You didn't say anything this time.")).toBeHidden();

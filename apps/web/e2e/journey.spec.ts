@@ -2,10 +2,19 @@ import { type APIRequestContext, expect, type Page, test } from "@playwright/tes
 import { defaultSettings } from "@triolingo/shared/settings";
 import { mockVoice } from "./backend";
 
-const learnerLines = [
-  "I go to the beach every weekend.",
-  "We swim and then we eat ice cream.",
-  "Next time I want to stay more long.",
+const exchanges = [
+  {
+    line: "I go to the beach every weekend.",
+    reply: "That sounds lovely. What else do you do there?",
+  },
+  {
+    line: "We swim and then we eat ice cream.",
+    reply: "Nice! How long do you usually stay?",
+  },
+  {
+    line: "Next time I want to stay more long.",
+    reply: "That makes sense. What would you do with the extra time?",
+  },
 ];
 
 const reviewSummary = "You talked easily about your weekend";
@@ -45,10 +54,10 @@ test("takes a conversation from the first word to the report, the stats and a re
   });
 
   await test.step("the partner answers each of the learner's turns", async () => {
-    for (const line of learnerLines) {
+    for (const { line, reply } of exchanges) {
       voice.learnerSays(line);
 
-      await expect(status).toHaveText("Speaking");
+      await expect(subtitle(page, "Alex")).toContainText(reply);
       await expect(status).toHaveText("Listening");
     }
   });

@@ -18,7 +18,6 @@ import { createVoiceCatalog, fetchDeepgramModels } from "./voices";
 const config = loadConfig(Bun.env, homedir());
 await mkdir(config.dataDir, { recursive: true });
 const db = openDatabase(join(config.dataDir, "triolingo.db"));
-abandonLiveSessions(db);
 const voices = createVoiceCatalog(fetchDeepgramModels);
 const loadPhonemizer = lazyPhonemizer();
 const anthropic =
@@ -48,6 +47,7 @@ const server = Bun.serve({
   fetch: app.fetch,
   websocket: relaySockets,
 });
+abandonLiveSessions(db);
 
 console.log(`Server listening on ${server.url.href}`);
 void analysisQueue.wake();

@@ -29,7 +29,6 @@ const minConfidence = 0.3;
 const strongMargin = -5;
 const minRepeats = 2;
 const unclearMixups = 2;
-const minSyllables = 2;
 const maxSounds = 6;
 const maxExamples = 4;
 const maxWords = 8;
@@ -200,7 +199,7 @@ function distinctWords<T extends Example>(examples: readonly T[], limit: number)
 
 function stressedDisplay({ text, phones }: SpokenWord): string | null {
   const vowels = phones.filter(isVowel);
-  if (vowels.length < minSyllables || vowels.filter(isPrimary).length !== 1) {
+  if (vowels.filter(isPrimary).length !== 1) {
     return null;
   }
   return stressedSpelling(text, vowels.length, vowels.findIndex(isPrimary));

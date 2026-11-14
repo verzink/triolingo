@@ -12,7 +12,7 @@ export default defineConfig({
     {
       name: "mocked",
       use: { baseURL: "http://localhost:4173" },
-      testIgnore: "journey.spec.ts",
+      testIgnore: ["journey.spec.ts", "install.spec.ts"],
     },
     {
       name: "full stack",

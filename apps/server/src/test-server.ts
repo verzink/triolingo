@@ -11,11 +11,12 @@ import type { Word } from "./analysis/words";
 import { createApp } from "./app";
 import type { ConversationModel, ConversationRequest } from "./conversation/claude";
 import { openDatabase } from "./db/client";
-import { deepgramUrl, relaySockets } from "./deepgram-relay";
+import { relaySockets } from "./deepgram-relay";
 import { createVoiceCatalog } from "./voices";
 import voicesFixture from "./voices.fixture.json";
 
 const webPort = 4174;
+const unreachableDeepgramUrl = "ws://127.0.0.1:9";
 const firstLearnerLine = "I go to the beach every weekend.";
 const firstWordStartMs = 500;
 const wordSpacingMs = 300;
@@ -85,7 +86,7 @@ const app = createApp({
   voices: createVoiceCatalog(() => Promise.resolve(voicesFixture)),
   conversation,
   analysisQueue,
-  deepgramUrl,
+  deepgramUrl: unreachableDeepgramUrl,
   loadPhonemizer: () => Promise.resolve(() => []),
   webDir: join(import.meta.dirname, "..", "..", "web", "dist"),
 });

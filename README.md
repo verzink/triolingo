@@ -110,8 +110,8 @@ For each language, over 7, 30 or 90 days or all time:
 
 - headline numbers: conversations, minutes spoken and average pace, each compared with the period
   before, plus your day streak
-- a chart for every measure, with each conversation as a dot and the average of the last three as a
-  line, and a table view of the same numbers
+- a progress chart for the measure you pick, with each conversation as a dot and the average of the
+  last three as a line, or the same numbers as a table
 - mistake patterns, grouped by the rule behind them and marked new, recurring, improving or
   mastered, with examples that link to their conversation
 - for English, the sounds that came out differently, with the same four labels

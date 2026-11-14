@@ -135,8 +135,8 @@ function leadLine(correctPct: number | null, phonesChecked: number): string {
 
 function Group({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <div className="mt-6">
-      <h3 className="text-base font-medium">{title}</h3>
+    <div className="mt-8">
+      <h3 className="text-base font-semibold">{title}</h3>
       {children}
     </div>
   );

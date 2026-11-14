@@ -15,9 +15,9 @@ a Bun + Hono server on 127.0.0.1 with SQLite, a React web app, Zod contracts sha
 pronunciation package in plain TypeScript. It's a portfolio MVP for one person on one machine, with
 no accounts. The [quick start](#quick-start) gets it running.
 
-| Home                                                                                           | A conversation                                                                                                                                                         |
-| ---------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| ![Home: the partner above "Ready when you are" and a round Start button](docs/images/home.png) | ![A conversation: the partner is speaking, the End button shows 9:59 left, and the subtitles show what you said and the partner's reply](docs/images/conversation.png) |
+| Home                                                                                           | A conversation                                                                                                                                                            |
+| ---------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| ![Home: the partner above "Ready when you are" and a round Start button](docs/images/home.png) | ![A conversation: the partner is speaking, 9:59 is left under the End button, and the subtitles show what you said and the partner's reply](docs/images/conversation.png) |
 
 ## Quick start
 

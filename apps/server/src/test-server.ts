@@ -68,7 +68,7 @@ const reviewer: Reviewer = {
   },
 };
 
-const dataDir = mkdtempSync(join(tmpdir(), "triolingo-journey-"));
+const dataDir = mkdtempSync(join(tmpdir(), "triolingo-test-server-"));
 const db = openDatabase(join(dataDir, "triolingo.db"));
 const analysisQueue = createAnalysisQueue(db, (sessionId) =>
   analyzeSession({ db, dataDir, transcriber, reviewer }, sessionId),
@@ -76,8 +76,8 @@ const analysisQueue = createAnalysisQueue(db, (sessionId) =>
 
 const app = createApp({
   config: {
-    anthropicApiKey: "journey-key",
-    deepgramApiKey: "journey-key",
+    anthropicApiKey: "test-key",
+    deepgramApiKey: "test-key",
     dataDir,
     port: 8787,
     webPort,

@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import type { LanguageCode } from "@triolingo/shared/languages";
+import { normalizePatternName } from "@triolingo/shared/patterns";
 import {
   type Period,
   type PeriodMistake,
@@ -20,10 +21,6 @@ import { useShowMore } from "./show-more";
 import { StatusBadge } from "./StatusBadge";
 
 const batchSize = 5;
-
-function normalized(text: string): string {
-  return text.toLowerCase().replace(/\s+/g, " ").trim();
-}
 
 export function MistakePatterns({
   patterns,
@@ -99,7 +96,9 @@ function MistakePattern({
         <span lang={explanationLanguage}>{title}</span> <StatusBadge status={status} />
       </h3>
       <p className="mt-1 text-sm text-muted">
-        {normalized(rule) === normalized(title) ? counts : `${rule} · ${counts}`}
+        {normalizePatternName(rule) === normalizePatternName(title)
+          ? counts
+          : `${rule} · ${counts}`}
       </p>
       <ul className="mt-3 space-y-3">
         {examples.map(({ sessionId, startedAt, quote, correction }, index) => (

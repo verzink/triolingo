@@ -95,6 +95,14 @@ test("feedback is written in the explanation language and the learner's words st
   expect(text).toContain("a short Japanese name");
 });
 
+test("natural rewrites keep what the learner meant and add nothing they didn't say", () => {
+  const betterPhrasing = instructions()
+    .split("\n")
+    .find((line) => line.includes("betterPhrasing:"));
+
+  expect(betterPhrasing).toContain("never add facts, answers or details they didn't say");
+});
+
 test("English is named only for the rule labels and the memory notes", () => {
   const text = instructions({ practiceLanguage: "es", explanationLanguage: "ja" });
 

@@ -45,7 +45,7 @@ function partnerLine({ system, messages }: ConversationRequest): string {
 function heardWords(line: string): Word[] {
   return line.split(" ").map((display, index) => {
     const startMs = firstWordStartMs + index * wordSpacingMs;
-    return { ...word(display, startMs, startMs + wordLengthMs), confidence: 0.99 };
+    return word(display, startMs, startMs + wordLengthMs);
   });
 }
 
@@ -90,7 +90,7 @@ const app = createApp({
   webDir: join(import.meta.dirname, "..", "..", "web", "dist"),
 });
 
-const server = Bun.serve({
+Bun.serve({
   hostname: "127.0.0.1",
   port: webPort,
   fetch: app.fetch,
@@ -98,13 +98,9 @@ const server = Bun.serve({
 });
 
 function shutDown(): void {
-  void server.stop(true);
   rmSync(dataDir, { recursive: true, force: true });
   process.exit(0);
 }
 
 process.on("SIGTERM", shutDown);
 process.on("SIGINT", shutDown);
-
-console.log(`Journey server listening on ${server.url.href}`);
-void analysisQueue.wake();

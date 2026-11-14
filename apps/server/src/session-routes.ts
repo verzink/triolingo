@@ -29,7 +29,11 @@ export function sessionRoutes(deps: AppDeps) {
   const replies = createReplies(deps);
 
   return new Hono<BunServerEnv>()
-    .post("/", (context) => context.json(createSession(deps.db), 201))
+    .post("/", (context) => {
+      const session = createSession(deps.db);
+      replies.preparePrompt(session.id);
+      return context.json(session, 201);
+    })
     .get(
       "/",
       validator("query", (query) => validate(sessionsQuerySchema, query)),

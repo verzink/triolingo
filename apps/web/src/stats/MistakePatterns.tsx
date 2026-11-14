@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import type { LanguageCode } from "@triolingo/shared/languages";
+import { normalizePatternName } from "@triolingo/shared/patterns";
 import {
   type Period,
   type PeriodMistake,
@@ -87,6 +88,7 @@ function MistakePattern({
   explanationLanguage: Settings["explanationLanguage"] | undefined;
 }) {
   const { title, rule, status, inPeriod, overall, examples } = mistake;
+  const counts = howOften(inPeriod, overall, period);
 
   return (
     <li>
@@ -94,7 +96,9 @@ function MistakePattern({
         <span lang={explanationLanguage}>{title}</span> <StatusBadge status={status} />
       </h3>
       <p className="mt-1 text-sm text-muted">
-        {rule} · {howOften(inPeriod, overall, period)}
+        {normalizePatternName(rule) === normalizePatternName(title)
+          ? counts
+          : `${rule} · ${counts}`}
       </p>
       <ul className="mt-3 space-y-3">
         {examples.map(({ sessionId, startedAt, quote, correction }, index) => (

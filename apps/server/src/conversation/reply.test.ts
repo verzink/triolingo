@@ -2,7 +2,7 @@ import { afterEach, expect, mock, spyOn, test } from "bun:test";
 import type { LanguageCode } from "@triolingo/shared/languages";
 import { type ReplyEvent, type ReplyRequest, replyEventSchema } from "@triolingo/shared/reply";
 import type { Review } from "@triolingo/shared/review";
-import { type Turn, sessionDetailSchema } from "@triolingo/shared/session";
+import { type Turn, sessionDetailSchema, sessionStartSchema } from "@triolingo/shared/session";
 import { type Settings, type SpeakingLevel, defaultSettings } from "@triolingo/shared/settings";
 import { encodeWav } from "@triolingo/shared/wav";
 import { eq } from "drizzle-orm";
@@ -704,6 +704,50 @@ test("the system prompt is built once per session", async () => {
     systemPrompt(settings, { memories: ["Fact 1"] }),
     systemPrompt(settings, { memories: ["Fact 2", "Fact 1"], voiceGender: "masculine" }),
   ]);
+});
+
+test("the partner's prompt starts loading as soon as the conversation starts", async () => {
+  const db = openDatabase(":memory:");
+  const settings: Settings = {
+    ...learnerFirst,
+    voices: { ...learnerFirst.voices, en: "aura-2-draco-en" },
+  };
+  writeSettings(db, settings);
+  const catalog = Promise.withResolvers<unknown>();
+  const fetchCatalog = mock(() => catalog.promise);
+  const { model, requests } = fakeModel(["Where did you go?"]);
+  const app = testApp({ db, conversation: model, voices: createVoiceCatalog(fetchCatalog) });
+
+  const started = await app.request("/api/sessions", { method: "POST", headers: localHeaders });
+  const { id } = sessionStartSchema.parse(await started.json());
+
+  expect(fetchCatalog).toHaveBeenCalledTimes(1);
+
+  const reply = await postReply(app, id, { learnerTurns: [hiking] });
+  catalog.resolve(fixture);
+  await replyEvents(reply);
+
+  expect(fetchCatalog).toHaveBeenCalledTimes(1);
+  expect(requests[0]?.system).toBe(systemPrompt(settings, { voiceGender: "masculine" }));
+});
+
+test("a prompt that can't be built when the conversation starts only fails its first reply", async () => {
+  const consoleError = spyOn(console, "error").mockImplementation(() => undefined);
+  const db = openDatabase(":memory:");
+  writeSettings(db, learnerFirst);
+  db.$client.exec("DROP TABLE memories");
+  const { model, requests } = fakeModel(["Where did you go?"]);
+  const app = testApp({ db, conversation: model });
+
+  const started = await app.request("/api/sessions", { method: "POST", headers: localHeaders });
+  const { id } = sessionStartSchema.parse(await started.json());
+  await Bun.sleep(0);
+  const events = await replyEvents(await postReply(app, id, { learnerTurns: [hiking] }));
+
+  expect(started.status).toBe(201);
+  expect(events).toEqual([{ type: "error", message: "The partner could not reply" }]);
+  expect(requests).toEqual([]);
+  expect(consoleError).toHaveBeenCalledTimes(1);
 });
 
 test("an interrupt mid-reply aborts the model and stores only the heard part", async () => {

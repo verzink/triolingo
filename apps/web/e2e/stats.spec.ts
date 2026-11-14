@@ -577,6 +577,19 @@ test("lists the mistake patterns of the last 30 days, recurring ones first", asy
   await expect(page).toHaveURL("/stats/sessions/00000000-0000-4000-8000-000000000013");
 });
 
+test("leaves out a rule that only repeats the pattern's title", async ({ page }) => {
+  const patterns = sampleStats.patterns.map((pattern) =>
+    pattern.id === 3 ? { ...pattern, rule: "comparatives  with -er" } : pattern,
+  );
+  await mockStats(page, { stats: { en: { ...sampleStats, patterns } } });
+  await openStats(page);
+  const comparatives = mistakes(page)
+    .getByRole("listitem")
+    .filter({ has: page.getByRole("heading", { name: "Comparatives with -er New" }) });
+
+  await expect(comparatives.getByText("Once in the last 30 days", { exact: true })).toBeVisible();
+});
+
 test("shows five patterns at a time and starts over for another period", async ({ page }) => {
   await mockStats(page, { stats: { en: sampleStats } });
   await openStats(page);

@@ -1,5 +1,5 @@
 import type { LanguageCode } from "@triolingo/shared/languages";
-import type { PatternNote } from "@triolingo/shared/patterns";
+import { type PatternNote, normalizePatternName } from "@triolingo/shared/patterns";
 import type { Review } from "@triolingo/shared/review";
 import { and, count, desc, eq, max, ne, notInArray } from "drizzle-orm";
 import type { Database, Transaction } from "../db/client";
@@ -11,10 +11,6 @@ const examplesPerHit = 3;
 
 const knownPatternLimit = 40;
 
-function normalize(text: string): string {
-  return text.toLowerCase().replace(/\s+/g, " ").trim();
-}
-
 function newPattern(language: LanguageCode, mistake: Mistake) {
   const { patternTitle, rule, category, explanation } = mistake;
   return { language, title: patternTitle.trim() || rule, rule, category, explanation };
@@ -23,7 +19,7 @@ function newPattern(language: LanguageCode, mistake: Mistake) {
 function patternFinder(tx: Transaction, language: LanguageCode, known: PatternNote[]) {
   const idsByName = new Map<string, number>();
   const remember = ({ id, title, rule }: PatternNote) => {
-    for (const name of [normalize(title), normalize(rule)]) {
+    for (const name of [normalizePatternName(title), normalizePatternName(rule)]) {
       if (name !== "") {
         idsByName.set(name, id);
       }
@@ -34,7 +30,9 @@ function patternFinder(tx: Transaction, language: LanguageCode, known: PatternNo
   }
   return (mistake: Mistake): number => {
     const pattern = newPattern(language, mistake);
-    const match = idsByName.get(normalize(pattern.title)) ?? idsByName.get(normalize(pattern.rule));
+    const match =
+      idsByName.get(normalizePatternName(pattern.title)) ??
+      idsByName.get(normalizePatternName(pattern.rule));
     if (match !== undefined) {
       return match;
     }

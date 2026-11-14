@@ -8,7 +8,7 @@
   ],
   "scripts": {
     "typecheck": "tsc -p tsconfig.json && tsc -p packages/shared && tsc -p packages/pronunciation && tsc -p apps/server && tsc -p apps/web/tsconfig.app.json && tsc -p apps/web/tsconfig.worklet.json && tsc -p apps/web/tsconfig.worker.json && tsc -p apps/web/tsconfig.node.json",
-    "check": "bun run typecheck && oxlint --deny-warnings && oxfmt --check && bun scripts/check-comments.ts && bun test ./packages ./apps/server && bun run --filter @triolingo/web test",
+    "check": "bun run typecheck && oxlint --deny-warnings && oxfmt --check && bun scripts/check-comments.ts && bun test ./packages ./apps/server ./scripts && bun run --filter @triolingo/web test",
     "format": "oxfmt",
     "dev": "bun run --parallel --filter '*' dev",
     "build": "bun run --filter @triolingo/web build",

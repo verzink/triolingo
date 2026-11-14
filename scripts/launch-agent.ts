@@ -64,26 +64,31 @@ if (import.meta.main) {
   const service = `${domain}/${label}`;
   const command = process.argv[2];
 
-  if (command === "install") {
-    const bun = Bun.which("bun");
-    if (bun === null) {
-      throw new Error("Couldn't find bun on the PATH");
+  try {
+    if (command === "install") {
+      const bun = Bun.which("bun");
+      if (bun === null) {
+        throw new Error("Couldn't find bun on the PATH");
+      }
+      await $`bun run build`.cwd(repo);
+      mkdirSync(dirname(logFile), { recursive: true });
+      mkdirSync(dirname(plistFile), { recursive: true });
+      writeFileSync(plistFile, launchAgentPlist({ bun, repo, logFile }));
+      await $`launchctl bootout ${service}`.nothrow().quiet();
+      await $`launchctl bootstrap ${domain} ${plistFile}`;
+      console.log(
+        `triolingo starts at http://localhost:8787 now and whenever you log in. If the page doesn't open, see ${logFile}`,
+      );
+    } else if (command === "uninstall") {
+      await $`launchctl bootout ${service}`.nothrow().quiet();
+      rmSync(plistFile, { force: true });
+      console.log("triolingo has stopped and no longer starts when you log in.");
+    } else {
+      console.error("Usage: bun scripts/launch-agent.ts install|uninstall");
+      process.exitCode = 1;
     }
-    await $`bun run build`.cwd(repo);
-    mkdirSync(dirname(logFile), { recursive: true });
-    mkdirSync(dirname(plistFile), { recursive: true });
-    writeFileSync(plistFile, launchAgentPlist({ bun, repo, logFile }));
-    await $`launchctl bootout ${service}`.nothrow().quiet();
-    await $`launchctl bootstrap ${domain} ${plistFile}`;
-    console.log(
-      `triolingo starts at http://localhost:8787 now and whenever you log in. If the page doesn't open, see ${logFile}`,
-    );
-  } else if (command === "uninstall") {
-    await $`launchctl bootout ${service}`.nothrow().quiet();
-    rmSync(plistFile, { force: true });
-    console.log("triolingo has stopped and no longer starts when you log in.");
-  } else {
-    console.error("Usage: bun scripts/launch-agent.ts install|uninstall");
+  } catch (error) {
+    console.error(error instanceof Error ? error.message : error);
     process.exitCode = 1;
   }
 }

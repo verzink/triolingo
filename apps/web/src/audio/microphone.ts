@@ -12,9 +12,11 @@ type ChunkListener = (chunk: Int16Array<ArrayBuffer>) => void;
 export async function openMicrophone({
   deviceId,
   onChunk,
+  onEnded,
 }: {
   deviceId: string | null;
   onChunk: ChunkListener;
+  onEnded: () => void;
 }): Promise<Microphone> {
   const stream = await navigator.mediaDevices.getUserMedia({
     audio: {
@@ -25,6 +27,9 @@ export async function openMicrophone({
       channelCount: 1,
     },
   });
+  for (const track of stream.getTracks()) {
+    track.addEventListener("ended", onEnded);
+  }
   const context = new AudioContext({ sampleRate: recordingSampleRate });
   const stop = async () => {
     for (const track of stream.getTracks()) {

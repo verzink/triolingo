@@ -101,7 +101,7 @@ export function createListener(devices: {
 
     flux = connect(0);
     devices
-      .openMicrophone({ deviceId: input.microphoneId, onChunk: record })
+      .openMicrophone({ deviceId: input.microphoneId, onChunk: record, onEnded: microphoneFailed })
       .then(microphoneOpened, microphoneFailed);
     receive(() => {
       if (!released) {

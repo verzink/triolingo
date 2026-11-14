@@ -3,6 +3,21 @@ import { sampleReport } from "../src/report/test-report";
 import { mockBackend } from "./backend";
 
 const opening = "Hi, I'm Alex. What would you like to talk about?";
+const microphoneFailed =
+  "Couldn't use the microphone. Check that it's connected and that your browser is allowed to use it, then try again.";
+const unplugMicrophonesOnCue = `{
+  const { mediaDevices } = navigator;
+  const getUserMedia = mediaDevices.getUserMedia.bind(mediaDevices);
+  mediaDevices.getUserMedia = async (constraints) => {
+    const stream = await getUserMedia(constraints);
+    window.addEventListener("unplug", () => {
+      for (const track of stream.getTracks()) {
+        track.dispatchEvent(new Event("ended"));
+      }
+    });
+    return stream;
+  };
+}`;
 
 async function startTalking(page: Page) {
   await page.goto("/");
@@ -116,11 +131,21 @@ test("blames the missing saved microphone, not the learner's silence", async ({ 
 
   await page.getByRole("button", { name: "Start" }).click();
 
-  await expect(page.getByRole("alert")).toHaveText(
-    "Couldn't use the microphone. Check that it's connected and that your browser is allowed to use it, then try again.",
-  );
+  await expect(page.getByRole("alert")).toHaveText(microphoneFailed);
   await expect(page.getByRole("status")).toHaveText("Nothing to save");
   await expect(page.getByText("You didn't say anything this time.")).toBeHidden();
+});
+
+test("saves the conversation and says why when the microphone goes away", async ({ page }) => {
+  await page.addInitScript(unplugMicrophonesOnCue);
+  const backend = await mockBackend(page);
+  await startTalking(page);
+
+  await page.evaluate(() => window.dispatchEvent(new Event("unplug")));
+
+  await expect(page.getByRole("alert")).toHaveText(microphoneFailed);
+  await expect(page.getByRole("status")).toHaveText("Conversation saved");
+  expect(backend.uploads).toHaveLength(1);
 });
 
 test("explains a failed start and offers to start again", async ({ page }) => {

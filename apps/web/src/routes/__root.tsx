@@ -5,7 +5,7 @@ import { useEffect } from "react";
 import { settingsQuery } from "../api/queries";
 import { Conversation } from "../conversation/context";
 import { conversationStatus } from "../conversation/machine";
-import { useDocumentSettings } from "../document-settings";
+import { startingTheme, useDocumentSettings } from "../document-settings";
 import { useBackgroundChecks } from "../pronunciation/background-checks";
 
 export const Route = createRootRoute({
@@ -36,7 +36,7 @@ function RootLayout() {
 
   return (
     <div className="mx-auto flex max-w-3xl flex-col gap-12 px-6 py-8">
-      <ThemeColor theme={settings?.theme} />
+      <ThemeColor theme={settings?.theme ?? startingTheme} />
       <Header busy={busy} />
       <main>
         <Outlet />

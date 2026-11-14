@@ -1,25 +1,62 @@
-import { renderHook } from "@testing-library/react";
-import { expect, test } from "vitest";
+import { cleanup, renderHook } from "@testing-library/react";
+import { afterEach, expect, test } from "vitest";
 import { useDocumentSettings } from "./document-settings";
 
+const html = document.documentElement;
+
+afterEach(() => {
+  cleanup();
+  localStorage.clear();
+  html.removeAttribute("data-theme");
+  html.removeAttribute("data-motion");
+});
+
 function htmlAttributes() {
-  const html = document.documentElement;
   return { theme: html.getAttribute("data-theme"), motion: html.getAttribute("data-motion") };
 }
 
-test("applies the theme and reduced motion to the html element once the settings load", () => {
-  const { rerender, unmount } = renderHook(useDocumentSettings);
-  expect(htmlAttributes()).toEqual({ theme: null, motion: null });
+function remembered() {
+  return {
+    theme: localStorage.getItem("triolingo-theme"),
+    motion: localStorage.getItem("triolingo-motion"),
+  };
+}
 
-  rerender({ theme: "dark", reduceMotion: true });
+function startAfterAVisitWithDarkAndReducedMotion() {
+  localStorage.setItem("triolingo-theme", "dark");
+  localStorage.setItem("triolingo-motion", "reduce");
+  html.setAttribute("data-theme", "dark");
+  html.setAttribute("data-motion", "reduce");
+}
+
+test("keeps the theme and motion the page started with while the settings load", () => {
+  startAfterAVisitWithDarkAndReducedMotion();
+
+  renderHook(() => useDocumentSettings(undefined));
+
   expect(htmlAttributes()).toEqual({ theme: "dark", motion: "reduce" });
+  expect(remembered()).toEqual({ theme: "dark", motion: "reduce" });
+});
 
-  rerender({ theme: "system", reduceMotion: false });
-  expect(htmlAttributes()).toEqual({ theme: null, motion: null });
+test("applies and remembers the saved theme and reduced motion once the settings load", () => {
+  const { rerender } = renderHook(useDocumentSettings, {
+    initialProps: { theme: "dark", reduceMotion: true },
+  });
+
+  expect(htmlAttributes()).toEqual({ theme: "dark", motion: "reduce" });
+  expect(remembered()).toEqual({ theme: "dark", motion: "reduce" });
 
   rerender({ theme: "light", reduceMotion: true });
-  expect(htmlAttributes()).toEqual({ theme: "light", motion: "reduce" });
 
-  unmount();
+  expect(htmlAttributes()).toEqual({ theme: "light", motion: "reduce" });
+  expect(remembered()).toEqual({ theme: "light", motion: "reduce" });
+});
+
+test("forgets the theme and motion once the settings follow the system again", () => {
+  startAfterAVisitWithDarkAndReducedMotion();
+
+  renderHook(() => useDocumentSettings({ theme: "system", reduceMotion: false }));
+
   expect(htmlAttributes()).toEqual({ theme: null, motion: null });
+  expect(remembered()).toEqual({ theme: null, motion: null });
 });

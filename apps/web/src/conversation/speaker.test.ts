@@ -17,10 +17,6 @@ const clear = { type: "CLEAR" } as const;
 const metadata: AuraMessage = { type: "Metadata" };
 const flushed: AuraMessage = { type: "Flushed" };
 const cleared: AuraMessage = { type: "Cleared" };
-const warning: AuraMessage = {
-  type: "Warning",
-  description: "Too many Flush messages, so this one was ignored.",
-};
 const sentFlush = '{"type":"Flush"}';
 const sentClear = '{"type":"Clear"}';
 const reply = "¡Claro que sí! Me encanta la idea. ¿Vamos mañana?";
@@ -277,7 +273,6 @@ test("after CLEAR the old audio and Flushed are dropped until Cleared and the ne
   speaker.send(clear);
   speaker.send(speak("Vale."));
   speaker.send(speakEnd);
-  speaker.say(warning);
   speaker.audio(200);
   speaker.say(flushed, cleared);
   speaker.audio(600);

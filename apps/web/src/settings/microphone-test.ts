@@ -40,7 +40,10 @@ export function useMicrophoneTest(
       }
     };
     if (on) {
-      openMicrophone({ deviceId: microphoneId, onChunk: ignoreChunk }).then(follow, fail);
+      openMicrophone({ deviceId: microphoneId, onChunk: ignoreChunk, onEnded: fail }).then(
+        follow,
+        fail,
+      );
     }
     return () => run.abort();
   }, [on, microphoneId]);

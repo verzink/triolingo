@@ -54,6 +54,7 @@ test("opens the chosen microphone, follows its level and stops it when turned of
   expect(microphones.open).toHaveBeenCalledExactlyOnceWith({
     deviceId: "usb-mic",
     onChunk: expect.any(Function),
+    onEnded: expect.any(Function),
   });
   const microphone = await opening.open(0.42);
   expect(onOpen).toHaveBeenCalledOnce();
@@ -82,6 +83,7 @@ test("stops the old microphone and opens the new one when another is chosen", as
   expect(microphones.open).toHaveBeenLastCalledWith({
     deviceId: "headset",
     onChunk: expect.any(Function),
+    onEnded: expect.any(Function),
   });
   expect(result.current).toMatchObject({ state: "on", level: 0 });
 });
@@ -132,6 +134,18 @@ test("reports a microphone that can't be opened until another one is chosen", as
   expect(result.current.state).toBe("off");
 });
 
+test("reports a microphone that stops while it is being tested", async () => {
+  const opening = nextOpening();
+  const { result, toggle } = renderMicrophoneTest("usb-mic");
+  toggle();
+  const microphone = await opening.open(0.42);
+
+  act(() => microphones.open.mock.lastCall?.[0].onEnded());
+
+  expect(result.current).toMatchObject({ state: "failed", level: 0 });
+  expect(microphone.stop).toHaveBeenCalledOnce();
+});
+
 test("tries the microphone again when toggled after a failure", async () => {
   const opening = nextOpening();
   nextOpening();
@@ -146,5 +160,6 @@ test("tries the microphone again when toggled after a failure", async () => {
   expect(microphones.open).toHaveBeenLastCalledWith({
     deviceId: "unplugged",
     onChunk: expect.any(Function),
+    onEnded: expect.any(Function),
   });
 });

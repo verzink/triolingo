@@ -846,7 +846,10 @@ test("shows the chosen period, the chart dots and the calendar shades in forced 
     "background-color",
     unchecked,
   );
-  await expect(firstDot).not.toHaveCSS("background-color", unchecked);
+  await expect(firstDot).not.toHaveCSS(
+    "background-color",
+    await page.locator("body").evaluate((body) => getComputedStyle(body).backgroundColor),
+  );
   await expect
     .poll(() =>
       swatches.evaluateAll(

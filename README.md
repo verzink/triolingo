@@ -235,7 +235,9 @@ This runs the Playwright tests in Chrome, in two projects:
   for the paid services, and walks one conversation from the first word to the report and Stats. It
   also checks that Chrome can install the app.
 
-Playwright starts both servers on every run, so ports 4173 and 4174 must be free.
+Playwright starts both servers on every run, so ports 4173 and 4174 must be free. The build
+replaces `apps/web/dist`, which is also what `bun start` and the launch agent serve, so a triolingo
+tab that's open during a run may need a reload afterwards.
 `bunx playwright test --project="full stack"` in `apps/web` runs only the second project, and
 `bunx playwright test journey` runs only the conversation journey.
 

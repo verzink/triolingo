@@ -3,6 +3,21 @@ import { sampleReport } from "../src/report/test-report";
 import { mockBackend } from "./backend";
 
 const opening = "Hi, I'm Alex. What would you like to talk about?";
+const microphoneFailed =
+  "Couldn't use the microphone. Check that it's connected and that your browser is allowed to use it, then try again.";
+const unplugMicrophonesOnCue = `{
+  const { mediaDevices } = navigator;
+  const getUserMedia = mediaDevices.getUserMedia.bind(mediaDevices);
+  mediaDevices.getUserMedia = async (constraints) => {
+    const stream = await getUserMedia(constraints);
+    window.addEventListener("unplug", () => {
+      for (const track of stream.getTracks()) {
+        track.dispatchEvent(new Event("ended"));
+      }
+    });
+    return stream;
+  };
+}`;
 
 async function startTalking(page: Page) {
   await page.goto("/");
@@ -116,11 +131,21 @@ test("blames the missing saved microphone, not the learner's silence", async ({ 
 
   await page.getByRole("button", { name: "Start" }).click();
 
-  await expect(page.getByRole("alert")).toHaveText(
-    "Couldn't use the microphone. Allow access to it in the browser and try again.",
-  );
+  await expect(page.getByRole("alert")).toHaveText(microphoneFailed);
   await expect(page.getByRole("status")).toHaveText("Nothing to save");
   await expect(page.getByText("You didn't say anything this time.")).toBeHidden();
+});
+
+test("saves the conversation and says why when the microphone goes away", async ({ page }) => {
+  await page.addInitScript(unplugMicrophonesOnCue);
+  const backend = await mockBackend(page);
+  await startTalking(page);
+
+  await page.evaluate(() => window.dispatchEvent(new Event("unplug")));
+
+  await expect(page.getByRole("alert")).toHaveText(microphoneFailed);
+  await expect(page.getByRole("status")).toHaveText("Conversation saved");
+  expect(backend.uploads).toHaveLength(1);
 });
 
 test("explains a failed start and offers to start again", async ({ page }) => {
@@ -162,6 +187,21 @@ test("treats a double click on the main button as a single press", async ({ page
   await page.getByRole("button", { name: "End" }).dblclick({ delay: 100 });
   await expect(page.getByRole("status")).toHaveText("Conversation saved");
   expect(backend.uploads).toHaveLength(1);
+});
+
+test("presses the main button once while Enter is held down", async ({ page }) => {
+  const backend = await mockBackend(page, { replies: ["Nice to meet you. What do you design?"] });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Start" }).focus();
+
+  await page.keyboard.down("Enter");
+  await expect(page.getByRole("status")).toHaveText("Listening");
+  await page.keyboard.down("Enter");
+  await page.keyboard.up("Enter");
+  backend.learnerSays("I work as a designer.");
+
+  await expect(page.getByRole("status")).toHaveText("Speaking");
+  expect(backend.uploads).toEqual([]);
 });
 
 test("draws an edge around the Start button in forced colours", async ({ page }) => {
@@ -245,6 +285,21 @@ test("starts with the subtitles hidden when the settings turn them off", async (
 
   await page.getByRole("button", { name: "Subtitles" }).click();
   await expect(subtitle(page, "Alex")).toContainText(opening);
+});
+
+test("marks the subtitles with the language of the conversation", async ({ page }) => {
+  const backend = await mockBackend(page, {
+    practiceLanguage: "es",
+    firstSpeaker: "partner",
+    replies: ["¡Hola! ¿De qué quieres hablar hoy?"],
+  });
+  await startTalking(page);
+  await expect(page.getByText("¿De qué quieres hablar hoy?")).toHaveAttribute("lang", "es");
+
+  backend.learnerSays("Quiero hablar de mi viaje.");
+
+  await expect(page.getByText("Quiero hablar de mi viaje.")).toHaveAttribute("lang", "es");
+  await expect(page.getByText("You", { exact: true })).not.toHaveAttribute("lang");
 });
 
 test("waits for the learner while Space is held and answers once it is released", async ({

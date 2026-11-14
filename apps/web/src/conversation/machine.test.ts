@@ -293,6 +293,21 @@ test("a failed upload can be retried with the same recording", async () => {
   expect(uploaded[1]).toBe(recording);
 });
 
+test("START after a failed upload changes nothing, so the recording waits for a retry", async () => {
+  const { actor, status, context, doneSaving } = await startTalking({
+    endSession: fromPromise(() => Promise.reject(new Error("Network error"))),
+  });
+  actor.send({ type: "END" });
+  actor.send({ type: "RECORDING", recording });
+  await doneSaving();
+  expect(status()).toBe("saveFailed");
+
+  actor.send({ type: "START", microphoneId: null });
+
+  expect(status()).toBe("saveFailed");
+  expect(context().recording).toBe(recording);
+});
+
 test("a session that can't be created goes back to idle with a notice", async () => {
   const { actor, listener, status, context } = start({
     createSession: fromPromise(() => Promise.reject(new Error("Network error"))),

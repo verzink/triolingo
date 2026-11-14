@@ -35,7 +35,8 @@ const talkStatuses: ReadonlySet<ConversationStatus> = new Set([
 
 const notices: Record<Notice, string> = {
   startFailed: "Couldn't start the conversation. Check that the server is running and try again.",
-  microphoneFailed: "Couldn't use the microphone. Allow access to it in the browser and try again.",
+  microphoneFailed:
+    "Couldn't use the microphone. Check that it's connected and that your browser is allowed to use it, then try again.",
   listenerFailed: "The connection to speech recognition failed, so the conversation stopped.",
   speakerFailed: "The connection to your partner's voice failed, so the conversation stopped.",
   replyFailed: "Your partner couldn't answer that time. Try saying it again.",

@@ -29,6 +29,7 @@ type BackendOptions = {
   startFails?: boolean;
   kept?: boolean;
   uploadFailsOnce?: boolean;
+  practiceLanguage?: LanguageCode;
   firstSpeaker?: SessionStart["firstSpeaker"];
   settings?: Partial<Settings>;
   replies?: string[];
@@ -40,12 +41,11 @@ type BackendOptions = {
 
 const session = {
   id: sampleReport.sessionId,
-  practiceLanguage: "en",
   flux: { model: "flux-general-en", languageHint: null, eotThreshold: 0.8, eotTimeoutMs: 7000 },
   tts: { voice: "aura-2-thalia-en", speed: 1 },
   sessionMinutes: 10,
   partnerName: "Alex",
-} satisfies Omit<SessionStart, "firstSpeaker">;
+} satisfies Omit<SessionStart, "practiceLanguage" | "firstSpeaker">;
 
 const auraCommandSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("Speak"), text: z.string() }),
@@ -173,6 +173,7 @@ export async function mockBackend(
     startFails = false,
     kept = true,
     uploadFailsOnce = false,
+    practiceLanguage = "en",
     firstSpeaker = "learner",
     settings,
     replies = [],
@@ -202,7 +203,10 @@ export async function mockBackend(
   await page.route("**/api/sessions", (route) =>
     startFails
       ? route.abort()
-      : route.fulfill({ status: 201, json: { ...session, firstSpeaker } satisfies SessionStart }),
+      : route.fulfill({
+          status: 201,
+          json: { ...session, practiceLanguage, firstSpeaker } satisfies SessionStart,
+        }),
   );
   await page.route("**/api/sessions/*/reply", (route) => {
     replyRequests.push(replyRequestSchema.parse(route.request().postDataJSON()));

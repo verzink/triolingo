@@ -43,9 +43,11 @@ function fakeMicrophone() {
   const settled = () => Promise.allSettled([opening.promise]);
   const stop = vi.fn(async () => {});
   let onChunk: ((chunk: Int16Array<ArrayBuffer>) => void) | undefined;
+  let onEnded: (() => void) | undefined;
   return {
     openMicrophone: vi.fn<typeof openMicrophone>((options) => {
       onChunk = options.onChunk;
+      onEnded = options.onEnded;
       return opening.promise;
     }),
     stop,
@@ -62,6 +64,7 @@ function fakeMicrophone() {
       onChunk?.(chunk);
       return chunk;
     },
+    end: () => onEnded?.(),
   };
 }
 
@@ -98,6 +101,7 @@ test("LISTENER_READY waits for Flux to connect after the microphone opens", asyn
   expect(listener.microphone.openMicrophone).toHaveBeenCalledWith({
     deviceId: "usb-mic",
     onChunk: expect.any(Function),
+    onEnded: expect.any(Function),
   });
 
   await listener.microphone.open();
@@ -214,7 +218,7 @@ test("a socket that drops after Connected is replaced by one whose times start a
   const listener = await startTalking();
   const dropped = listener.flux();
   const before = listener.microphone.capture(16000);
-  listener.say(update("Me gustaría"), { type: "Error", description: "Internal server error." });
+  listener.say(update("Me gustaría"));
 
   dropped.simulateClose(1011, "Internal server error.");
   const replacement = listener.flux();
@@ -291,6 +295,21 @@ test("a microphone that fails to open closes Flux and still answers with an empt
   expect(listener.sentBack).toEqual([
     { type: "LISTENER_FAILED", reason: "microphone" },
     recording(0),
+  ]);
+});
+
+test("a microphone that stops mid-conversation closes Flux and answers with what it recorded", async () => {
+  const listener = await startTalking();
+  listener.microphone.capture(1600);
+
+  listener.microphone.end();
+  expect(listener.flux().closeCode).toBe(1000);
+
+  listener.send(stopRecording);
+  expect(listener.sentBack).toEqual([
+    ready,
+    { type: "LISTENER_FAILED", reason: "microphone" },
+    recording(1600),
   ]);
 });
 

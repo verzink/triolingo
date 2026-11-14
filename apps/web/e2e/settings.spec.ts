@@ -390,7 +390,7 @@ test("shows which switches are on and the microphone level in forced colours", a
 
   await expect(meter.locator(":scope > div > div")).not.toHaveCSS(
     "background-color",
-    await backgroundOf(meter.locator(":scope > div")),
+    await backgroundOf(page.locator("body")),
   );
 });
 

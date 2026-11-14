@@ -7,7 +7,6 @@ const auraMessageSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("Metadata") }),
   z.object({ type: z.literal("Flushed") }),
   z.object({ type: z.literal("Cleared") }),
-  z.object({ type: z.literal("Warning"), description: z.string() }),
 ]);
 
 export type AuraMessage = z.infer<typeof auraMessageSchema>;

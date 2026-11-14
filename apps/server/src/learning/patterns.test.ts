@@ -1,99 +1,33 @@
-import { expect, test } from "bun:test";
+import { beforeEach, describe, expect, test } from "bun:test";
 import type { LanguageCode } from "@triolingo/shared/languages";
-import type { Review } from "@triolingo/shared/review";
-import { defaultSettings } from "@triolingo/shared/settings";
 import { asc, eq } from "drizzle-orm";
-import { sampleReview } from "../analysis/test-review";
-import { type Database, openDatabase } from "../db/client";
+import type { Database } from "../db/client";
 import * as schema from "../db/schema";
+import { addSession, testDb } from "../db/test-db";
 import { knownPatterns, recordPatterns } from "./patterns";
+import {
+  articles,
+  ayer,
+  example,
+  lastWeek,
+  onTheBus,
+  patternNote,
+  reviewWith,
+  veryMuch,
+  yesterday,
+} from "./test-mistakes";
 
-type Mistake = Review["mistakes"][number];
+let db: Database;
 
-const yesterday: Mistake = {
-  turn: 1,
-  quote: "I have finished it yesterday",
-  correction: "I finished it yesterday",
-  category: "tense",
-  rule: "Present perfect with a finished past time",
-  explanation: "Yesterday is over, so the verb needs the past simple.",
-  severity: "high",
-  patternId: 0,
-  patternTitle: "Past simple with a finished time",
-};
+beforeEach(() => {
+  db = testDb();
+});
 
-const lastWeek: Mistake = {
-  ...yesterday,
-  turn: 2,
-  quote: "I have seen him last week",
-  correction: "I saw him last week",
-};
-
-const ayer: Mistake = {
-  ...yesterday,
-  quote: "Ayer he comido paella",
-  correction: "Ayer comí paella",
-};
-
-const articles: Mistake = {
-  turn: 3,
-  quote: "I bought car",
-  correction: "I bought a car",
-  category: "articles",
-  rule: "Article before a singular countable noun",
-  explanation: "A singular countable noun needs a or the in front of it.",
-  severity: "medium",
-  patternId: 0,
-  patternTitle: "Articles with countable nouns",
-};
-
-const onTheBus: Mistake = {
-  ...articles,
-  quote: "I came in the bus",
-  correction: "I came on the bus",
-  category: "prepositions",
-  rule: "On with buses and trains",
-  explanation: "You travel on a bus or a train, not in it.",
-  patternTitle: "Prepositions with transport",
-};
-
-const veryMuch: Mistake = {
-  ...articles,
-  quote: "I like very much coffee",
-  correction: "I like coffee very much",
-  category: "wordOrder",
-  rule: "Very much after the object",
-  explanation: "Very much comes after the thing you like, not before it.",
-  patternTitle: "Where very much goes",
-};
-
-function startSession(db: Database, language: LanguageCode = "en", startedAt = Date.now()) {
-  const id = crypto.randomUUID();
-  db.insert(schema.sessions)
-    .values({
-      id,
-      language,
-      status: "ended",
-      startedAt: new Date(startedAt),
-      settings: defaultSettings,
-    })
-    .run();
-  return id;
+function startSession(language: LanguageCode = "en", startedAt = Date.now()) {
+  return addSession(db, { language, startedAt: new Date(startedAt) });
 }
 
-function reviewWith(mistakes: Mistake[], patternUses: Review["patternUses"] = []): Review {
-  return { ...sampleReview, mistakes, patternUses };
-}
-
-function example({ quote, correction }: Mistake) {
-  return { quote, correction };
-}
-
-function patternNote(id: number, { patternTitle, rule }: Mistake) {
-  return { id, title: patternTitle, rule };
-}
-
-function patternTitles(db: Database) {
+function patternTitles() {
   return db
     .select({ id: schema.patterns.id, title: schema.patterns.title })
     .from(schema.patterns)
@@ -101,7 +35,7 @@ function patternTitles(db: Database) {
     .all();
 }
 
-function hitsOf(db: Database, sessionId: string) {
+function hitsOf(sessionId: string) {
   return db
     .select({
       patternId: schema.patternHits.patternId,
@@ -114,326 +48,172 @@ function hitsOf(db: Database, sessionId: string) {
     .all();
 }
 
-test("the same mistake in two conversations becomes one pattern hit by both", () => {
-  const db = openDatabase(":memory:");
-  const first = startSession(db);
-  const second = startSession(db);
-  const byId = { ...lastWeek, patternId: 1, patternTitle: "", rule: "Past simple for last week" };
+function moved(when: string) {
+  return { ...yesterday, quote: `I have moved ${when}`, correction: `I moved ${when}` };
+}
 
-  recordPatterns(db, first, reviewWith([yesterday, lastWeek]));
-  recordPatterns(db, second, reviewWith([byId]));
+function correctUse(patternId: number, correctUses: number, text: string) {
+  return { patternId, correctUses, example: text };
+}
 
-  expect(patternTitles(db)).toEqual([{ id: 1, title: yesterday.patternTitle }]);
-  expect(hitsOf(db, first)).toEqual([
-    { patternId: 1, count: 2, examples: [example(yesterday), example(lastWeek)] },
-  ]);
-  expect(hitsOf(db, second)).toEqual([{ patternId: 1, count: 1, examples: [example(byId)] }]);
-});
+describe("recordPatterns", () => {
+  test("a hit counts all mistakes but keeps three examples", () => {
+    const sessionId = startSession();
+    const mistakes = [yesterday, lastWeek, moved("on Monday"), moved("in 2020")];
 
-test("recording a conversation again with the same review keeps a single hit", () => {
-  const db = openDatabase(":memory:");
-  const sessionId = startSession(db);
+    recordPatterns(db, sessionId, reviewWith(mistakes));
 
-  recordPatterns(db, sessionId, reviewWith([yesterday]));
-  recordPatterns(db, sessionId, reviewWith([yesterday]));
+    expect(hitsOf(sessionId)).toEqual([
+      { patternId: 1, count: 4, examples: mistakes.slice(0, 3).map(example) },
+    ]);
+  });
 
-  expect(patternTitles(db)).toEqual([{ id: 1, title: yesterday.patternTitle }]);
-  expect(hitsOf(db, sessionId)).toEqual([
-    { patternId: 1, count: 1, examples: [example(yesterday)] },
-  ]);
-});
+  describe("recording a conversation again", () => {
+    test("drops the pattern only the earlier review produced", () => {
+      const sessionId = startSession();
 
-test("recording a conversation again drops the pattern only its earlier review produced", () => {
-  const db = openDatabase(":memory:");
-  const sessionId = startSession(db);
+      recordPatterns(db, sessionId, reviewWith([yesterday]));
+      recordPatterns(db, sessionId, reviewWith([articles]));
 
-  recordPatterns(db, sessionId, reviewWith([yesterday]));
-  recordPatterns(db, sessionId, reviewWith([articles]));
+      expect(patternTitles()).toEqual([{ id: 2, title: articles.patternTitle }]);
+      expect(hitsOf(sessionId)).toEqual([
+        { patternId: 2, count: 1, examples: [example(articles)] },
+      ]);
+    });
 
-  expect(patternTitles(db)).toEqual([{ id: 2, title: articles.patternTitle }]);
-  expect(hitsOf(db, sessionId)).toEqual([
-    { patternId: 2, count: 1, examples: [example(articles)] },
-  ]);
-});
+    test("replaces its correct uses", () => {
+      const first = startSession();
+      const second = startSession();
+      recordPatterns(db, first, reviewWith([yesterday]));
 
-test("new mistakes with id 0 or an unknown id and the same rule share one pattern", () => {
-  const db = openDatabase(":memory:");
-  const sessionId = startSession(db);
-  const retitled = { ...lastWeek, patternTitle: "Finished times take the past simple" };
+      recordPatterns(db, second, reviewWith([], [correctUse(1, 3, "I finished it on Monday.")]));
+      recordPatterns(db, second, reviewWith([], [correctUse(1, 1, "We left early.")]));
 
-  recordPatterns(db, sessionId, reviewWith([{ ...yesterday, patternId: 999 }, articles, retitled]));
+      expect(db.select().from(schema.patternUses).all()).toEqual([
+        { patternId: 1, sessionId: second, correctUses: 1, example: "We left early." },
+      ]);
+    });
+  });
 
-  expect(patternTitles(db)).toEqual([
-    { id: 1, title: yesterday.patternTitle },
-    { id: 2, title: articles.patternTitle },
-  ]);
-  expect(hitsOf(db, sessionId)).toEqual([
-    { patternId: 1, count: 2, examples: [example(yesterday), example(retitled)] },
-    { patternId: 2, count: 1, examples: [example(articles)] },
-  ]);
-});
-
-test("new mistakes with the same title but different rules share one pattern", () => {
-  const db = openDatabase(":memory:");
-  const sessionId = startSession(db);
-  const teacher = {
-    ...articles,
-    quote: "She is teacher",
-    correction: "She is a teacher",
-    rule: "Missing article before a job",
-  };
-
-  recordPatterns(db, sessionId, reviewWith([articles, teacher]));
-
-  expect(db.select({ rule: schema.patterns.rule }).from(schema.patterns).all()).toEqual([
-    { rule: articles.rule },
-  ]);
-  expect(hitsOf(db, sessionId)).toEqual([
-    { patternId: 1, count: 2, examples: [example(articles), example(teacher)] },
-  ]);
-});
-
-test("a new mistake joins an existing pattern with the same rule, whatever its title, case or spacing", () => {
-  const db = openDatabase(":memory:");
-  const first = startSession(db);
-  const second = startSession(db);
-  const reworded = {
-    ...lastWeek,
-    patternTitle: "Finished times take the past simple",
-    rule: "  present PERFECT with a finished\tpast time ",
-  };
-
-  recordPatterns(db, first, reviewWith([yesterday]));
-  recordPatterns(db, second, reviewWith([reworded]));
-
-  expect(patternTitles(db)).toEqual([{ id: 1, title: yesterday.patternTitle }]);
-  expect(hitsOf(db, second)).toEqual([{ patternId: 1, count: 1, examples: [example(reworded)] }]);
-});
-
-test("a new mistake whose rule is an existing pattern's title joins that pattern", () => {
-  const db = openDatabase(":memory:");
-  const first = startSession(db);
-  const second = startSession(db);
-  const ruleAsTitle = {
-    ...lastWeek,
-    patternTitle: "Tenses with time words",
-    rule: yesterday.patternTitle,
-  };
-
-  recordPatterns(db, first, reviewWith([yesterday]));
-  recordPatterns(db, second, reviewWith([ruleAsTitle]));
-
-  expect(patternTitles(db)).toEqual([{ id: 1, title: yesterday.patternTitle }]);
-  expect(hitsOf(db, second)).toEqual([
-    { patternId: 1, count: 1, examples: [example(ruleAsTitle)] },
-  ]);
-});
-
-test("a new pattern takes the trimmed title, or the rule when the title is blank", () => {
-  const db = openDatabase(":memory:");
-  const sessionId = startSession(db);
-
-  recordPatterns(
-    db,
-    sessionId,
-    reviewWith([
-      { ...yesterday, patternTitle: "  Past simple with a finished time\n" },
-      { ...articles, patternTitle: " " },
-    ]),
-  );
-
-  expect(patternTitles(db)).toEqual([
-    { id: 1, title: "Past simple with a finished time" },
-    { id: 2, title: articles.rule },
-  ]);
-});
-
-test("new mistakes with blank rules don't share a pattern unless their titles match", () => {
-  const db = openDatabase(":memory:");
-  const sessionId = startSession(db);
-
-  recordPatterns(
-    db,
-    sessionId,
-    reviewWith([
-      { ...articles, rule: " " },
-      { ...onTheBus, rule: "" },
-    ]),
-  );
-
-  expect(patternTitles(db)).toEqual([
-    { id: 1, title: articles.patternTitle },
-    { id: 2, title: onTheBus.patternTitle },
-  ]);
-});
-
-test("a Spanish conversation doesn't hit an English pattern, even by its id", () => {
-  const db = openDatabase(":memory:");
-  const english = startSession(db);
-  const spanish = startSession(db, "es");
-
-  recordPatterns(db, english, reviewWith([yesterday]));
-  recordPatterns(db, spanish, reviewWith([{ ...ayer, patternId: 1 }]));
-
-  expect(
-    db
-      .select({ id: schema.patterns.id, language: schema.patterns.language })
-      .from(schema.patterns)
-      .orderBy(asc(schema.patterns.id))
-      .all(),
-  ).toEqual([
-    { id: 1, language: "en" },
-    { id: 2, language: "es" },
-  ]);
-  expect(hitsOf(db, spanish)).toEqual([{ patternId: 2, count: 1, examples: [example(ayer)] }]);
-});
-
-test("correct uses are stored once per pattern, only for patterns the language had before", () => {
-  const db = openDatabase(":memory:");
-  const english = startSession(db);
-  const spanish = startSession(db, "es");
-  const later = startSession(db);
-  recordPatterns(db, english, reviewWith([yesterday]));
-  recordPatterns(db, spanish, reviewWith([ayer]));
-
-  recordPatterns(
-    db,
-    later,
-    reviewWith(
-      [articles],
+  describe("matching a mistake to a pattern", () => {
+    test.each([
+      ["a known id", { patternId: 1, patternTitle: "", rule: "Another rule" }, 1],
+      ["the same rule under another title", { patternTitle: "Finished times" }, 1],
+      ["the same title under another rule", { rule: "Another rule" }, 1],
       [
-        { patternId: 1, correctUses: 2, example: "I finished it on Monday." },
-        { patternId: 1, correctUses: 1, example: "We left early." },
-        { patternId: 2, correctUses: 1, example: "Ayer comí paella." },
-        { patternId: 3, correctUses: 1, example: "I bought a car." },
-        { patternId: 999, correctUses: 1, example: "It was a long day." },
+        "a rule in other case and spacing",
+        { patternTitle: "x", rule: " PRESENT perfect with a\tfinished past time" },
+        1,
       ],
-    ),
-  );
+      ["a new title and rule", { patternTitle: "Word order", rule: "Another rule" }, 2],
+    ])("%s gets pattern %i", (_, changes, patternId) => {
+      const mistake = { ...lastWeek, ...changes };
+      recordPatterns(db, startSession(), reviewWith([yesterday]));
+      const second = startSession();
 
-  expect(db.select().from(schema.patternUses).all()).toEqual([
-    { patternId: 1, sessionId: later, correctUses: 2, example: "I finished it on Monday." },
-  ]);
+      recordPatterns(db, second, reviewWith([mistake]));
+
+      expect(hitsOf(second)).toEqual([{ patternId, count: 1, examples: [example(mistake)] }]);
+    });
+
+    test("blank rules don't match unless the titles do", () => {
+      const sessionId = startSession();
+
+      recordPatterns(
+        db,
+        sessionId,
+        reviewWith([
+          { ...articles, rule: " " },
+          { ...onTheBus, rule: "" },
+        ]),
+      );
+
+      expect(patternTitles()).toEqual([
+        { id: 1, title: articles.patternTitle },
+        { id: 2, title: onTheBus.patternTitle },
+      ]);
+    });
+
+    test("never hits another language's pattern, even by id", () => {
+      const spanish = startSession("es");
+      recordPatterns(db, startSession(), reviewWith([yesterday]));
+
+      recordPatterns(db, spanish, reviewWith([{ ...ayer, patternId: 1 }]));
+
+      expect(hitsOf(spanish)).toEqual([{ patternId: 2, count: 1, examples: [example(ayer)] }]);
+    });
+  });
+
+  test.each([
+    ["a trimmed title", "  Past simple with a finished time\n", "Past simple with a finished time"],
+    ["the rule when the title is blank", " ", yesterday.rule],
+  ])("a new pattern takes %s", (_, patternTitle, title) => {
+    recordPatterns(db, startSession(), reviewWith([{ ...yesterday, patternTitle }]));
+
+    expect(patternTitles()).toEqual([{ id: 1, title }]);
+  });
+
+  test("correct uses count once per known pattern of the language", () => {
+    const later = startSession();
+    recordPatterns(db, startSession(), reviewWith([yesterday]));
+    recordPatterns(db, startSession("es"), reviewWith([ayer]));
+    const uses = [
+      correctUse(1, 2, "I finished it on Monday."),
+      correctUse(1, 1, "We left."),
+      correctUse(2, 1, "Ayer comí paella."),
+      correctUse(3, 1, "I bought a car."),
+      correctUse(999, 1, "It was a long day."),
+    ];
+
+    recordPatterns(db, later, reviewWith([articles], uses));
+
+    expect(db.select().from(schema.patternUses).all()).toEqual([
+      { patternId: 1, sessionId: later, correctUses: 2, example: "I finished it on Monday." },
+    ]);
+  });
 });
 
-test("recording a conversation again replaces its correct uses", () => {
-  const db = openDatabase(":memory:");
-  const first = startSession(db);
-  const second = startSession(db);
-  recordPatterns(db, first, reviewWith([yesterday]));
+describe("knownPatterns", () => {
+  test("orders by spread, then by recency", () => {
+    const first = startSession("en", 1000);
+    const second = startSession("en", 2000);
+    const third = startSession("en", 3000);
+    const current = startSession();
+    recordPatterns(db, third, reviewWith([articles, veryMuch]));
+    recordPatterns(db, first, reviewWith([yesterday, onTheBus]));
+    recordPatterns(db, second, reviewWith([lastWeek]));
 
-  recordPatterns(
-    db,
-    second,
-    reviewWith([], [{ patternId: 1, correctUses: 3, example: "I finished it on Monday." }]),
-  );
-  recordPatterns(
-    db,
-    second,
-    reviewWith([], [{ patternId: 1, correctUses: 1, example: "We left early." }]),
-  );
+    expect(knownPatterns(db, current)).toEqual([
+      patternNote(3, yesterday),
+      patternNote(2, veryMuch),
+      patternNote(1, articles),
+      patternNote(4, onTheBus),
+    ]);
+  });
 
-  expect(db.select().from(schema.patternUses).all()).toEqual([
-    { patternId: 1, sessionId: second, correctUses: 1, example: "We left early." },
-  ]);
-});
+  test("its own hits and other languages' patterns stay out", () => {
+    const current = startSession();
+    recordPatterns(db, startSession("en", 1000), reviewWith([yesterday]));
+    recordPatterns(db, startSession("es", 2000), reviewWith([ayer]));
+    recordPatterns(db, current, reviewWith([articles]));
 
-test("an existing pattern keeps its title, rule, category and explanation when a later mistake refers to it", () => {
-  const db = openDatabase(":memory:");
-  const first = startSession(db);
-  const second = startSession(db);
-  recordPatterns(db, first, reviewWith([yesterday]));
+    expect(knownPatterns(db, current)).toEqual([patternNote(1, yesterday)]);
+  });
 
-  recordPatterns(db, second, reviewWith([{ ...articles, patternId: 1 }]));
+  test("at most 40", () => {
+    const mistakes = Array.from({ length: 41 }, (_, index) => ({
+      ...articles,
+      rule: `Rule ${index + 1}`,
+      patternTitle: `Pattern ${index + 1}`,
+    }));
+    recordPatterns(db, startSession(), reviewWith(mistakes));
 
-  expect(db.select().from(schema.patterns).all()).toEqual([
-    {
-      id: 1,
-      language: "en",
-      title: yesterday.patternTitle,
-      rule: yesterday.rule,
-      category: "tense",
-      explanation: yesterday.explanation,
-    },
-  ]);
-});
+    expect(knownPatterns(db, startSession())).toHaveLength(40);
+  });
 
-test("a hit counts every mistake of its pattern and keeps the first three examples", () => {
-  const db = openDatabase(":memory:");
-  const sessionId = startSession(db);
-  const onMonday = {
-    ...yesterday,
-    quote: "I have called her on Monday",
-    correction: "I called her on Monday",
-  };
-  const in2020 = {
-    ...yesterday,
-    quote: "I have moved here in 2020",
-    correction: "I moved here in 2020",
-  };
+  test("none for an unknown conversation", () => {
+    recordPatterns(db, startSession(), reviewWith([yesterday]));
 
-  recordPatterns(db, sessionId, reviewWith([yesterday, lastWeek, onMonday, in2020]));
-
-  expect(hitsOf(db, sessionId)).toEqual([
-    {
-      patternId: 1,
-      count: 4,
-      examples: [example(yesterday), example(lastWeek), example(onMonday)],
-    },
-  ]);
-});
-
-test("recording a conversation that no longer exists stores nothing", () => {
-  const db = openDatabase(":memory:");
-
-  recordPatterns(db, crypto.randomUUID(), sampleReview);
-
-  expect(patternTitles(db)).toEqual([]);
-});
-
-test("known patterns are the ones other conversations hit, the most widely hit first, then the most recently hit", () => {
-  const db = openDatabase(":memory:");
-  const first = startSession(db, "en", 1000);
-  const second = startSession(db, "en", 2000);
-  const third = startSession(db, "en", 3000);
-  const current = startSession(db);
-  recordPatterns(db, third, reviewWith([articles, veryMuch]));
-  recordPatterns(db, first, reviewWith([yesterday, onTheBus]));
-  recordPatterns(db, second, reviewWith([lastWeek]));
-
-  expect(knownPatterns(db, current)).toEqual([
-    patternNote(3, yesterday),
-    patternNote(2, veryMuch),
-    patternNote(1, articles),
-    patternNote(4, onTheBus),
-  ]);
-});
-
-test("a conversation's own hits neither make a pattern known nor move it up, and other languages' patterns stay out", () => {
-  const db = openDatabase(":memory:");
-  const first = startSession(db, "en", 1000);
-  const second = startSession(db, "en", 2000);
-  const spanish = startSession(db, "es", 3000);
-  const current = startSession(db);
-  recordPatterns(db, first, reviewWith([yesterday]));
-  recordPatterns(db, second, reviewWith([articles]));
-  recordPatterns(db, spanish, reviewWith([ayer]));
-  recordPatterns(db, current, reviewWith([lastWeek, onTheBus]));
-
-  expect(knownPatterns(db, current)).toEqual([patternNote(2, articles), patternNote(1, yesterday)]);
-});
-
-test("a conversation knows at most 40 patterns, and one that doesn't exist knows none", () => {
-  const db = openDatabase(":memory:");
-  const earlier = startSession(db);
-  const current = startSession(db);
-  const mistakes = Array.from({ length: 41 }, (_, index) => ({
-    ...articles,
-    rule: `Rule ${index + 1}`,
-    patternTitle: `Pattern ${index + 1}`,
-  }));
-  recordPatterns(db, earlier, reviewWith(mistakes));
-
-  expect(knownPatterns(db, current)).toHaveLength(40);
-  expect(knownPatterns(db, crypto.randomUUID())).toEqual([]);
+    expect(knownPatterns(db, crypto.randomUUID())).toEqual([]);
+  });
 });

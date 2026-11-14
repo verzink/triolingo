@@ -186,7 +186,7 @@ export const sampleStats: Stats = {
     {
       id: sessionId(10),
       startedAt: daysAgo(9),
-      topic: "Small talk with a new neighbour",
+      topic: "Small talk with a new neighbor",
       ...reviewed(274_000, {
         wpm: 109.2,
         mlr: 5.5,

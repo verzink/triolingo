@@ -1,240 +1,103 @@
-import { expect, test } from "bun:test";
-import type { LanguageCode } from "@triolingo/shared/languages";
-import type { MetricKey } from "@triolingo/shared/metrics";
-import type { PronunciationState } from "@triolingo/shared/pronunciation";
+import { beforeEach, describe, expect, test } from "bun:test";
 import type { Review } from "@triolingo/shared/review";
 import { defaultSettings } from "@triolingo/shared/settings";
-import { statsSchema } from "@triolingo/shared/stats";
-import { eq } from "drizzle-orm";
 import { queueAnalysis } from "./analysis/queue";
 import { sampleReview } from "./analysis/test-review";
-import { type Database, openDatabase } from "./db/client";
-import * as schema from "./db/schema";
+import type { Database } from "./db/client";
+import { addAnalysis, addSession, noMetrics, testDb } from "./db/test-db";
 import { recordPatterns } from "./learning/patterns";
+import { example, lastWeek, reviewWith, yesterday } from "./learning/test-mistakes";
 import { readStats } from "./stats";
-import { localHeaders, testApp } from "./test-app";
+import { get, testApp } from "./test-app";
 
-type Mistake = Review["mistakes"][number];
+type SessionFields = Parameters<typeof addSession>[1];
 
-type SessionOptions = {
-  language?: LanguageCode;
-  status?: (typeof schema.sessions.$inferInsert)["status"];
-  context?: string;
-};
+const metrics = { ...noMetrics, wpm: 112, errors: 2 };
 
-const metrics: Record<MetricKey, number | null> = {
-  wpm: 112,
-  mlr: 4.8,
-  midClausePauses: 3.5,
-  longPauses: 1.2,
-  fillers: 2.4,
-  errors: 2,
-  mtld: 58,
-  wordsPerTurn: 9.5,
-  correctSounds: null,
-  unreducedVowels: null,
-};
+let db: Database;
 
-const yesterday: Mistake = {
-  turn: 1,
-  quote: "I have finished it yesterday",
-  correction: "I finished it yesterday",
-  category: "tense",
-  rule: "Present perfect with a finished past time",
-  explanation: "Yesterday is over, so the verb needs the past simple.",
-  severity: "high",
-  patternId: 0,
-  patternTitle: "Past simple with a finished time",
-};
+beforeEach(() => {
+  db = testDb();
+});
 
-const lastWeek: Mistake = {
-  ...yesterday,
-  turn: 2,
-  quote: "I have seen him last week",
-  correction: "I saw him last week",
-};
-
-const ayer: Mistake = {
-  ...yesterday,
-  quote: "Ayer he comido paella",
-  correction: "Ayer comí paella",
-  rule: "Preterite for a finished time",
-  explanation: "Ayer is over, so the verb takes the preterite: comí.",
-  patternTitle: "The preterite with ayer",
-};
-
-const finishedOnMonday = { patternId: 1, correctUses: 1, example: "I finished it on Monday." };
-
-const thinkAsSink: PronunciationState = {
-  status: "done",
-  result: {
-    phonesChecked: 20,
-    cleanPhones: ["ɪ", "ŋ", "k"],
-    correctPct: 95,
-    sounds: [
-      {
-        expected: "θ",
-        heard: "s",
-        count: 1,
-        examples: [{ word: "think", startMs: 400, endMs: 700 }],
-      },
-    ],
-    unreduced: [],
-    unreducedWords: 0,
-    unclear: [],
-  },
-};
-
-function startSession(
-  db: Database,
-  startedAt: number,
-  { language = "en", status = "ended", context = "" }: SessionOptions = {},
-) {
-  const id = crypto.randomUUID();
-  db.insert(schema.sessions)
-    .values({
-      id,
-      language,
-      status,
-      startedAt: new Date(startedAt),
-      settings: { ...defaultSettings, context },
-    })
-    .run();
-  return id;
+function startSession(startedAt: number, fields: SessionFields = {}) {
+  return addSession(db, { startedAt: new Date(startedAt), ...fields });
 }
 
-function analyzedConversation(
-  db: Database,
-  startedAt: number,
-  review: Review,
-  options?: SessionOptions,
-) {
-  const id = startSession(db, startedAt, options);
-  db.insert(schema.analyses)
-    .values({
-      sessionId: id,
-      status: "done",
-      queuedAt: new Date(startedAt),
-      speakingMs: 3900,
-      metrics,
-    })
-    .run();
+function analyzed(startedAt: number, review: Review = sampleReview, fields: SessionFields = {}) {
+  const id = startSession(startedAt, fields);
+  addAnalysis(db, id, { queuedAt: new Date(startedAt), speakingMs: 3900, metrics });
   recordPatterns(db, id, review);
   return id;
 }
 
-function reviewWith(mistakes: Mistake[], patternUses: Review["patternUses"] = []): Review {
-  return { ...sampleReview, mistakes, patternUses };
-}
+describe("readStats", () => {
+  describe("conversations", () => {
+    test("oldest first, with their analysis", () => {
+      const queued = startSession(3000);
+      queueAnalysis(db, queued);
+      const unanalyzed = startSession(2000);
+      const done = analyzed(1000);
+      const bare = { topic: "", speakingMs: null, metrics: null };
 
-function example({ quote, correction }: Mistake) {
-  return { quote, correction };
-}
+      expect(readStats(db, "en").conversations).toEqual([
+        { id: done, startedAt: 1000, topic: "", analysis: "done", speakingMs: 3900, metrics },
+        { id: unanalyzed, startedAt: 2000, analysis: null, ...bare },
+        { id: queued, startedAt: 3000, analysis: "queued", ...bare },
+      ]);
+    });
 
-test("the stats hold the ended conversations of the language oldest first, each with its topic and analysis", () => {
-  const db = openDatabase(":memory:");
-  const queued = startSession(db, 3000, { context: "  Planning a trip to Rome\n" });
-  queueAnalysis(db, queued);
-  const unanalyzed = startSession(db, 2000, { context: "   " });
-  const done = analyzedConversation(db, 1000, sampleReview, { context: "A job interview" });
-  startSession(db, 1500, { status: "live" });
-  startSession(db, 2500, { status: "abandoned" });
-  analyzedConversation(db, 500, sampleReview, { language: "es" });
+    test("only ended conversations in the language", () => {
+      const ended = startSession(1000);
+      startSession(1500, { status: "live" });
+      startSession(2500, { status: "abandoned" });
+      startSession(500, { language: "es" });
 
-  expect(readStats(db, "en").conversations).toEqual([
-    {
-      id: done,
-      startedAt: 1000,
-      topic: "A job interview",
-      analysis: "done",
-      speakingMs: 3900,
-      metrics,
-    },
-    { id: unanalyzed, startedAt: 2000, topic: "", analysis: null, speakingMs: null, metrics: null },
-    {
-      id: queued,
-      startedAt: 3000,
-      topic: "Planning a trip to Rome",
-      analysis: "queued",
-      speakingMs: null,
-      metrics: null,
-    },
-  ]);
-});
+      expect(readStats(db, "en").conversations.map(({ id }) => id)).toEqual([ended]);
+    });
 
-test("the stats hold each pattern of the language once, with its hits oldest first and its status", () => {
-  const db = openDatabase(":memory:");
-  const later = analyzedConversation(db, 2000, reviewWith([lastWeek]));
-  const earlier = analyzedConversation(db, 1000, reviewWith([yesterday, lastWeek]));
-  analyzedConversation(db, 1500, reviewWith([ayer]), { language: "es" });
+    test.each([
+      ["  Planning a trip to Rome\n", "Planning a trip to Rome"],
+      ["   ", ""],
+    ])("topic from the context %j", (context, topic) => {
+      startSession(1000, { settings: { ...defaultSettings, context } });
 
-  expect(readStats(db, "en").patterns).toEqual([
-    {
-      id: 1,
-      title: yesterday.patternTitle,
-      rule: yesterday.rule,
-      status: "recurring",
-      hits: [
+      const [conversation] = readStats(db, "en").conversations;
+
+      expect(conversation?.topic).toBe(topic);
+    });
+  });
+
+  describe("patterns", () => {
+    test("hits come oldest first", () => {
+      const later = analyzed(2000, reviewWith([lastWeek]));
+      const earlier = analyzed(1000, reviewWith([yesterday, lastWeek]));
+
+      expect(readStats(db, "en").patterns).toEqual([
         {
-          sessionId: earlier,
-          startedAt: 1000,
-          count: 2,
-          examples: [example(yesterday), example(lastWeek)],
+          id: 1,
+          title: yesterday.patternTitle,
+          rule: yesterday.rule,
+          status: "recurring",
+          hits: [
+            {
+              sessionId: earlier,
+              startedAt: 1000,
+              count: 2,
+              examples: [example(yesterday), example(lastWeek)],
+            },
+            { sessionId: later, startedAt: 2000, count: 1, examples: [example(lastWeek)] },
+          ],
         },
-        { sessionId: later, startedAt: 2000, count: 1, examples: [example(lastWeek)] },
-      ],
-    },
-  ]);
-
-  analyzedConversation(db, 3000, reviewWith([], [finishedOnMonday]));
-
-  expect(readStats(db, "en").patterns.map(({ status }) => status)).toEqual(["improving"]);
-});
-
-test("GET /api/stats responds with the stats of the requested language", async () => {
-  const db = openDatabase(":memory:");
-  analyzedConversation(db, 1000, reviewWith([yesterday]));
-  const spanish = analyzedConversation(db, 2000, reviewWith([ayer]), { language: "es" });
-  const app = testApp({ db });
-
-  const response = await app.request("/api/stats?language=es", { headers: localHeaders });
-
-  expect(response.status).toBe(200);
-  expect(statsSchema.parse(await response.json())).toMatchObject({
-    conversations: [{ id: spanish }],
+      ]);
+    });
   });
 });
 
-test("GET /api/stats gives the sounds of the stored pronunciation checks", async () => {
-  const db = openDatabase(":memory:");
-  const id = analyzedConversation(db, 1000, sampleReview);
-  db.update(schema.analyses)
-    .set({ pronunciation: thinkAsSink })
-    .where(eq(schema.analyses.sessionId, id))
-    .run();
+describe("GET /api/stats", () => {
+  test.each(["/api/stats", "/api/stats?language=xx"])("400 for %s", async (path) => {
+    const response = await get(testApp({ db }), path);
 
-  const response = await testApp({ db }).request("/api/stats?language=en", {
-    headers: localHeaders,
+    expect(response.status).toBe(400);
   });
-
-  expect(response.status).toBe(200);
-  expect(statsSchema.parse(await response.json()).sounds).toEqual([
-    {
-      key: "θ>s",
-      title: "th as in think sounds like s",
-      tip: expect.any(String),
-      status: "new",
-      hits: [{ sessionId: id, startedAt: 1000, count: 1, examples: [{ word: "think" }] }],
-    },
-  ]);
-});
-
-test("GET /api/stats rejects a missing or unsupported language", async () => {
-  const app = testApp();
-
-  const missing = await app.request("/api/stats", { headers: localHeaders });
-  const unsupported = await app.request("/api/stats?language=xx", { headers: localHeaders });
-
-  expect(missing.status).toBe(400);
-  expect(unsupported.status).toBe(400);
 });

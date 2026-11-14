@@ -15,6 +15,8 @@ export function localOnly(port: number, webPort: number) {
 
   return createMiddleware(async (context, next) => {
     const origin = context.req.header("origin");
+    // Host blocks DNS rebinding and Origin blocks scripts on other sites. A link from another
+    // site can still open the page, but can't frame it or call the API.
     const allowed =
       hosts.has(context.req.header("host") ?? "") &&
       (origin === undefined || origins.has(origin)) &&

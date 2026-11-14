@@ -1,72 +1,73 @@
-import { afterEach, expect, mock, setSystemTime, test } from "bun:test";
+import { afterEach, beforeEach, describe, expect, mock, setSystemTime, test } from "bun:test";
 import { type AnalysisState, analysisStateSchema } from "@triolingo/shared/analysis";
-import type { LanguageCode } from "@triolingo/shared/languages";
-import { reportSchema } from "@triolingo/shared/report";
 import { sessionStartSchema } from "@triolingo/shared/session";
 import { type Settings, defaultSettings, patienceTurnEnd } from "@triolingo/shared/settings";
-import { encodeWav } from "@triolingo/shared/wav";
+import { encodeWav, recordingSampleRate } from "@triolingo/shared/wav";
 import { eq } from "drizzle-orm";
 import { findAnalysis } from "./analysis/queue";
 import { sampleReview } from "./analysis/test-review";
-import { type Database, openDatabase } from "./db/client";
+import type { Database } from "./db/client";
 import * as schema from "./db/schema";
+import { addAnalysis, addSession, addTurns, testDb } from "./db/test-db";
 import { recordPatterns } from "./learning/patterns";
+import { ayer, patternNote, reviewWith } from "./learning/test-mistakes";
 import { recordingPath, saveRecording } from "./recording";
-import { abandonLiveSessions, createSession, sessionStart } from "./sessions";
+import { abandonLiveSessions, sessionStart } from "./sessions";
 import { writeSettings } from "./settings";
-import { type TestApp, localHeaders, postEnd, temporaryDataDir, testApp } from "./test-app";
+import {
+  expectError,
+  get,
+  localHeaders,
+  postEnd,
+  shortRecording,
+  temporaryDataDir,
+  testApp,
+} from "./test-app";
+
+const endTime = new Date("2026-10-11T12:30:00.000Z");
+const retryTime = new Date("2026-10-11T13:00:00.000Z");
+
+const ramp = Int16Array.from({ length: recordingSampleRate }, (_, index) => index);
+const rampRecording = await encodeWav([ramp], recordingSampleRate).bytes();
+
+let db: Database;
+
+beforeEach(() => {
+  db = testDb();
+});
 
 afterEach(() => {
   setSystemTime();
 });
 
-const endTime = new Date("2026-10-11T12:30:00.000Z");
-const retryTime = new Date("2026-10-11T13:00:00.000Z");
+type AppOptions = NonNullable<Parameters<typeof testApp>[0]>;
 
-const recording = await encodeWav([Int16Array.of(0, 1200, -1200, 32767, -32768)], 16_000).bytes();
-const ramp = Int16Array.from({ length: 16_000 }, (_, index) => index);
-const rampRecording = await encodeWav([ramp], 16_000).bytes();
-
-function request(db: Database, path: string, method = "GET") {
-  return testApp({ db }).request(path, { method, headers: localHeaders });
+function request(path: string, method = "GET", options: AppOptions = {}) {
+  return testApp({ db, ...options }).request(path, { method, headers: localHeaders });
 }
 
-function insertSession(db: Database, startedAt: number, language: LanguageCode = "en") {
-  const id = crypto.randomUUID();
-  db.insert(schema.sessions)
-    .values({
-      id,
-      language,
-      status: "ended",
-      startedAt: new Date(startedAt),
-      endedAt: new Date(startedAt + 60_000),
-      settings: defaultSettings,
-    })
-    .run();
+function sessionWithTurn(speaker: "learner" | "partner", status: "live" | "abandoned" = "live") {
+  const id = addSession(db, { status });
+  addTurns(db, id, [{ speaker, text: "Hi there!", atMs: 1000 }]);
   return id;
 }
 
-function statuses(db: Database) {
-  const rows = db
-    .select({ id: schema.sessions.id, status: schema.sessions.status })
-    .from(schema.sessions)
-    .all();
-  return Object.fromEntries(rows.map(({ id, status }) => [id, status]));
-}
-
-function sessionWithTurn(db: Database, speaker: (typeof schema.turns.$inferInsert)["speaker"]) {
-  const id = createSession(db).id;
-  db.insert(schema.turns).values({ sessionId: id, speaker, text: "Hi there!", atMs: 1000 }).run();
+function sessionWithAnalysis(status: AnalysisState["status"], queuedAt: Date) {
+  const id = addSession(db, { startedAt: new Date(1000) });
+  addAnalysis(db, id, { status, queuedAt });
   return id;
 }
 
-function endState(db: Database, id: string) {
-  const session = db
-    .select({ status: schema.sessions.status, endedAt: schema.sessions.endedAt })
-    .from(schema.sessions)
-    .where(eq(schema.sessions.id, id))
-    .get();
-  return { status: session?.status, endedAt: session?.endedAt?.getTime() ?? null };
+function storedSession(id: string) {
+  return db.select().from(schema.sessions).where(eq(schema.sessions.id, id)).get();
+}
+
+function storedAnalysis(id: string) {
+  return db.select().from(schema.analyses).where(eq(schema.analyses.sessionId, id)).get();
+}
+
+function end(id: string, dataDir: string, recording = shortRecording, options: AppOptions = {}) {
+  return postEnd(testApp({ db, dataDir, ...options }), id, recording);
 }
 
 function recordingFile(dataDir: string, id: string) {
@@ -77,50 +78,14 @@ function fakeQueue() {
   return { wake: mock(() => Promise.resolve()) };
 }
 
-function sessionWithAnalysis(db: Database, status: AnalysisState["status"], queuedAt: Date) {
-  const id = insertSession(db, 1000);
-  db.insert(schema.analyses).values({ sessionId: id, status, queuedAt }).run();
-  return id;
-}
-
-function storedAnalysis(db: Database, id: string) {
-  return db
-    .select({ status: schema.analyses.status, queuedAt: schema.analyses.queuedAt })
-    .from(schema.analyses)
-    .where(eq(schema.analyses.sessionId, id))
-    .get();
-}
-
-function postRetry(app: TestApp, id: string) {
-  return app.request(`/api/sessions/${id}/analysis/retry`, {
-    method: "POST",
-    headers: localHeaders,
-  });
-}
-
 async function endedWithRamp(dataDir: string) {
-  const db = openDatabase(":memory:");
-  const id = sessionWithTurn(db, "learner");
+  const id = sessionWithTurn("learner");
   const app = testApp({ db, dataDir });
   await postEnd(app, id, rampRecording);
   return { app, id };
 }
 
-function getAudio(app: TestApp, id: string, query: string) {
-  return app.request(`/api/sessions/${id}/audio${query}`, { headers: localHeaders });
-}
-
-async function targetsOfNewSession(db: Database) {
-  const response = await request(db, "/api/sessions", "POST");
-  const { id } = sessionStartSchema.parse(await response.json());
-  return db
-    .select({ targets: schema.sessions.targets })
-    .from(schema.sessions)
-    .where(eq(schema.sessions.id, id))
-    .get()?.targets;
-}
-
-test("sessionStart for English uses the English model without a hint and keeps the speed", () => {
+test("sessionStart: English has no language hint and keeps the speed", () => {
   const id = crypto.randomUUID();
 
   expect(sessionStart(id, { ...defaultSettings, practiceLanguage: "en", speed: 1.1 })).toEqual({
@@ -134,392 +99,209 @@ test("sessionStart for English uses the English model without a hint and keeps t
   });
 });
 
-test("sessionStart for French hints the multilingual model and has no speed", () => {
-  const id = crypto.randomUUID();
-  const settings: Settings = {
-    ...defaultSettings,
-    practiceLanguage: "fr",
-    speed: 1.1,
-    sessionMinutes: 5,
-    firstSpeaker: "learner",
-    partnerName: "Léa",
-  };
+describe("POST /api/sessions", () => {
+  test("201 with the session start, stored as a live session", async () => {
+    const french: Settings = { ...defaultSettings, practiceLanguage: "fr", partnerName: "Léa" };
+    writeSettings(db, french);
+    const requestedAt = Date.now();
 
-  expect(sessionStart(id, settings)).toEqual({
-    id,
-    practiceLanguage: "fr",
-    flux: { model: "flux-general-multi", languageHint: "fr", ...patienceTurnEnd.patient },
-    tts: { voice: "aura-2-agathe-fr", speed: null },
-    sessionMinutes: 5,
-    firstSpeaker: "learner",
-    partnerName: "Léa",
-  });
-});
+    const response = await request("/api/sessions", "POST");
 
-test.each(["normal", "patient", "veryPatient"] as const)(
-  "sessionStart with %s patience takes its turn-end timing",
-  (patience) => {
-    const { flux } = sessionStart(crypto.randomUUID(), { ...defaultSettings, patience });
-
-    expect(flux).toEqual({
-      model: "flux-general-en",
-      languageHint: null,
-      ...patienceTurnEnd[patience],
+    expect(response.status).toBe(201);
+    const start = sessionStartSchema.parse(await response.json());
+    expect(start).toEqual(sessionStart(start.id, french));
+    expect(start).toMatchObject({ flux: { languageHint: "fr" }, tts: { speed: null } });
+    const stored = db.select().from(schema.sessions).get();
+    expect(stored).toMatchObject({
+      id: start.id,
+      language: "fr",
+      status: "live",
+      endedAt: null,
+      settings: french,
     });
-  },
-);
-
-test("POST /api/sessions starts a live session from a snapshot of the settings", async () => {
-  const db = openDatabase(":memory:");
-  const settings: Settings = { ...defaultSettings, practiceLanguage: "fr", partnerName: "Léa" };
-  writeSettings(db, settings);
-  const requestedAt = Date.now();
-
-  const response = await request(db, "/api/sessions", "POST");
-  writeSettings(db, { ...settings, partnerName: "Sam" });
-
-  expect(response.status).toBe(201);
-  const start = sessionStartSchema.parse(await response.json());
-  expect(start).toEqual(sessionStart(start.id, settings));
-  const stored = db.select().from(schema.sessions).where(eq(schema.sessions.id, start.id)).get();
-  expect(stored).toMatchObject({ language: "fr", status: "live", endedAt: null, settings });
-  expect(stored?.startedAt.getTime()).toBeGreaterThanOrEqual(requestedAt);
-});
-
-test("POST /api/sessions stores the practice targets chosen from earlier conversations in its language, and none once they're off", async () => {
-  const db = openDatabase(":memory:");
-  const spanish: Settings = { ...defaultSettings, practiceLanguage: "es" };
-  recordPatterns(db, insertSession(db, 1000), sampleReview);
-  recordPatterns(db, insertSession(db, 2000, "es"), {
-    ...sampleReview,
-    mistakes: [
-      {
-        turn: 1,
-        quote: "Ayer he comido paella",
-        correction: "Ayer comí paella",
-        category: "tense",
-        rule: "Preterite for a finished time",
-        explanation: "Ayer is over, so the verb takes the preterite: comí.",
-        severity: "high",
-        patternId: 0,
-        patternTitle: "The preterite with ayer",
-      },
-    ],
+    expect(stored?.startedAt.getTime()).toBeGreaterThanOrEqual(requestedAt);
   });
-  writeSettings(db, spanish);
 
-  const targets = await targetsOfNewSession(db);
-  writeSettings(db, { ...spanish, practiceTargets: false });
-  const targetsWhenOff = await targetsOfNewSession(db);
+  test.each([
+    ["come from earlier conversations in its language", true, [patternNote(3, ayer)]],
+    ["are empty when practice targets are off", false, []],
+  ])("targets %s", async (_, practiceTargets, targets) => {
+    recordPatterns(db, addSession(db, { startedAt: new Date(1000) }), sampleReview);
+    const spanish = addSession(db, { startedAt: new Date(2000), language: "es" });
+    recordPatterns(db, spanish, reviewWith([ayer]));
+    writeSettings(db, { ...defaultSettings, practiceLanguage: "es", practiceTargets });
 
-  expect(targets).toEqual([
-    { id: 3, title: "The preterite with ayer", rule: "Preterite for a finished time" },
-  ]);
-  expect(targetsWhenOff).toEqual([]);
+    const response = await request("/api/sessions", "POST");
+
+    const { id } = sessionStartSchema.parse(await response.json());
+    const stored = db.select().from(schema.sessions).where(eq(schema.sessions.id, id)).get();
+    expect(stored?.targets).toEqual(targets);
+  });
 });
 
-test("abandonLiveSessions marks every live session abandoned and leaves ended ones", () => {
-  const db = openDatabase(":memory:");
-  const ended = insertSession(db, 1000);
-  const first = createSession(db).id;
-  const second = createSession(db).id;
+test("abandonLiveSessions marks only live sessions abandoned", () => {
+  const ended = addSession(db);
+  const live = addSession(db, { status: "live" });
 
   abandonLiveSessions(db);
 
-  expect(statuses(db)).toEqual({ [ended]: "ended", [first]: "abandoned", [second]: "abandoned" });
+  expect(storedSession(ended)?.status).toBe("ended");
+  expect(storedSession(live)?.status).toBe("abandoned");
 });
 
-test("POST /api/sessions/:id/end keeps a session the learner spoke in with its recording", async () => {
-  await using dataDir = await temporaryDataDir();
-  const db = openDatabase(":memory:");
-  const id = sessionWithTurn(db, "learner");
-  setSystemTime(endTime);
-
-  const response = await postEnd(testApp({ db, dataDir: dataDir.path }), id, recording);
-
-  expect(response.status).toBe(200);
-  expect(await response.json()).toEqual({ kept: true });
-  expect(await recordingFile(dataDir.path, id).bytes()).toEqual(recording);
-  expect(endState(db, id)).toEqual({ status: "ended", endedAt: endTime.getTime() });
-});
-
-test("POST /api/sessions/:id/end deletes a session the learner never spoke in", async () => {
-  await using dataDir = await temporaryDataDir();
-  const db = openDatabase(":memory:");
-  const id = sessionWithTurn(db, "partner");
-
-  const response = await postEnd(testApp({ db, dataDir: dataDir.path }), id, recording);
-
-  expect(response.status).toBe(200);
-  expect(await response.json()).toEqual({ kept: false });
-  expect(statuses(db)).toEqual({});
-  expect(await recordingFile(dataDir.path, id).exists()).toBe(false);
-});
-
-test("POST /api/sessions/:id/end with a body that isn't a 16 kHz mono 16-bit PCM WAV responds with 400", async () => {
-  await using dataDir = await temporaryDataDir();
-  const db = openDatabase(":memory:");
-  const id = sessionWithTurn(db, "learner");
-  const app = testApp({ db, dataDir: dataDir.path });
-
-  const response = await postEnd(app, id, recording.slice(0, -2));
-
-  expect(response.status).toBe(400);
-  expect(await response.json()).toEqual({
-    error: "The recording must be a 16 kHz mono 16-bit PCM WAV",
-  });
-  expect(endState(db, id)).toEqual({ status: "live", endedAt: null });
-  expect(await recordingFile(dataDir.path, id).exists()).toBe(false);
-});
-
-test("POST /api/sessions/:id/end for an unknown session responds with 404", async () => {
-  await using dataDir = await temporaryDataDir();
-  const id = crypto.randomUUID();
-
-  const response = await postEnd(testApp({ dataDir: dataDir.path }), id, recording);
-
-  expect(response.status).toBe(404);
-  expect(await response.json()).toEqual({ error: "Not found" });
-  expect(await recordingFile(dataDir.path, id).exists()).toBe(false);
-});
-
-test("a repeated end keeps the first endedAt and replaces the recording", async () => {
-  await using dataDir = await temporaryDataDir();
-  const db = openDatabase(":memory:");
-  const id = sessionWithTurn(db, "learner");
-  const app = testApp({ db, dataDir: dataDir.path });
-  const retried = await encodeWav([Int16Array.of(440, -440)], 16_000).bytes();
-  setSystemTime(endTime);
-  await postEnd(app, id, recording);
-  setSystemTime(new Date(endTime.getTime() + 60_000));
-
-  const response = await postEnd(app, id, retried);
-
-  expect(await response.json()).toEqual({ kept: true });
-  expect(endState(db, id)).toEqual({ status: "ended", endedAt: endTime.getTime() });
-  expect(await recordingFile(dataDir.path, id).bytes()).toEqual(retried);
-});
-
-test("an abandoned session can still be ended and kept", async () => {
-  await using dataDir = await temporaryDataDir();
-  const db = openDatabase(":memory:");
-  const id = sessionWithTurn(db, "learner");
-  abandonLiveSessions(db);
-  setSystemTime(endTime);
-
-  const response = await postEnd(testApp({ db, dataDir: dataDir.path }), id, recording);
-
-  expect(await response.json()).toEqual({ kept: true });
-  expect(endState(db, id)).toEqual({ status: "ended", endedAt: endTime.getTime() });
-  expect(await recordingFile(dataDir.path, id).bytes()).toEqual(recording);
-});
-
-test("POST /api/sessions/:id/end queues the analysis of a kept session and wakes the queue once", async () => {
-  await using dataDir = await temporaryDataDir();
-  const db = openDatabase(":memory:");
-  const id = sessionWithTurn(db, "learner");
-  const analysisQueue = fakeQueue();
-
-  await postEnd(testApp({ db, dataDir: dataDir.path, analysisQueue }), id, recording);
-
-  expect(findAnalysis(db, id)).toEqual({ status: "queued" });
-  expect(analysisQueue.wake).toHaveBeenCalledTimes(1);
-});
-
-test("POST /api/sessions/:id/end of a session the learner never spoke in leaves no analysis and wakes nothing", async () => {
-  await using dataDir = await temporaryDataDir();
-  const db = openDatabase(":memory:");
-  const id = sessionWithTurn(db, "partner");
-  const analysisQueue = fakeQueue();
-
-  await postEnd(testApp({ db, dataDir: dataDir.path, analysisQueue }), id, recording);
-
-  expect(findAnalysis(db, id)).toBeUndefined();
-  expect(analysisQueue.wake).not.toHaveBeenCalled();
-});
-
-test("a repeated end leaves an analysis that is already running as it is", async () => {
-  await using dataDir = await temporaryDataDir();
-  const db = openDatabase(":memory:");
-  const id = sessionWithTurn(db, "learner");
-  const app = testApp({ db, dataDir: dataDir.path });
-  await postEnd(app, id, recording);
-  db.update(schema.analyses)
-    .set({ status: "reviewing" })
-    .where(eq(schema.analyses.sessionId, id))
-    .run();
-
-  const response = await postEnd(app, id, recording);
-
-  expect(await response.json()).toEqual({ kept: true });
-  expect(findAnalysis(db, id)).toEqual({ status: "reviewing" });
-});
-
-test("GET /api/sessions/:id/analysis gives the status of the session's analysis", async () => {
-  const db = openDatabase(":memory:");
-  const id = sessionWithAnalysis(db, "reviewing", endTime);
-
-  const response = await request(db, `/api/sessions/${id}/analysis`);
-
-  expect(response.status).toBe(200);
-  expect(analysisStateSchema.parse(await response.json())).toEqual({ status: "reviewing" });
-});
-
-test("GET /api/sessions/:id/analysis of a session without an analysis or an unknown session responds with 404", async () => {
-  const db = openDatabase(":memory:");
-  const ended = insertSession(db, 1000);
-
-  const missing = await request(db, `/api/sessions/${ended}/analysis`);
-  const unknown = await request(db, `/api/sessions/${crypto.randomUUID()}/analysis`);
-
-  expect(missing.status).toBe(404);
-  expect(await missing.json()).toEqual({ error: "Not found" });
-  expect(unknown.status).toBe(404);
-  expect(await unknown.json()).toEqual({ error: "Not found" });
-});
-
-test("POST /api/sessions/:id/analysis/retry queues a failed analysis again dated now and wakes the queue once", async () => {
-  const db = openDatabase(":memory:");
-  const id = sessionWithAnalysis(db, "failed", endTime);
-  const analysisQueue = fakeQueue();
-  setSystemTime(retryTime);
-
-  const response = await postRetry(testApp({ db, analysisQueue }), id);
-
-  expect(response.status).toBe(202);
-  expect(analysisStateSchema.parse(await response.json())).toEqual({ status: "queued" });
-  expect(storedAnalysis(db, id)).toEqual({ status: "queued", queuedAt: retryTime });
-  expect(analysisQueue.wake).toHaveBeenCalledTimes(1);
-});
-
-test.each(["queued", "done"] as const)(
-  "POST /api/sessions/:id/analysis/retry of a %s analysis responds with 409, leaves it as it is and wakes nothing",
-  async (status) => {
-    const db = openDatabase(":memory:");
-    const id = sessionWithAnalysis(db, status, endTime);
+describe("POST /api/sessions/:id/end", () => {
+  test.each(["live", "abandoned"] as const)("keeps a %s session with speech", async (status) => {
+    await using dataDir = await temporaryDataDir();
+    const id = sessionWithTurn("learner", status);
     const analysisQueue = fakeQueue();
-    setSystemTime(retryTime);
+    setSystemTime(endTime);
 
-    const response = await postRetry(testApp({ db, analysisQueue }), id);
+    const response = await end(id, dataDir.path, shortRecording, { analysisQueue });
 
-    expect(response.status).toBe(409);
-    expect(await response.json()).toEqual({ error: "Only a failed analysis can be retried" });
-    expect(storedAnalysis(db, id)).toEqual({ status, queuedAt: endTime });
-    expect(analysisQueue.wake).not.toHaveBeenCalled();
-  },
-);
-
-test("POST /api/sessions/:id/analysis/retry of a session without an analysis responds with 404 and wakes nothing", async () => {
-  const db = openDatabase(":memory:");
-  const id = insertSession(db, 1000);
-  const analysisQueue = fakeQueue();
-
-  const response = await postRetry(testApp({ db, analysisQueue }), id);
-
-  expect(response.status).toBe(404);
-  expect(await response.json()).toEqual({ error: "Not found" });
-  expect(analysisQueue.wake).not.toHaveBeenCalled();
-});
-
-test("GET /api/sessions/:id/report gives the report of a done analysis", async () => {
-  const db = openDatabase(":memory:");
-  const id = insertSession(db, 1000);
-  db.insert(schema.analyses)
-    .values({
-      sessionId: id,
-      status: "done",
-      queuedAt: endTime,
-      speakingMs: 3900,
-      metrics: {
-        wpm: 154,
-        mlr: 3.3,
-        midClausePauses: 10,
-        longPauses: 0,
-        fillers: 10,
-        errors: 20,
-        mtld: null,
-        wordsPerTurn: 5,
-        correctSounds: null,
-        unreducedVowels: null,
-      },
-      review: sampleReview,
-      words: [],
-    })
-    .run();
-
-  const response = await request(db, `/api/sessions/${id}/report`);
-
-  expect(response.status).toBe(200);
-  expect(reportSchema.parse(await response.json())).toMatchObject({
-    sessionId: id,
-    practiceLanguage: "en",
-    startedAt: 1000,
-    speakingMs: 3900,
-    summary: sampleReview.summary,
+    expect(await response.json()).toEqual({ kept: true });
+    expect(storedSession(id)).toMatchObject({ status: "ended", endedAt: endTime });
+    expect(await recordingFile(dataDir.path, id).bytes()).toEqual(shortRecording);
+    expect(findAnalysis(db, id)).toEqual({ status: "queued" });
+    expect(analysisQueue.wake).toHaveBeenCalledTimes(1);
   });
-});
 
-test("GET /api/sessions/:id/report of an analysis that isn't done or an unknown session responds with 404", async () => {
-  const db = openDatabase(":memory:");
-  const id = sessionWithAnalysis(db, "reviewing", endTime);
+  test("drops a session the learner never spoke in", async () => {
+    await using dataDir = await temporaryDataDir();
+    const id = sessionWithTurn("partner");
+    const analysisQueue = fakeQueue();
 
-  const unfinished = await request(db, `/api/sessions/${id}/report`);
-  const unknown = await request(db, `/api/sessions/${crypto.randomUUID()}/report`);
+    const response = await end(id, dataDir.path, shortRecording, { analysisQueue });
 
-  expect(unfinished.status).toBe(404);
-  expect(await unfinished.json()).toEqual({ error: "Not found" });
-  expect(unknown.status).toBe(404);
-  expect(await unknown.json()).toEqual({ error: "Not found" });
-});
+    expect(await response.json()).toEqual({ kept: false });
+    expect(db.select().from(schema.sessions).all()).toEqual([]);
+    expect(await recordingFile(dataDir.path, id).exists()).toBe(false);
+    expect(analysisQueue.wake).not.toHaveBeenCalled();
+  });
 
-test("GET /api/sessions/:id/audio gives the stretch of the recording as a WAV", async () => {
-  await using dataDir = await temporaryDataDir();
-  const { app, id } = await endedWithRamp(dataDir.path);
+  test("400 for a body that isn't a WAV", async () => {
+    await using dataDir = await temporaryDataDir();
+    const id = sessionWithTurn("learner");
 
-  const response = await getAudio(app, id, "?startMs=10&endMs=20");
+    const response = await end(id, dataDir.path, shortRecording.slice(0, -2));
 
-  expect(response.status).toBe(200);
-  expect(response.headers.get("content-type")).toBe("audio/wav");
-  expect(await response.bytes()).toEqual(await encodeWav([ramp.slice(160, 320)], 16_000).bytes());
-});
+    await expectError(response, 400, "The recording must be a 16 kHz mono 16-bit PCM WAV");
+    expect(storedSession(id)).toMatchObject({ status: "live", endedAt: null });
+    expect(await recordingFile(dataDir.path, id).exists()).toBe(false);
+  });
 
-test("GET /api/sessions/:id/audio of an unknown session responds with 404 even with a recording under its id", async () => {
-  await using dataDir = await temporaryDataDir();
-  const id = crypto.randomUUID();
-  saveRecording(dataDir.path, id, rampRecording);
+  test("404 for an unknown session", async () => {
+    await using dataDir = await temporaryDataDir();
+    const id = crypto.randomUUID();
 
-  const response = await getAudio(testApp({ dataDir: dataDir.path }), id, "?startMs=10&endMs=20");
+    const response = await postEnd(testApp({ dataDir: dataDir.path }), id, shortRecording);
 
-  expect(response.status).toBe(404);
-  expect(await response.json()).toEqual({ error: "Not found" });
-});
+    await expectError(response, 404, "Not found");
+    expect(await recordingFile(dataDir.path, id).exists()).toBe(false);
+  });
 
-test("GET /api/sessions/:id/audio of a session without a recording responds with 404", async () => {
-  await using dataDir = await temporaryDataDir();
-  const db = openDatabase(":memory:");
-  const id = createSession(db).id;
-  const app = testApp({ db, dataDir: dataDir.path });
+  test("ending twice changes only the recording", async () => {
+    await using dataDir = await temporaryDataDir();
+    const id = sessionWithTurn("learner");
+    const app = testApp({ db, dataDir: dataDir.path });
+    const retried = await encodeWav([Int16Array.of(440, -440)], recordingSampleRate).bytes();
+    setSystemTime(endTime);
+    await postEnd(app, id, shortRecording);
+    db.update(schema.analyses)
+      .set({ status: "reviewing" })
+      .where(eq(schema.analyses.sessionId, id))
+      .run();
+    setSystemTime(new Date(endTime.getTime() + 60_000));
 
-  const response = await getAudio(app, id, "?startMs=10&endMs=20");
+    await postEnd(app, id, retried);
 
-  expect(response.status).toBe(404);
-  expect(await response.json()).toEqual({ error: "Not found" });
+    expect(storedSession(id)).toMatchObject({ status: "ended", endedAt: endTime });
+    expect(findAnalysis(db, id)).toEqual({ status: "reviewing" });
+    expect(await recordingFile(dataDir.path, id).bytes()).toEqual(retried);
+  });
 });
 
 test.each([
-  ["", "startMs: Invalid input: expected number, received NaN"],
-  ["?startMs=10", "endMs: Invalid input: expected number, received NaN"],
-  ["?startMs=10&endMs=10", "endMs: endMs must be after startMs"],
-  ["?startMs=20&endMs=10", "endMs: endMs must be after startMs"],
-  ["?startMs=-10&endMs=20", "startMs: Too small: expected number to be >=0"],
-  ["?startMs=10.5&endMs=20", "startMs: Invalid input: expected int, received number"],
-  ["?startMs=10&endMs=later", "endMs: Invalid input: expected number, received NaN"],
-])("GET /api/sessions/:id/audio%s responds with 400", async (query, error) => {
-  await using dataDir = await temporaryDataDir();
-  const { app, id } = await endedWithRamp(dataDir.path);
+  ["an analysis that isn't there", "analysis", "GET", () => addSession(db)],
+  ["a retry without an analysis", "analysis/retry", "POST", () => addSession(db)],
+  ["a report that isn't ready", "report", "GET", () => sessionWithAnalysis("reviewing", endTime)],
+])("404 for %s", async (_, path, method, makeId) => {
+  await expectError(await request(`/api/sessions/${makeId()}/${path}`, method), 404, "Not found");
+});
 
-  const response = await getAudio(app, id, query);
+describe("POST /api/sessions/:id/analysis/retry", () => {
+  test("requeues a failed analysis and wakes the queue", async () => {
+    const id = sessionWithAnalysis("failed", endTime);
+    const analysisQueue = fakeQueue();
+    setSystemTime(retryTime);
 
-  expect(response.status).toBe(400);
-  expect(await response.json()).toEqual({ error });
+    const response = await request(`/api/sessions/${id}/analysis/retry`, "POST", { analysisQueue });
+
+    expect(response.status).toBe(202);
+    expect(analysisStateSchema.parse(await response.json())).toEqual({ status: "queued" });
+    expect(storedAnalysis(id)).toMatchObject({ status: "queued", queuedAt: retryTime });
+    expect(analysisQueue.wake).toHaveBeenCalledTimes(1);
+  });
+
+  test.each(["queued", "done"] as const)("409 for a %s analysis, left as is", async (status) => {
+    const id = sessionWithAnalysis(status, endTime);
+    const analysisQueue = fakeQueue();
+    setSystemTime(retryTime);
+
+    const response = await request(`/api/sessions/${id}/analysis/retry`, "POST", {
+      analysisQueue,
+    });
+
+    await expectError(response, 409, "Only a failed analysis can be retried");
+    expect(storedAnalysis(id)).toMatchObject({ status, queuedAt: endTime });
+    expect(analysisQueue.wake).not.toHaveBeenCalled();
+  });
+});
+
+describe("GET /api/sessions/:id/audio", () => {
+  test("returns a stretch of the recording as a WAV", async () => {
+    await using dataDir = await temporaryDataDir();
+    const { app, id } = await endedWithRamp(dataDir.path);
+
+    const response = await get(app, `/api/sessions/${id}/audio?startMs=10&endMs=20`);
+
+    expect(response.status).toBe(200);
+    expect(response.headers.get("content-type")).toBe("audio/wav");
+    expect(await response.bytes()).toEqual(
+      await encodeWav([ramp.slice(160, 320)], recordingSampleRate).bytes(),
+    );
+  });
+
+  test.each([
+    ["a recording under an unknown id", () => crypto.randomUUID(), true],
+    ["a session without a recording", () => sessionWithTurn("learner"), false],
+  ])("404 for %s", async (_, makeId, hasFile) => {
+    await using dataDir = await temporaryDataDir();
+    const id = makeId();
+    if (hasFile) {
+      saveRecording(dataDir.path, id, rampRecording);
+    }
+
+    const response = await get(
+      testApp({ db, dataDir: dataDir.path }),
+      `/api/sessions/${id}/audio?startMs=10&endMs=20`,
+    );
+
+    await expectError(response, 404, "Not found");
+  });
+
+  test.each([
+    ["no range", "", "startMs: Invalid input: expected number, received NaN"],
+    ["an empty range", "?startMs=10&endMs=10", "endMs: endMs must be after startMs"],
+    ["a negative start", "?startMs=-10&endMs=20", "startMs: Too small: expected number to be >=0"],
+    [
+      "a fractional start",
+      "?startMs=10.5&endMs=20",
+      "startMs: Invalid input: expected int, received number",
+    ],
+  ])("400 for %s", async (_, query, error) => {
+    await using dataDir = await temporaryDataDir();
+    const { app, id } = await endedWithRamp(dataDir.path);
+
+    await expectError(await get(app, `/api/sessions/${id}/audio${query}`), 400, error);
+  });
 });

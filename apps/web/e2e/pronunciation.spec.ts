@@ -20,39 +20,29 @@ function pathsAfter(paths: string[], path: string, occurrence: number): string[]
   return position === undefined ? [] : paths.slice(position + 1);
 }
 
-async function startTalking(page: Page) {
-  await page.goto("/");
+async function talkAndEnd(page: Page) {
   await page.getByRole("button", { name: "Start" }).click();
   await expect(page.getByRole("status")).toHaveText("Listening");
+  await page.getByRole("button", { name: "End" }).click();
 }
 
-test("looks for waiting pronunciation checks as soon as the app opens", async ({ page }) => {
-  await mockBackend(page, { pronunciationModel: true });
+test("looks for waiting checks on open and again at the review", async ({ page }) => {
+  await mockBackend(page, { pronunciationModel: true, analysis: ["queued", "reviewing"] });
   const paths = requestedPaths(page);
 
   await page.goto("/");
-
   await expect.poll(() => paths).toContain(pendingPath);
-});
-
-test("looks again once the saved conversation's analysis reaches the review", async ({ page }) => {
-  await mockBackend(page, { pronunciationModel: true, analysis: ["queued", "reviewing"] });
-  const paths = requestedPaths(page);
-  await startTalking(page);
-
-  await page.getByRole("button", { name: "End" }).click();
+  await talkAndEnd(page);
 
   await expect.poll(() => pathsAfter(paths, analysisPath, 2)).toContain(pendingPath);
 });
 
-test("never looks for waiting checks while the pronunciation model is missing", async ({
-  page,
-}) => {
+test("never looks while the pronunciation model is missing", async ({ page }) => {
   await mockBackend(page, { pronunciationModel: false });
   const paths = requestedPaths(page);
-  await startTalking(page);
 
-  await page.getByRole("button", { name: "End" }).click();
+  await page.goto("/");
+  await talkAndEnd(page);
 
   await expect.poll(() => pathsAfter(paths, uploadPath, 1)).toContain("/api/health");
   expect(paths).not.toContain(pendingPath);

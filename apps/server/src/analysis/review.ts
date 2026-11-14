@@ -32,12 +32,10 @@ function reviewParams(system: string, message: string) {
 
 function checkStop({ stop_reason, stop_details }: Anthropic.Beta.BetaMessage): void {
   if (stop_reason === "refusal") {
-    throw new Error(
-      `Claude refused to review the conversation (category: ${stop_details?.category ?? "none"})`,
-    );
+    throw new Error(`Claude refused to review (category: ${stop_details?.category ?? "none"})`);
   }
   if (stop_reason === "max_tokens") {
-    throw new Error("The review was cut off at the token limit");
+    throw new Error("Review hit the token limit");
   }
 }
 

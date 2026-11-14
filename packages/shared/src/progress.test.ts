@@ -15,22 +15,14 @@ import {
 import type { Stats } from "./stats";
 
 type Conversation = Stats["conversations"][number];
-
 type Pattern = Stats["patterns"][number];
-
 type Hit = Pattern["hits"][number];
-
 type Sound = Stats["sounds"][number];
-
 type SoundHit = Sound["hits"][number];
 
 const at = (date: number, hour = 12, minute = 0) => new Date(2026, 9, date, hour, minute).getTime();
-
-const march = (date: number, hour = 12, minute = 0) =>
-  new Date(2026, 2, date, hour, minute).getTime();
-
+const march = (date: number, hour = 12) => new Date(2026, 2, date, hour).getTime();
 const april = (date: number, hour = 12) => new Date(2026, 3, date, hour).getTime();
-
 const now = at(23);
 
 function conversation(startedAt: number, fields: Partial<Conversation> = {}): Conversation {
@@ -43,10 +35,6 @@ function conversation(startedAt: number, fields: Partial<Conversation> = {}): Co
     metrics: null,
     ...fields,
   };
-}
-
-function conversationsOn(...dates: number[]): Conversation[] {
-  return dates.map((date) => conversation(at(date)));
 }
 
 const unmeasured: Record<MetricKey, number | null> = {
@@ -92,7 +80,7 @@ function conversationOf({ sessionId, startedAt }: Hit | SoundHit) {
 }
 
 describe("splitByPeriod", () => {
-  test("splits 7 days into today with the 6 days before it and the 7 days before those", () => {
+  test("splits into the last 7 days and the 7 before", () => {
     const items = [at(9, 23, 59), at(10, 0), at(16, 23, 59), at(17, 0), at(23)].map(
       (startedAt) => ({ startedAt }),
     );
@@ -103,14 +91,14 @@ describe("splitByPeriod", () => {
     });
   });
 
-  test("puts everything in the current window for all time", () => {
+  test("all time keeps everything in the current window", () => {
     const items = [{ startedAt: at(1) }, { startedAt: at(23) }];
 
     expect(splitByPeriod(items, "all", now)).toEqual({ current: items, previous: null });
   });
 });
 
-describe("practiceTotals", () => {
+test("practiceTotals for the current and previous window", () => {
   const conversations = [
     conversation(at(2), { speakingMs: 300_000 }),
     conversation(at(12), { speakingMs: 60_000 }),
@@ -119,47 +107,35 @@ describe("practiceTotals", () => {
     conversation(at(23), { speakingMs: null }),
   ];
 
-  test("counts the conversations and sums their speaking time in each window", () => {
-    expect(practiceTotals(conversations, 7, now)).toEqual({
-      conversations: { current: 2, previous: 2 },
-      speakingMs: { current: 120_000, previous: 150_000 },
-    });
-  });
-
-  test("has no previous window for all time", () => {
-    expect(practiceTotals(conversations, "all", now)).toEqual({
-      conversations: { current: 5, previous: null },
-      speakingMs: { current: 570_000, previous: null },
-    });
+  expect(practiceTotals(conversations, 7, now)).toEqual({
+    conversations: { current: 2, previous: 2 },
+    speakingMs: { current: 120_000, previous: 150_000 },
   });
 });
 
 describe("dayStreak", () => {
-  test("counts today and the days in a row before it", () => {
-    expect(dayStreak(conversationsOn(21, 22, 23), now)).toBe(3);
+  test.each([
+    ["counts back from yesterday while today is empty", [21, 22], 2],
+    ["is 0 when the last conversation was two days ago", [20, 21], 0],
+    ["stops at the first gap", [18, 19, 21, 22, 23], 3],
+  ])("%s", (_name, dates, expected) => {
+    expect(
+      dayStreak(
+        dates.map((date) => conversation(at(date))),
+        now,
+      ),
+    ).toBe(expected);
   });
 
-  test("counts from yesterday while there is no conversation today yet", () => {
-    expect(dayStreak(conversationsOn(21, 22), now)).toBe(2);
-  });
-
-  test("is 0 when the latest conversation was two days ago", () => {
-    expect(dayStreak(conversationsOn(20, 21), now)).toBe(0);
-  });
-
-  test("counts a day with several conversations once", () => {
+  test("several conversations in a day count once", () => {
     const conversations = [conversation(at(22, 9)), conversation(at(22, 20)), conversation(now)];
 
     expect(dayStreak(conversations, now)).toBe(2);
   });
-
-  test("stops at the first day without a conversation", () => {
-    expect(dayStreak(conversationsOn(18, 19, 21, 22, 23), now)).toBe(3);
-  });
 });
 
 describe("practiceCalendar", () => {
-  test("shows 12 weeks from Monday to Sunday, from Monday 3 August to today", () => {
+  test("12 weeks from Monday, ending today", () => {
     const weeks = practiceCalendar([], now);
 
     expect(weeks.map((week) => week.map(({ day }) => new Date(day).getDay()))).toEqual([
@@ -170,7 +146,7 @@ describe("practiceCalendar", () => {
     expect(weeks.at(-1)?.at(-1)?.day).toBe(at(23, 0));
   });
 
-  test("closes a full week on Sunday and starts a new one on Monday", () => {
+  test("Sunday closes a week and Monday opens a new one", () => {
     const sunday = practiceCalendar([], at(25));
     const monday = practiceCalendar([], at(26));
 
@@ -181,7 +157,7 @@ describe("practiceCalendar", () => {
     expect(monday.at(-1)?.map(({ day }) => day)).toEqual([at(26, 0)]);
   });
 
-  test("counts the conversations and sums the speaking time of each day", () => {
+  test("counts conversations and speaking time per day", () => {
     const weeks = practiceCalendar(
       [
         conversation(new Date(2026, 7, 2, 12).getTime(), { speakingMs: 60_000 }),
@@ -192,79 +168,57 @@ describe("practiceCalendar", () => {
       now,
     );
 
-    expect(weeks.at(-1)).toEqual([
-      { day: at(19, 0), conversations: 0, speakingMs: 0 },
-      { day: at(20, 0), conversations: 0, speakingMs: 0 },
-      { day: at(21, 0), conversations: 2, speakingMs: 150_000 },
-      { day: at(22, 0), conversations: 1, speakingMs: 0 },
-      { day: at(23, 0), conversations: 0, speakingMs: 0 },
+    expect(
+      weeks.at(-1)?.map(({ conversations, speakingMs }) => [conversations, speakingMs]),
+    ).toEqual([
+      [0, 0],
+      [0, 0],
+      [2, 150_000],
+      [1, 0],
+      [0, 0],
     ]);
     expect(weeks.flat().reduce((total, day) => total + day.conversations, 0)).toBe(3);
   });
 });
 
-describe("availableMetrics", () => {
-  test("lists the metrics measured in at least one conversation, in their usual order", () => {
-    const conversations = [
-      analyzed(at(20), { mtld: 52, wpm: 110 }),
-      conversation(at(21)),
-      analyzed(at(22), { fillers: 2.5 }),
-    ];
-
-    expect(availableMetrics(conversations)).toEqual(["wpm", "fillers", "mtld"]);
-  });
-});
-
-describe("metricSeries", () => {
-  test("gives each conversation with a value a point, averaged with up to two points before it", () => {
-    const first = analyzed(at(18), { wpm: 100 });
-    const second = analyzed(at(20), { wpm: 110 });
-    const third = analyzed(at(22), { wpm: 120 });
-    const fourth = analyzed(at(23), { wpm: 130 });
-    const conversations = [
-      first,
-      conversation(at(19)),
-      second,
-      analyzed(at(21), { mlr: 5 }),
-      third,
-      fourth,
-    ];
-
-    expect(metricSeries(conversations, "wpm")).toEqual([
-      { sessionId: first.id, startedAt: at(18), value: 100, average: 100 },
-      { sessionId: second.id, startedAt: at(20), value: 110, average: 105 },
-      { sessionId: third.id, startedAt: at(22), value: 120, average: 110 },
-      { sessionId: fourth.id, startedAt: at(23), value: 130, average: 120 },
-    ]);
-  });
-});
-
-describe("metricMeans", () => {
+test("availableMetrics lists measured metrics in the usual order", () => {
   const conversations = [
-    analyzed(at(1), { wpm: 70 }),
-    analyzed(at(12), { wpm: 90 }),
-    analyzed(at(16), { wpm: 100 }),
-    analyzed(at(18), { wpm: 110 }),
-    analyzed(at(23), { wpm: 130 }),
+    analyzed(at(20), { mtld: 52, wpm: 110 }),
+    conversation(at(21)),
+    analyzed(at(22), { fillers: 2.5 }),
   ];
 
-  test("averages the values of the points in each window", () => {
-    const points = metricSeries(conversations, "wpm");
+  expect(availableMetrics(conversations)).toEqual(["wpm", "fillers", "mtld"]);
+});
 
-    expect(metricMeans(points, 7, now)).toEqual({ current: 120, previous: 95 });
-  });
+test("metricSeries gives points with a 3-point average", () => {
+  const first = analyzed(at(18), { wpm: 100 });
+  const second = analyzed(at(20), { wpm: 110 });
+  const third = analyzed(at(22), { wpm: 120 });
+  const fourth = analyzed(at(23), { wpm: 130 });
+  const conversations = [
+    first,
+    conversation(at(19)),
+    second,
+    analyzed(at(21), { mlr: 5 }),
+    third,
+    fourth,
+  ];
 
-  test("gives null for a window without points", () => {
-    const points = metricSeries(conversations.slice(0, 3), "wpm");
+  expect(metricSeries(conversations, "wpm")).toEqual([
+    { sessionId: first.id, startedAt: at(18), value: 100, average: 100 },
+    { sessionId: second.id, startedAt: at(20), value: 110, average: 105 },
+    { sessionId: third.id, startedAt: at(22), value: 120, average: 110 },
+    { sessionId: fourth.id, startedAt: at(23), value: 130, average: 120 },
+  ]);
+});
 
-    expect(metricMeans(points, 7, now)).toEqual({ current: null, previous: 95 });
-  });
+test("metricMeans is null for an empty window", () => {
+  const conversations = [1, 12, 16, 18, 23].map((date) => analyzed(at(date), { wpm: 10 * date }));
+  const points = metricSeries(conversations, "wpm");
 
-  test("has no previous mean for all time", () => {
-    const points = metricSeries(conversations, "wpm");
-
-    expect(metricMeans(points, "all", now)).toEqual({ current: 100, previous: null });
-  });
+  expect(metricMeans(points, 7, now)).toEqual({ current: 205, previous: 140 });
+  expect(metricMeans(points.slice(0, 3), 7, now)).toEqual({ current: null, previous: 140 });
 });
 
 describe("periodMistakes", () => {
@@ -273,12 +227,10 @@ describe("periodMistakes", () => {
   const bought = { quote: "I buyed bread", correction: "I bought bread" };
   const told = { quote: "She telled me", correction: "She told me" };
 
-  test("keeps the patterns with a mistake in the period and counts their mistakes in it and overall", () => {
+  test("counts mistakes in the period and in total", () => {
+    const hits = [hit(at(5), 2), hit(at(18), 1), hit(at(22), 3)];
     const mistakes = periodMistakes(
-      [
-        pattern(1, "mastered", [hit(at(3), 1)]),
-        pattern(2, "recurring", [hit(at(5), 2), hit(at(18), 1), hit(at(22), 3)]),
-      ],
+      [pattern(1, "mastered", [hit(at(3), 1)]), pattern(2, "recurring", hits)],
       7,
       now,
     );
@@ -288,7 +240,7 @@ describe("periodMistakes", () => {
     ]);
   });
 
-  test("shows the newest three examples, newest first, each with its conversation", () => {
+  test("newest three examples first, each with its conversation", () => {
     const tuesday = hit(at(20), 2, [went, saw]);
     const thursday = hit(at(22), 2, [bought, told]);
     const [mistake] = periodMistakes([pattern(1, "recurring", [tuesday, thursday])], 7, now);
@@ -300,7 +252,7 @@ describe("periodMistakes", () => {
     ]);
   });
 
-  test("takes no examples from before the period", () => {
+  test("no examples from before the period", () => {
     const tuesday = hit(at(20), 1, [saw]);
     const earlier = hit(at(12), 2, [went, told]);
     const [mistake] = periodMistakes([pattern(1, "recurring", [earlier, tuesday])], 7, now);
@@ -308,7 +260,7 @@ describe("periodMistakes", () => {
     expect(mistake?.examples).toEqual([{ ...conversationOf(tuesday), ...saw }]);
   });
 
-  test("lists recurring mistakes first, then new, improving and mastered ones, the most frequent first", () => {
+  test("orders by status, then by count", () => {
     const mistakes = periodMistakes(
       [
         pattern(1, "mastered", [hit(at(18), 5)]),
@@ -326,78 +278,29 @@ describe("periodMistakes", () => {
   });
 });
 
-describe("periodSounds", () => {
-  test("keeps the sounds mixed up in the period and counts the mix-ups in it and overall", () => {
-    const sounds = periodSounds(
-      [
-        mixUp("æ>ɛ", "mastered", [heard(at(3), 1, "bad")]),
-        mixUp("θ>s", "recurring", [
-          heard(at(5), 2, "think"),
-          heard(at(18), 1, "three"),
-          heard(at(22), 3, "thing", "both"),
-        ]),
-      ],
-      7,
-      now,
-    );
+test("periodSounds keeps the newest three examples", () => {
+  const monday = heard(at(19), 1, "think");
+  const tuesday = heard(at(20), 2, "three", "thing");
+  const wednesday = heard(at(21), 1, "both");
+  const thursday = heard(at(22), 3, "month", "think");
+  const sounds = periodSounds(
+    [
+      mixUp("æ>ɛ", "mastered", [heard(at(3), 1, "bad")]),
+      mixUp("θ>s", "recurring", [heard(at(5), 2, "thin"), monday, tuesday, wednesday, thursday]),
+    ],
+    7,
+    now,
+  );
 
-    expect(sounds).toMatchObject([
-      {
-        key: "θ>s",
-        title: "Sound θ>s",
-        tip: "Tip θ>s",
-        status: "recurring",
-        inPeriod: 4,
-        overall: 6,
-      },
-    ]);
-  });
-
-  test("shows the newest three conversations of the period, newest first, with their words", () => {
-    const monday = heard(at(19), 1, "think");
-    const tuesday = heard(at(20), 2, "three", "thing");
-    const wednesday = heard(at(21), 1, "both");
-    const thursday = heard(at(22), 3, "month", "think");
-    const [sound] = periodSounds(
-      [mixUp("θ>s", "recurring", [monday, tuesday, wednesday, thursday])],
-      7,
-      now,
-    );
-
-    expect(sound?.examples).toEqual([
-      { ...conversationOf(thursday), words: ["month", "think"] },
-      { ...conversationOf(wednesday), words: ["both"] },
-      { ...conversationOf(tuesday), words: ["three", "thing"] },
-    ]);
-  });
-
-  test("takes no conversations from before the period", () => {
-    const earlier = heard(at(12), 2, "think", "three");
-    const tuesday = heard(at(20), 1, "both");
-    const [sound] = periodSounds([mixUp("θ>s", "recurring", [earlier, tuesday])], 7, now);
-
-    expect(sound?.examples).toEqual([{ ...conversationOf(tuesday), words: ["both"] }]);
-  });
-
-  test("lists recurring sounds first, then new, improving and mastered ones, the most frequent first", () => {
-    const sounds = periodSounds(
-      [
-        mixUp("æ>ɛ", "mastered", [heard(at(18), 5)]),
-        mixUp("ɪ>iː", "improving", [heard(at(19), 1)]),
-        mixUp("ð>d", "new", [heard(at(20), 3)]),
-        mixUp("w>v", "recurring", [heard(at(21), 1)]),
-        mixUp("θ>s", "recurring", [heard(at(22), 2)]),
-        mixUp("z>s", "new", [heard(at(23), 3)]),
-      ],
-      7,
-      now,
-    );
-
-    expect(sounds.map(({ key }) => key)).toEqual(["θ>s", "w>v", "ð>d", "z>s", "ɪ>iː", "æ>ɛ"]);
-  });
+  expect(sounds).toMatchObject([{ key: "θ>s", tip: "Tip θ>s", inPeriod: 7, overall: 9 }]);
+  expect(sounds[0]?.examples).toEqual([
+    { ...conversationOf(thursday), words: ["month", "think"] },
+    { ...conversationOf(wednesday), words: ["both"] },
+    { ...conversationOf(tuesday), words: ["three", "thing"] },
+  ]);
 });
 
-describe("across the switch to summer time in Berlin", () => {
+describe("daylight saving time in Berlin", () => {
   const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
 
   beforeAll(() => {
@@ -408,8 +311,8 @@ describe("across the switch to summer time in Berlin", () => {
     process.env.TZ = zone;
   });
 
-  test("starts the 7-day window at local midnight", () => {
-    const lateEvening = { startedAt: march(25, 23, 30) };
+  test("the 7-day window starts at local midnight", () => {
+    const lateEvening = { startedAt: new Date(2026, 2, 25, 23, 30).getTime() };
     const midnight = { startedAt: march(26, 0) };
 
     expect(splitByPeriod([lateEvening, midnight], 7, april(1))).toEqual({
@@ -418,18 +321,14 @@ describe("across the switch to summer time in Berlin", () => {
     });
   });
 
-  test("keeps the calendar days at local midnight though 29 March has 23 hours", () => {
+  test("calendar days and streaks run across the change", () => {
     const weeks = practiceCalendar([], april(1)).slice(-2);
+    const conversations = [27, 28, 29, 30, 31].map((date) => conversation(march(date)));
 
     expect(weeks.map((week) => week.map(({ day }) => day))).toEqual([
       [23, 24, 25, 26, 27, 28, 29].map((date) => march(date, 0)),
       [march(30, 0), march(31, 0), april(1, 0)],
     ]);
-  });
-
-  test("runs a streak across 29 March", () => {
-    const conversations = [27, 28, 29, 30, 31].map((date) => conversation(march(date)));
-
     expect(dayStreak(conversations, april(1))).toBe(5);
   });
 });

@@ -1,21 +1,14 @@
-import { expect, test } from "bun:test";
-import type { PronunciationResult, PronunciationState } from "@triolingo/shared/pronunciation";
+import { describe, expect, test } from "bun:test";
+import type { PronunciationState } from "@triolingo/shared/pronunciation";
 import { type Settings, defaultSettings } from "@triolingo/shared/settings";
 import { speech } from "../analysis/test-speech";
 import type { TurnWords } from "../analysis/turns";
+import { pronunciationResult } from "../db/test-db";
 import { initialPronunciation, pronunciationMetrics } from "./state";
 
 const checkOn: Settings = { ...defaultSettings, pronunciationCheck: true };
 
-const result: PronunciationResult = {
-  phonesChecked: 40,
-  cleanPhones: ["w", "ɛ", "n", "t"],
-  correctPct: 92.5,
-  sounds: [],
-  unreduced: [],
-  unreducedWords: 3,
-  unclear: [],
-};
+const result = pronunciationResult({ correctPct: 92.5, unreducedWords: 3 });
 
 const noMetrics = { correctSounds: null, unreducedVowels: null };
 
@@ -23,43 +16,45 @@ function learnerTurn(...texts: string[]): TurnWords {
   return { number: 1, liveText: texts.join(" "), startMs: 0, endMs: 3000, words: speech(...texts) };
 }
 
-test("an English conversation waits for the check when it is on and the learner said a real word", () => {
-  const turnWords = [learnerTurn("Um,", "I", "went", "home.")];
+describe("initialPronunciation", () => {
+  test("pending when the check is on and a real word was said", () => {
+    const turnWords = [learnerTurn("Um,", "I", "went", "home.")];
 
-  expect(initialPronunciation("en", checkOn, turnWords)).toEqual({ status: "pending" });
-});
+    expect(initialPronunciation("en", checkOn, turnWords)).toEqual({ status: "pending" });
+  });
 
-test("the check is skipped when it is off, for Spanish, and when the learner said only fillers or nothing", () => {
-  const skipped: PronunciationState = { status: "skipped" };
-
-  expect(initialPronunciation("en", defaultSettings, [learnerTurn("I", "went")])).toEqual(skipped);
-  expect(initialPronunciation("es", checkOn, [learnerTurn("Fui", "a", "casa.")])).toEqual(skipped);
-  expect(initialPronunciation("en", checkOn, [learnerTurn("Um,", "uh")])).toEqual(skipped);
-  expect(initialPronunciation("en", checkOn, [learnerTurn()])).toEqual(skipped);
-});
-
-test("a done check gives the share of correct sounds and the words with full vowels per 100 words", () => {
-  expect(pronunciationMetrics({ status: "done", result }, 60)).toEqual({
-    correctSounds: 92.5,
-    unreducedVowels: 5,
+  test.each([
+    ["the check is off", "en", defaultSettings, ["I", "went"]],
+    ["the language is Spanish", "es", checkOn, ["Fui", "a", "casa."]],
+    ["the learner said only fillers", "en", checkOn, ["Um,", "uh"]],
+    ["the learner said nothing", "en", checkOn, []],
+  ] as const)("skipped when %s", (_, language, settings, texts) => {
+    expect(initialPronunciation(language, settings, [learnerTurn(...texts)])).toEqual({
+      status: "skipped",
+    });
   });
 });
 
-test("a done check that checked no sound gives no metrics", () => {
-  const nothingChecked = { ...result, phonesChecked: 0, cleanPhones: [], correctPct: null };
+describe("pronunciationMetrics", () => {
+  test("done: correct share and unreduced words per 100 words", () => {
+    expect(pronunciationMetrics({ status: "done", result }, 60)).toEqual({
+      correctSounds: 92.5,
+      unreducedVowels: 5,
+    });
+  });
 
-  expect(pronunciationMetrics({ status: "done", result: nothingChecked }, 60)).toEqual(noMetrics);
-});
+  test("none when the done check covered no sound", () => {
+    const nothingChecked = pronunciationResult({ phonesChecked: 0, correctPct: null });
 
-test("a check that isn't done, or a state that isn't known yet, gives no metrics", () => {
-  const states: (PronunciationState | null)[] = [
-    null,
-    { status: "pending" },
-    { status: "skipped" },
-    { status: "unavailable", reason: "webgpu" },
-  ];
+    expect(pronunciationMetrics({ status: "done", result: nothingChecked }, 60)).toEqual(noMetrics);
+  });
 
-  for (const state of states) {
+  test.each<[string, PronunciationState | null]>([
+    ["no stored state", null],
+    ["a pending check", { status: "pending" }],
+    ["a skipped check", { status: "skipped" }],
+    ["an unavailable check", { status: "unavailable", reason: "webgpu" }],
+  ])("none for %s", (_, state) => {
     expect(pronunciationMetrics(state, 60)).toEqual(noMetrics);
-  }
+  });
 });

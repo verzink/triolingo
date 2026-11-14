@@ -1,13 +1,17 @@
 import { type LanguageCode, languages } from "@triolingo/shared/languages";
 import type { Report as ReportData } from "@triolingo/shared/report";
+import { ArrowRight, CircleCheck, Crosshair } from "lucide-react";
+import type { ReactNode } from "react";
 import { snippetUrl } from "../api/sessions";
 import { useClipPlayer } from "../audio/clip-player";
+import { tile } from "../ui/glass-card";
 import { Section } from "../ui/Section";
 import { speakingTime } from "./format";
 import { MetricTable } from "./MetricTable";
 import { PronunciationSection } from "./PronunciationSection";
 import { Rewrite } from "./Rewrite";
 import { SnippetButton } from "./SnippetButton";
+import { Tip } from "./Tip";
 
 const dateTime = new Intl.DateTimeFormat("en-GB", { dateStyle: "long", timeStyle: "short" });
 
@@ -19,113 +23,148 @@ export function Report({ report }: { report: ReportData }) {
     `${speakingTime(report.speakingMs)} of speaking`,
   ];
   const { practiceLanguage, explanationLanguage } = report;
+  const pairedReview = report.strengths.length > 0 && report.keyIssues.length > 0;
+  const pairedNumbers = report.metrics.length > 0 && report.nextFocus.length > 0;
 
   return (
     <>
-      <p className="mt-4 text-muted">{details.join(" · ")}</p>
-      <p lang={explanationLanguage} className="mt-6">
+      <p className="mt-2 text-muted">{details.join(" · ")}</p>
+      <p
+        lang={explanationLanguage}
+        className="mt-8 rounded-3xl border border-accent-bright/25 bg-linear-to-br from-selected/50 to-surface/70 px-6 py-5 text-lg/relaxed shadow-glass sm:px-8 sm:py-6"
+      >
         {report.summary}
       </p>
-      {report.contextFeedback.trim() !== "" && (
-        <Section title="How the task went">
-          <p lang={explanationLanguage}>{report.contextFeedback}</p>
-        </Section>
-      )}
-      {report.strengths.length > 0 && (
-        <Section title="What went well">
-          <ul lang={explanationLanguage} className="space-y-4">
-            {report.strengths.map(({ title, detail, quote }, index) => (
-              <li key={index}>
-                <p className="font-medium">{title}</p>
-                <p>{detail}</p>
-                {quote.trim() !== "" && (
-                  <p lang={practiceLanguage} className="mt-1 text-muted">
-                    “{quote}”
-                  </p>
-                )}
-              </li>
-            ))}
-          </ul>
-        </Section>
-      )}
-      {report.keyIssues.length > 0 && (
-        <Section title="What to work on">
-          <ul className="space-y-4">
-            {report.keyIssues.map(({ title, why, tip }, index) => (
-              <li key={index}>
-                <p lang={explanationLanguage} className="font-medium">
-                  {title}
-                </p>
-                <p lang={explanationLanguage}>{why}</p>
-                <p className="mt-1">
-                  <span className="font-medium">Tip:</span>{" "}
-                  <span lang={explanationLanguage}>{tip}</span>
-                </p>
-              </li>
-            ))}
-          </ul>
-        </Section>
-      )}
-      <Section title="Mistakes">
-        {report.mistakes.length === 0 ? (
-          <p>No mistakes worth mentioning this time.</p>
-        ) : (
-          <ul className="space-y-4">
-            {report.mistakes.map((mistake, index) => {
-              const src =
-                mistake.snippet === null ? null : snippetUrl(report.sessionId, mistake.snippet);
-              return (
-                <Mistake
-                  key={index}
-                  mistake={mistake}
-                  practiceLanguage={practiceLanguage}
-                  explanationLanguage={explanationLanguage}
-                  src={src}
-                  playing={src !== null && src === player.playing}
-                  onToggle={player.toggle}
-                />
-              );
-            })}
-          </ul>
+      <div className="grid lg:grid-cols-2 lg:gap-x-6">
+        {report.contextFeedback.trim() !== "" && (
+          <Cell wide>
+            <Section title="How the task went">
+              <p lang={explanationLanguage}>{report.contextFeedback}</p>
+            </Section>
+          </Cell>
         )}
-      </Section>
-      {report.betterPhrasing.length > 0 && (
-        <Section title="Say it more naturally">
-          <ul className="space-y-4">
-            {report.betterPhrasing.map(({ original, natural, why }, index) => (
-              <li key={index}>
-                <Rewrite said={original} better={natural} lang={practiceLanguage} />
-                <p lang={explanationLanguage} className="mt-1 text-muted">
-                  {why}
-                </p>
-              </li>
-            ))}
-          </ul>
-        </Section>
-      )}
-      {report.pronunciation !== null && (
-        <PronunciationSection
-          sessionId={report.sessionId}
-          pronunciation={report.pronunciation}
-          player={player}
-        />
-      )}
-      {report.metrics.length > 0 && (
-        <Section title="Your numbers">
-          <MetricTable report={report} />
-        </Section>
-      )}
-      {report.nextFocus.length > 0 && (
-        <Section title="Next time">
-          <ul lang={explanationLanguage} className="list-disc space-y-2 pl-5">
-            {report.nextFocus.map((focus, index) => (
-              <li key={index}>{focus}</li>
-            ))}
-          </ul>
-        </Section>
-      )}
+        {report.strengths.length > 0 && (
+          <Cell wide={!pairedReview}>
+            <Section title="What went well">
+              <ul lang={explanationLanguage} className="space-y-5">
+                {report.strengths.map(({ title, detail, quote }, index) => (
+                  <li key={index} className="flex gap-3">
+                    <CircleCheck aria-hidden className="mt-0.5 size-5 shrink-0 text-positive" />
+                    <div>
+                      <p className="font-semibold">{title}</p>
+                      <p className="mt-1">{detail}</p>
+                      {quote.trim() !== "" && (
+                        <p lang={practiceLanguage} className="mt-2 text-muted">
+                          “{quote}”
+                        </p>
+                      )}
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </Section>
+          </Cell>
+        )}
+        {report.keyIssues.length > 0 && (
+          <Cell wide={!pairedReview}>
+            <Section title="What to work on">
+              <ul className="space-y-5">
+                {report.keyIssues.map(({ title, why, tip }, index) => (
+                  <li key={index} className="flex gap-3">
+                    <Crosshair aria-hidden className="mt-0.5 size-5 shrink-0 text-accent-ink" />
+                    <div>
+                      <p lang={explanationLanguage} className="font-semibold">
+                        {title}
+                      </p>
+                      <p lang={explanationLanguage} className="mt-1">
+                        {why}
+                      </p>
+                      <Tip text={tip} lang={explanationLanguage} />
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </Section>
+          </Cell>
+        )}
+        <Cell wide>
+          <Section title="Mistakes">
+            {report.mistakes.length === 0 ? (
+              <p>No mistakes worth mentioning this time.</p>
+            ) : (
+              <ul className="space-y-3">
+                {report.mistakes.map((mistake, index) => {
+                  const src =
+                    mistake.snippet === null ? null : snippetUrl(report.sessionId, mistake.snippet);
+                  return (
+                    <Mistake
+                      key={index}
+                      mistake={mistake}
+                      practiceLanguage={practiceLanguage}
+                      explanationLanguage={explanationLanguage}
+                      src={src}
+                      playing={src !== null && src === player.playing}
+                      onToggle={player.toggle}
+                    />
+                  );
+                })}
+              </ul>
+            )}
+          </Section>
+        </Cell>
+        {report.betterPhrasing.length > 0 && (
+          <Cell wide>
+            <Section title="Say it more naturally">
+              <ul className="space-y-3">
+                {report.betterPhrasing.map(({ original, natural, why }, index) => (
+                  <li key={index} className={tile}>
+                    <Rewrite said={original} better={natural} lang={practiceLanguage} />
+                    <p lang={explanationLanguage} className="mt-1.5 text-muted">
+                      {why}
+                    </p>
+                  </li>
+                ))}
+              </ul>
+            </Section>
+          </Cell>
+        )}
+        {report.pronunciation !== null && (
+          <Cell wide>
+            <PronunciationSection
+              sessionId={report.sessionId}
+              pronunciation={report.pronunciation}
+              player={player}
+            />
+          </Cell>
+        )}
+        {report.metrics.length > 0 && (
+          <Cell wide={!pairedNumbers}>
+            <Section title="Your numbers">
+              <MetricTable report={report} />
+            </Section>
+          </Cell>
+        )}
+        {report.nextFocus.length > 0 && (
+          <Cell wide={!pairedNumbers}>
+            <Section title="Next time">
+              <ul lang={explanationLanguage} className="space-y-3">
+                {report.nextFocus.map((focus, index) => (
+                  <li key={index} className="flex gap-3">
+                    <ArrowRight aria-hidden className="mt-1 size-4 shrink-0 text-accent-ink" />
+                    {focus}
+                  </li>
+                ))}
+              </ul>
+            </Section>
+          </Cell>
+        )}
+      </div>
     </>
   );
+}
+
+function Cell({ wide = false, children }: { wide?: boolean; children: ReactNode }) {
+  return <div className={wide ? "grid lg:col-span-2" : "grid"}>{children}</div>;
 }
 
 function Mistake({
@@ -144,19 +183,21 @@ function Mistake({
   onToggle: (src: string) => void;
 }) {
   return (
-    <li>
-      <div className="flex items-baseline gap-3">
+    <li className={tile}>
+      <div className="flex items-start gap-3">
         <Rewrite said={mistake.quote} better={mistake.correction} lang={practiceLanguage} />
         {mistake.severity === "low" && (
-          <span className="shrink-0 rounded border border-line px-1.5 text-xs text-muted">
+          <span className="mt-0.5 shrink-0 rounded-full border border-line px-2 text-xs text-muted">
             minor
           </span>
         )}
         {src !== null && (
-          <SnippetButton quote={mistake.quote} playing={playing} onToggle={() => onToggle(src)} />
+          <span className="-my-0.5 ml-auto">
+            <SnippetButton quote={mistake.quote} playing={playing} onToggle={() => onToggle(src)} />
+          </span>
         )}
       </div>
-      <p lang={explanationLanguage} className="mt-1 text-muted">
+      <p lang={explanationLanguage} className="mt-1.5 text-muted">
         {mistake.explanation}
       </p>
     </li>

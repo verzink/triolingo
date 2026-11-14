@@ -27,14 +27,14 @@ export function FeedbackStatus({
 }) {
   return (
     <>
-      <p>{lines[feedback.state]}</p>
+      <p className="font-medium">{lines[feedback.state]}</p>
       {unfinished.has(feedback.state) && (
-        <p className="text-sm text-muted">This usually takes a minute or two.</p>
+        <p className="mt-1 text-sm text-muted">This usually takes a minute or two.</p>
       )}
       {"retry" in feedback && (
         <button
           type="button"
-          className={`mt-3 ${outlineButton}`}
+          className={`mt-4 ${outlineButton}`}
           onClick={() => {
             region.current?.focus();
             feedback.retry();

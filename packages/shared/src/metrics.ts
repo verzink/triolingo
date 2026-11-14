@@ -41,7 +41,7 @@ export const metrics: Record<MetricKey, MetricDefinition> = {
     better: "higher",
     group: "fluency",
     requires: null,
-    hint: "The average number of words you say in a row before pausing, one of the most reliable signs of fluency.",
+    hint: "Your average run of words before a pause, a strong sign of fluency.",
   },
   midClausePauses: {
     label: "Mid-sentence pauses",
@@ -50,7 +50,7 @@ export const metrics: Record<MetricKey, MetricDefinition> = {
     better: "lower",
     group: "fluency",
     requires: null,
-    hint: "Pauses of 0.25 s or more inside a sentence, usually while you look for a word or build the phrase.",
+    hint: "Pauses of 0.25 s or more inside a sentence, usually while you look for a word.",
   },
   longPauses: {
     label: "Long pauses",
@@ -59,7 +59,7 @@ export const metrics: Record<MetricKey, MetricDefinition> = {
     better: "lower",
     group: "fluency",
     requires: null,
-    hint: "Pauses longer than one second, wherever they happen.",
+    hint: "Any pause of a second or more, mid-sentence or not.",
   },
   fillers: {
     label: "Filler words",
@@ -68,7 +68,7 @@ export const metrics: Record<MetricKey, MetricDefinition> = {
     better: "lower",
     group: "fluency",
     requires: "fillerWords",
-    hint: "Fillers like um and uh, which are fine in small amounts because native speakers use them too.",
+    hint: "Fillers like um and uh. Native speakers use a few too.",
   },
   errors: {
     label: "Mistakes",
@@ -86,7 +86,7 @@ export const metrics: Record<MetricKey, MetricDefinition> = {
     better: "higher",
     group: "vocabulary",
     requires: null,
-    hint: "How varied your words are, measured in a way that does not depend on how long you talked.",
+    hint: "How varied your words are. Short and long conversations compare fairly.",
   },
   wordsPerTurn: {
     label: "Answer length",
@@ -95,7 +95,7 @@ export const metrics: Record<MetricKey, MetricDefinition> = {
     better: "higher",
     group: "vocabulary",
     requires: null,
-    hint: "How fully you answer: short replies give less practice, and longer ones show growing confidence.",
+    hint: "The average length of your answers. Longer ones mean more practice.",
   },
   correctSounds: {
     label: "Correct sounds",
@@ -114,7 +114,7 @@ export const metrics: Record<MetricKey, MetricDefinition> = {
     better: "lower",
     group: "pronunciation",
     requires: "pronunciation",
-    hint: "Words where an unstressed syllable kept a full vowel, a sign of misplaced stress or of rhythm carried over from your native language.",
+    hint: "Words where an unstressed syllable kept its full vowel, often a sign of misplaced stress.",
   },
 };
 

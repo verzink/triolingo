@@ -1,12 +1,13 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import type { PendingCheck, PronunciationOutcome } from "@triolingo/shared/pronunciation";
 import { act, cleanup, renderHook } from "@testing-library/react";
+import type { PronunciationOutcome } from "@triolingo/shared/pronunciation";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { modelInstalled, pendingChecks, savePronunciation } from "../api/pronunciation";
 import { Conversation } from "../conversation/context";
 import { useBackgroundChecks } from "./background-checks";
 import type { checkPronunciation } from "./check";
+import { doneOutcome, waitingCheck } from "./test-checks";
 import { grantLocks } from "./test-locks";
 
 const fakes = vi.hoisted(() => ({
@@ -27,29 +28,12 @@ vi.mock("./check", () => ({ checkPronunciation: fakes.checkPronunciation }));
 const first = "5b1e9c3a-7d24-4f68-8a0b-2c6e1f9d4a37";
 const second = "9e4c2a71-3b8d-4f05-b6e2-7a1d0c5f8b93";
 
-const done: PronunciationOutcome = {
-  status: "done",
-  result: {
-    phonesChecked: 2,
-    cleanPhones: ["iː"],
-    correctPct: 50,
-    sounds: [],
-    unreduced: [],
-    unreducedWords: 0,
-    unclear: [],
-  },
-};
-
 beforeEach(grantLocks);
 
 afterEach(() => {
   cleanup();
   vi.resetAllMocks();
 });
-
-function waitingCheck(sessionId: string): PendingCheck {
-  return { sessionId, audioMs: 1000, turns: [] };
-}
 
 function serverWaitingFor(...sessionIds: string[]) {
   const waiting = new Set(sessionIds);
@@ -59,7 +43,7 @@ function serverWaitingFor(...sessionIds: string[]) {
     waiting.delete(sessionId);
     return Promise.resolve();
   });
-  fakes.checkPronunciation.mockResolvedValue(done);
+  fakes.checkPronunciation.mockResolvedValue(doneOutcome);
   return waiting;
 }
 
@@ -74,11 +58,7 @@ function renderBackgroundChecks(queryClient: QueryClient) {
   });
 }
 
-function settle() {
-  return act(() => new Promise((resolve) => setTimeout(resolve, 0)));
-}
-
-test("starts no new check while a conversation runs and carries on once it is over", async () => {
+test("starts no check while busy and carries on afterwards", async () => {
   const waiting = serverWaitingFor(first, second);
   const checking = Promise.withResolvers<PronunciationOutcome>();
   fakes.checkPronunciation.mockReturnValueOnce(checking.promise);
@@ -86,8 +66,8 @@ test("starts no new check while a conversation runs and carries on once it is ov
   await vi.waitFor(() => expect(fakes.checkPronunciation).toHaveBeenCalledOnce());
 
   rerender({ busy: true });
-  checking.resolve(done);
-  await settle();
+  checking.resolve(doneOutcome);
+  await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
 
   expect(waiting).toEqual(new Set([second]));
   expect(fakes.checkPronunciation).toHaveBeenCalledOnce();
@@ -96,14 +76,14 @@ test("starts no new check while a conversation runs and carries on once it is ov
   await vi.waitFor(() => expect(waiting.size).toBe(0));
 });
 
-test("refreshes what the app shows about a conversation once its check is saved", async () => {
+test("invalidates the session queries once a check is saved", async () => {
   serverWaitingFor(first);
   const queryClient = new QueryClient();
   const reportKey = ["sessions", first, "report"];
-  queryClient.setQueryData(reportKey, "the report before the check");
+  queryClient.setQueryData(reportKey, "report before the check");
 
   renderBackgroundChecks(queryClient);
 
   await vi.waitFor(() => expect(queryClient.getQueryState(reportKey)?.isInvalidated).toBe(true));
-  expect(fakes.savePronunciation).toHaveBeenCalledExactlyOnceWith(first, done);
+  expect(fakes.savePronunciation).toHaveBeenCalledExactlyOnceWith(first, doneOutcome);
 });

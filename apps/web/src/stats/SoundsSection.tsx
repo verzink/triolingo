@@ -7,8 +7,9 @@ import {
 } from "@triolingo/shared/progress";
 import type { Stats } from "@triolingo/shared/stats";
 import { Tip } from "../report/Tip";
+import { tile } from "../ui/glass-card";
 import { outlineButton } from "../ui/outline-button";
-import { Section } from "../ui/Section";
+import { Card } from "./Card";
 import { conversationTime } from "./history";
 import { howOften } from "./how-often";
 import { periodPhrases } from "./period";
@@ -41,31 +42,31 @@ export function SoundsSection({
   if (sounds.length === 0 && !conversations.some(pronunciationChecked)) {
     return null;
   }
-
-  return (
-    <Section title="Sounds">
-      {soundsInPeriod.length === 0 ? (
-        <p>
-          {periodConversations.some(pronunciationChecked)
+  if (soundsInPeriod.length === 0) {
+    return (
+      <Card
+        title="Sounds"
+        subline={
+          periodConversations.some(pronunciationChecked)
             ? `No sounds came out differently ${periodPhrases[period]}.`
-            : `No pronunciation checks ${periodPhrases[period]}.`}
-        </p>
-      ) : (
-        <>
-          <p className="text-muted">Sounds that came out differently {periodPhrases[period]}.</p>
-          <ul ref={list} className="mt-6 space-y-8">
-            {soundsInPeriod.slice(0, shown).map((sound) => (
-              <SoundItem key={sound.key} sound={sound} period={period} />
-            ))}
-          </ul>
-          {nextBatch > 0 && (
-            <button type="button" className={`mt-8 ${outlineButton}`} onClick={showMore}>
-              Show {nextBatch} more
-            </button>
-          )}
-        </>
+            : `No pronunciation checks ${periodPhrases[period]}.`
+        }
+      />
+    );
+  }
+  return (
+    <Card title="Sounds" subline={`Sounds that came out differently ${periodPhrases[period]}.`}>
+      <ul ref={list} className="mt-5 space-y-3">
+        {soundsInPeriod.slice(0, shown).map((sound) => (
+          <SoundItem key={sound.key} sound={sound} period={period} />
+        ))}
+      </ul>
+      {nextBatch > 0 && (
+        <button type="button" className={`mt-5 ${outlineButton}`} onClick={showMore}>
+          Show {nextBatch} more
+        </button>
       )}
-    </Section>
+    </Card>
   );
 }
 
@@ -73,12 +74,12 @@ function SoundItem({ sound, period }: { sound: PeriodSound; period: Period }) {
   const { title, tip, status, inPeriod, overall, examples } = sound;
 
   return (
-    <li>
-      <h3 tabIndex={-1} className="flex flex-wrap items-baseline gap-x-2 gap-y-1 font-medium">
+    <li className={tile}>
+      <h3 tabIndex={-1} className="flex flex-wrap items-center gap-x-2.5 gap-y-1 font-semibold">
         {title} <StatusBadge status={status} />
       </h3>
       <p className="mt-1 text-sm text-muted">{howOften(inPeriod, overall, period)}</p>
-      <ul className="mt-3 space-y-3">
+      <ul className="mt-3 space-y-2">
         {examples.map(({ sessionId, startedAt, words }) => (
           <li key={sessionId} className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
             {words.join(", ")}

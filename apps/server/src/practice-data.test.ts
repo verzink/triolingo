@@ -1,18 +1,16 @@
-import { expect, test } from "bun:test";
+import { describe, expect, test } from "bun:test";
 import { join } from "node:path";
 import { type Settings, defaultSettings } from "@triolingo/shared/settings";
-import { encodeWav, recordingSampleRate } from "@triolingo/shared/wav";
 import { count, getTableName } from "drizzle-orm";
 import { sampleReview } from "./analysis/test-review";
 import { type Database, openDatabase } from "./db/client";
 import * as schema from "./db/schema";
+import { addAnalysis, addTurns, testDb } from "./db/test-db";
 import { recordPatterns } from "./learning/patterns";
 import { recordingPath, saveRecording } from "./recording";
 import { createSession } from "./sessions";
 import { readSettings, writeSettings } from "./settings";
-import { type TestApp, localHeaders, postEnd, temporaryDataDir, testApp } from "./test-app";
-
-const recording = await encodeWav([Int16Array.of(0, 1200, -1200)], recordingSampleRate).bytes();
+import { type TestApp, localHeaders, shortRecording, temporaryDataDir, testApp } from "./test-app";
 
 const practiceTables = [
   schema.sessions,
@@ -30,31 +28,14 @@ function deleteData(app: TestApp) {
 
 function sessionWithLearnerTurn(db: Database) {
   const id = createSession(db).id;
-  db.insert(schema.turns).values({ sessionId: id, speaker: "learner", text: "Hi!", atMs: 0 }).run();
+  addTurns(db, id, [{ speaker: "learner", text: "Hi!", atMs: 0 }]);
   return id;
 }
 
-function recordingExists(dataDir: string, sessionId: string) {
-  return Bun.file(recordingPath(dataDir, sessionId)).exists();
-}
-
-function nonEmptyTables(db: Database) {
-  return practiceTables
-    .filter((table) => db.select({ rows: count() }).from(table).get()?.rows !== 0)
-    .map((table) => getTableName(table));
-}
-
-test("DELETE /api/data removes every conversation, pattern, memory and recording but keeps the settings and the database", async () => {
-  await using dataDir = await temporaryDataDir();
-  const databasePath = join(dataDir.path, "triolingo.db");
-  const db = openDatabase(databasePath);
-  const settings: Settings = { ...defaultSettings, theme: "dark", partnerName: "Sam" };
-  writeSettings(db, settings);
+function seedPracticeData(db: Database, dataDir: string) {
   const first = sessionWithLearnerTurn(db);
   const second = createSession(db).id;
-  db.insert(schema.analyses)
-    .values({ sessionId: first, status: "done", queuedAt: new Date(), review: sampleReview })
-    .run();
+  addAnalysis(db, first, { review: sampleReview });
   recordPatterns(db, first, sampleReview);
   recordPatterns(db, second, {
     ...sampleReview,
@@ -67,38 +48,56 @@ test("DELETE /api/data removes every conversation, pattern, memory and recording
       { ...fact, sessionId: null, text: "Is a nurse." },
     ])
     .run();
-  saveRecording(dataDir.path, first, recording);
-  saveRecording(dataDir.path, second, recording);
+  saveRecording(dataDir, first, shortRecording);
+  saveRecording(dataDir, second, shortRecording);
+  return [first, second];
+}
 
-  const response = await deleteData(testApp({ db, dataDir: dataDir.path }));
+function recordingExists(dataDir: string, sessionId: string) {
+  return Bun.file(recordingPath(dataDir, sessionId)).exists();
+}
 
-  expect(response.status).toBe(204);
-  expect(await response.text()).toBe("");
-  expect(nonEmptyTables(db)).toEqual([]);
-  expect(await recordingExists(dataDir.path, first)).toBe(false);
-  expect(await recordingExists(dataDir.path, second)).toBe(false);
-  expect(readSettings(db)).toEqual(settings);
-  expect(await Bun.file(databasePath).exists()).toBe(true);
-});
+function nonEmptyTables(db: Database) {
+  return practiceTables
+    .filter((table) => db.select({ rows: count() }).from(table).get()?.rows !== 0)
+    .map((table) => getTableName(table));
+}
 
-test("a conversation ended after DELETE /api/data still keeps its recording", async () => {
-  await using dataDir = await temporaryDataDir();
-  const db = openDatabase(":memory:");
-  const app = testApp({ db, dataDir: dataDir.path });
-  await postEnd(app, sessionWithLearnerTurn(db), recording);
-  await deleteData(app);
-  const id = sessionWithLearnerTurn(db);
+describe("DELETE /api/data", () => {
+  test("wipes practice data and recordings", async () => {
+    await using dataDir = await temporaryDataDir();
+    const db = testDb();
+    const sessionIds = seedPracticeData(db, dataDir.path);
+    expect(nonEmptyTables(db)).toHaveLength(practiceTables.length);
 
-  const response = await postEnd(app, id, recording);
+    const response = await deleteData(testApp({ db, dataDir: dataDir.path }));
 
-  expect(await response.json()).toEqual({ kept: true });
-  expect(await recordingExists(dataDir.path, id)).toBe(true);
-});
+    expect(response.status).toBe(204);
+    expect(nonEmptyTables(db)).toEqual([]);
+    for (const id of sessionIds) {
+      expect(await recordingExists(dataDir.path, id)).toBe(false);
+    }
+  });
 
-test("DELETE /api/data with nothing stored responds with 204", async () => {
-  await using dataDir = await temporaryDataDir();
+  test("keeps the settings and the database file", async () => {
+    await using dataDir = await temporaryDataDir();
+    const databasePath = join(dataDir.path, "triolingo.db");
+    const db = openDatabase(databasePath);
+    const settings: Settings = { ...defaultSettings, partnerName: "Sam", subtitles: false };
+    writeSettings(db, settings);
+    seedPracticeData(db, dataDir.path);
 
-  const response = await deleteData(testApp({ dataDir: dataDir.path }));
+    await deleteData(testApp({ db, dataDir: dataDir.path }));
 
-  expect(response.status).toBe(204);
+    expect(readSettings(db)).toEqual(settings);
+    expect(await Bun.file(databasePath).exists()).toBe(true);
+  });
+
+  test("204 with nothing stored", async () => {
+    await using dataDir = await temporaryDataDir();
+
+    const response = await deleteData(testApp({ dataDir: dataDir.path }));
+
+    expect(response.status).toBe(204);
+  });
 });

@@ -1,3 +1,5 @@
+import { expect } from "bun:test";
+import { encodeWav, recordingSampleRate } from "@triolingo/shared/wav";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -5,7 +7,8 @@ import type { AnalysisQueue } from "./analysis/queue";
 import { createApp } from "./app";
 import type { Config } from "./config";
 import type { ConversationModel } from "./conversation/claude";
-import { type Database, openDatabase } from "./db/client";
+import type { Database } from "./db/client";
+import { testDb } from "./db/test-db";
 import { deepgramUrl } from "./deepgram-relay";
 import type { Phonemizer } from "./pronunciation/g2p";
 import type { VoiceCatalog } from "./voices";
@@ -26,8 +29,13 @@ const noPhones: Phonemizer = () => [];
 
 export const localHeaders = { Host: `127.0.0.1:${config.port}` };
 
+export const shortRecording = await encodeWav(
+  [Int16Array.of(0, 1200, -1200, 32767, -32768)],
+  recordingSampleRate,
+).bytes();
+
 export function testApp({
-  db = openDatabase(":memory:"),
+  db = testDb(),
   voices = emptyCatalog,
   conversation = null,
   analysisQueue = idleQueue,
@@ -58,6 +66,23 @@ export function testApp({
 }
 
 export type TestApp = ReturnType<typeof testApp>;
+
+export function get(app: TestApp, path: string) {
+  return app.request(path, { headers: localHeaders });
+}
+
+export async function expectError(response: Response, status: number, error: string) {
+  expect(response.status).toBe(status);
+  expect(await response.json()).toEqual({ error });
+}
+
+export function jsonRequest(method: string, body: unknown): RequestInit {
+  return {
+    method,
+    headers: { ...localHeaders, "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  };
+}
 
 export async function temporaryDataDir() {
   const path = await mkdtemp(join(tmpdir(), "triolingo-"));

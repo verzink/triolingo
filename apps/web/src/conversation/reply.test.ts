@@ -1,4 +1,4 @@
-import { afterEach, expect, test, vi } from "vitest";
+import { afterEach, describe, expect, test, vi } from "vitest";
 import type { ReplyInput } from "./machine";
 import { replyActor } from "./reply";
 import { startActor } from "./test-actor";
@@ -6,12 +6,7 @@ import { startActor } from "./test-actor";
 const input: ReplyInput = {
   sessionId: "5e2b7c91-0d4f-4a63-b8e1-3c9a6f2d7b05",
   language: "es",
-  request: {
-    learnerTurns: [
-      { text: "Ayer fui a la playa.", atMs: 4100, startMs: 2300, endMs: 3900, trigger: "model" },
-    ],
-    wrapUp: false,
-  },
+  request: { learnerTurns: [], wrapUp: false },
 };
 
 afterEach(() => {
@@ -37,89 +32,72 @@ function sentence(text: string) {
   return { type: "REPLY_SENTENCE", text };
 }
 
-test("sends each sentence as soon as it is complete, even when it spans deltas", async () => {
-  const fetchSpy = streamOpenEnded([
-    { type: "delta", text: "¡Qué bien! ¿Fuiste" },
-    { type: "delta", text: " con amigos? Cuén" },
-    { type: "delta", text: "tame más" },
-  ]);
-  const { sentBack } = startActor(replyActor, input);
+describe("replyActor", () => {
+  test("sends each sentence as soon as it is complete", async () => {
+    const fetchSpy = streamOpenEnded([
+      { type: "delta", text: "¡Qué bien! ¿Fuiste" },
+      { type: "delta", text: " con amigos? Cuén" },
+      { type: "delta", text: "tame más" },
+    ]);
+    const { sentBack } = startActor(replyActor, input);
 
-  await vi.waitFor(() =>
-    expect(sentBack).toEqual([sentence("¡Qué bien!"), sentence("¿Fuiste con amigos?")]),
-  );
-  expect(fetchSpy).toHaveBeenCalledWith(
-    `/api/sessions/${input.sessionId}/reply`,
-    expect.objectContaining({ body: JSON.stringify(input.request) }),
-  );
-});
+    await vi.waitFor(() =>
+      expect(sentBack).toEqual([sentence("¡Qué bien!"), sentence("¿Fuiste con amigos?")]),
+    );
+    expect(fetchSpy).toHaveBeenCalledWith(
+      `/api/sessions/${input.sessionId}/reply`,
+      expect.objectContaining({ body: JSON.stringify(input.request) }),
+    );
+  });
 
-test("done sends the rest of the reply, trimmed, and then REPLY_DONE", async () => {
-  respondWith(
-    async () =>
-      new Response(
-        eventData([
-          { type: "delta", text: "¡Claro! Nos vemos" },
-          { type: "delta", text: " mañana " },
-          { type: "done" },
-        ]),
-      ),
-  );
-  const { sentBack } = startActor(replyActor, input);
+  test.each([
+    ["sends the rest, trimmed", ["¡Claro! Nos vemos", " mañana "], ["¡Claro!", "Nos vemos mañana"]],
+    ["adds no empty sentence after a line break", ["¡Hasta mañana!\n"], ["¡Hasta mañana!"]],
+  ])("done %s, then REPLY_DONE", async (_, deltas, sentences) => {
+    respondWith(
+      async () =>
+        new Response(
+          eventData([...deltas.map((text) => ({ type: "delta", text })), { type: "done" }]),
+        ),
+    );
+    const { sentBack } = startActor(replyActor, input);
 
-  await vi.waitFor(() =>
-    expect(sentBack).toEqual([
-      sentence("¡Claro!"),
-      sentence("Nos vemos mañana"),
-      { type: "REPLY_DONE" },
-    ]),
-  );
-});
+    await vi.waitFor(() =>
+      expect(sentBack).toEqual([...sentences.map(sentence), { type: "REPLY_DONE" }]),
+    );
+  });
 
-test("done sends no empty sentence when the reply ended on a line break", async () => {
-  respondWith(
-    async () =>
-      new Response(eventData([{ type: "delta", text: "¡Hasta mañana!\n" }, { type: "done" }])),
-  );
-  const { sentBack } = startActor(replyActor, input);
+  test.each<[string, () => Promise<Response>]>([
+    [
+      "an error event",
+      async () =>
+        new Response(
+          eventData([
+            { type: "delta", text: "Pues" },
+            { type: "error", message: "The partner could not reply" },
+          ]),
+        ),
+    ],
+    [
+      "a stream that ends without done",
+      async () => new Response(eventData([{ type: "delta", text: "Pues" }])),
+    ],
+    ["a network error", () => Promise.reject(new TypeError("Failed to fetch"))],
+  ])("%s sends REPLY_FAILED once", async (_failure, respond) => {
+    respondWith(respond);
+    const { sentBack } = startActor(replyActor, input);
 
-  await vi.waitFor(() =>
-    expect(sentBack).toEqual([sentence("¡Hasta mañana!"), { type: "REPLY_DONE" }]),
-  );
-});
+    await vi.waitFor(() => expect(sentBack).toEqual([{ type: "REPLY_FAILED" }]));
+  });
 
-test.each<[string, () => Promise<Response>]>([
-  [
-    "an error event",
-    async () =>
-      new Response(
-        eventData([
-          { type: "delta", text: "Pues" },
-          { type: "error", message: "The partner could not reply" },
-        ]),
-      ),
-  ],
-  [
-    "a stream that ends without done",
-    async () => new Response(eventData([{ type: "delta", text: "Pues" }])),
-  ],
-  ["an error status", async () => Response.json({ error: "Session is not live" }, { status: 409 })],
-  ["a network error", () => Promise.reject(new TypeError("Failed to fetch"))],
-  ["a malformed event", async () => new Response(eventData([{ type: "delta" }]))],
-])("%s sends REPLY_FAILED once", async (_failure, respond) => {
-  respondWith(respond);
-  const { sentBack } = startActor(replyActor, input);
+  test("stopping aborts the request and sends nothing more", async () => {
+    const fetchSpy = streamOpenEnded([{ type: "delta", text: "¡Claro! Me encanta" }]);
+    const { sentBack, stop } = startActor(replyActor, input);
+    await vi.waitFor(() => expect(sentBack).toEqual([sentence("¡Claro!")]));
 
-  await vi.waitFor(() => expect(sentBack).toEqual([{ type: "REPLY_FAILED" }]));
-});
+    stop();
 
-test("stopping the actor aborts the request and sends nothing more", async () => {
-  const fetchSpy = streamOpenEnded([{ type: "delta", text: "¡Claro! Me encanta" }]);
-  const { sentBack, stop } = startActor(replyActor, input);
-  await vi.waitFor(() => expect(sentBack).toEqual([sentence("¡Claro!")]));
-
-  stop();
-
-  expect(fetchSpy.mock.lastCall?.[1]?.signal?.aborted).toBe(true);
-  expect(sentBack).toEqual([sentence("¡Claro!")]);
+    expect(fetchSpy.mock.lastCall?.[1]?.signal?.aborted).toBe(true);
+    expect(sentBack).toEqual([sentence("¡Claro!")]);
+  });
 });

@@ -114,7 +114,7 @@ async function relayReply(stream: SSEStreamingApi, deltas: AsyncIterable<string>
   }
   const reply = text.trim();
   if (reply === "") {
-    throw new Error("The reply has no text");
+    throw new Error("Empty reply");
   }
   return reply;
 }

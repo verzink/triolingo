@@ -120,11 +120,12 @@ const initialContext: ConversationContext = {
   result: null,
 };
 
+// How long before the end the partner is asked to start wrapping up.
 const wrapUpTime = 45_000;
 
 function required<T>(value: T | null): T {
   if (value === null) {
-    throw new Error("The conversation read a value before it was set");
+    throw new Error("Context value is not set");
   }
   return value;
 }

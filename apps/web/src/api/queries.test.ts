@@ -8,8 +8,6 @@ import { statsNow } from "../stats/test-stats";
 import { statsQuery } from "./queries";
 import { serve } from "./test-fetch";
 
-const statsPath = "/api/stats?language=en";
-
 beforeEach(() => {
   vi.useFakeTimers();
 });
@@ -36,19 +34,22 @@ function oneConversation(analysis: AnalysisState["status"]): Stats {
   };
 }
 
-async function advance(milliseconds: number) {
-  await act(() => vi.advanceTimersByTimeAsync(milliseconds));
-}
-
-test("polls the stats every 5 seconds until no conversation is being analysed", async () => {
-  const answers = [oneConversation("reviewing")];
-  const fetchMock = serve({
-    [statsPath]: () => Response.json(answers.shift() ?? oneConversation("done")),
-  });
+function watchStats(answer: () => Stats) {
+  const fetchMock = serve({ "/api/stats?language=en": () => Response.json(answer()) });
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   renderHook(() => useQuery(statsQuery("en")), {
     wrapper: ({ children }) => createElement(QueryClientProvider, { client }, children),
   });
+  return fetchMock;
+}
+
+async function advance(milliseconds: number) {
+  await act(() => vi.advanceTimersByTimeAsync(milliseconds));
+}
+
+test("statsQuery polls every 5 s until the analysis is done", async () => {
+  const answers = [oneConversation("reviewing"), oneConversation("reviewing")];
+  const fetchMock = watchStats(() => answers.shift() ?? oneConversation("done"));
 
   await advance(0);
   expect(fetchMock).toHaveBeenCalledTimes(1);
@@ -56,6 +57,9 @@ test("polls the stats every 5 seconds until no conversation is being analysed", 
   expect(fetchMock).toHaveBeenCalledTimes(1);
   await advance(1);
   expect(fetchMock).toHaveBeenCalledTimes(2);
+
+  await advance(5_000);
+  expect(fetchMock).toHaveBeenCalledTimes(3);
   await advance(15_000);
-  expect(fetchMock).toHaveBeenCalledTimes(2);
+  expect(fetchMock).toHaveBeenCalledTimes(3);
 });

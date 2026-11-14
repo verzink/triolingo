@@ -19,14 +19,13 @@ type HeardWord = DoneCheck["unclear"][number] & { stressed?: string | null };
 
 const missingModelLine = (
   <>
-    Your pronunciation will be checked once the pronunciation model is installed: run{" "}
-    <Command>bun run setup:model</Command> in the triolingo folder, then reload this page.
+    The check starts once the pronunciation model is installed. Run{" "}
+    <Command>bun run setup:model</Command> in the project folder, then reload this page.
   </>
 );
 const backgroundLine =
-  "Your pronunciation check runs in the background on this computer and shows up here when it's done.";
-const unavailableLine =
-  "Your pronunciation couldn't be checked: the check needs a browser with WebGPU, such as Chrome.";
+  "The check runs in the background on this computer and shows up here when it's done.";
+const unavailableLine = "The pronunciation check needs a browser with WebGPU, such as Chrome.";
 const stressTip =
   "Say the vowel in capitals loudest and longest, and let the other vowels shrink to a quick, relaxed uh.";
 
@@ -80,15 +79,15 @@ function Findings({
 
   return (
     <>
-      <p>{leadLine(correctPct, phonesChecked)}</p>
+      <p className="text-lg font-medium">{leadLine(correctPct, phonesChecked)}</p>
       {nothingStoodOut && <p className="mt-2">Nothing stood out this time.</p>}
       {sounds.length > 0 && (
         <Group title="Sounds that came out differently">
-          <ul className="mt-3 space-y-4">
+          <ul className="mt-3 space-y-5">
             {sounds.map(({ title, tip, count, examples }, index) => (
               <li key={index}>
                 <p>
-                  <span className="font-medium">{title}</span>
+                  <span className="font-semibold">{title}</span>
                   <span className="text-muted"> · {timesText(count)}</span>
                 </p>
                 <WordList words={examples} sessionId={sessionId} player={player} />
@@ -101,8 +100,8 @@ function Findings({
       {unreduced.length > 0 && (
         <Group title="Weak syllables said in full">
           <p className="mt-1 text-muted">
-            In these words an unstressed syllable kept its full vowel, so the stress may have landed
-            in the wrong place. The capital letters show the vowel to stress.
+            In these words an unstressed syllable kept its full vowel, which often means the stress
+            moved. Capitals mark the vowel to stress.
           </p>
           <WordList words={unreduced} sessionId={sessionId} player={player} />
           <Tip text={stressTip} />
@@ -111,15 +110,13 @@ function Findings({
       {unclear.length > 0 && (
         <Group title="Hard to make out">
           <p className="mt-1 text-muted">
-            The speech recognition wasn't sure about these words, so your partner may have missed
-            them too.
+            Speech recognition wasn't sure about these words. Your partner may have missed them too.
           </p>
           <WordList words={unclear} sessionId={sessionId} player={player} />
         </Group>
       )}
-      <p className="mt-6 text-sm text-muted">
-        The check is automatic and approximate: trust a mix-up that keeps coming back more than a
-        single word.
+      <p className="mt-6 border-t border-line pt-5 text-sm text-muted">
+        The check is approximate. Trust a mix-up that keeps coming back more than a single word.
       </p>
     </>
   );
@@ -135,7 +132,7 @@ function leadLine(correctPct: number | null, phonesChecked: number): string {
 
 function Group({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <div className="mt-8">
+    <div className="mt-6 border-t border-line pt-6">
       <h3 className="text-base font-semibold">{title}</h3>
       {children}
     </div>
@@ -152,11 +149,14 @@ function WordList({
   player: ClipPlayer;
 }) {
   return (
-    <ul className="mt-2 flex flex-wrap gap-x-5 gap-y-1">
+    <ul className="mt-3 flex flex-wrap gap-2">
       {words.map(({ word, stressed, snippet }, index) => {
         const src = snippetUrl(sessionId, snippet);
         return (
-          <li key={index} className="flex gap-1">
+          <li
+            key={index}
+            className="inline-flex items-center gap-2 rounded-full border border-line bg-panel/60 py-1 pr-1 pl-3.5"
+          >
             {stressed ?? word}
             <SnippetButton
               quote={word}

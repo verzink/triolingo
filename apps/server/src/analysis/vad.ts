@@ -4,8 +4,7 @@ import type { Word } from "./words";
 export type Silence = { startMs: number; endMs: number };
 
 const frameMs = 32;
-const secondMs = 1000;
-const frameLength = (recordingSampleRate * frameMs) / secondMs;
+const frameLength = (recordingSampleRate * frameMs) / 1000;
 const fullScale = 32768;
 const silentFrameDb = -100;
 const noisePercentile = 0.1;

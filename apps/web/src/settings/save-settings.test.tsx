@@ -46,7 +46,7 @@ function serveSettings() {
     answer: async (method: Method, status = 200) => {
       await flush();
       const respond = waiting[method].shift();
-      assert(respond, `No ${method} request is waiting for an answer`);
+      assert(respond, `no ${method} request waiting`);
       respond(status);
       await flush();
     },
@@ -65,83 +65,75 @@ async function renderSaveSettings() {
     },
   );
   await server.answer("GET");
-  return { result, server };
+  return {
+    server,
+    settings: () => result.current.settings,
+    failed: () => result.current.failed,
+    save: (patch: Partial<Settings>) => act(() => result.current.save(patch)),
+  };
 }
 
-test("shows a change in the settings before the server has saved it", async () => {
-  const { result } = await renderSaveSettings();
+test("shows a change before the server saves it", async () => {
+  const { save, settings } = await renderSaveSettings();
 
-  act(() => result.current.save({ theme: "dark" }));
+  save({ level: "C1" });
   await flush();
 
-  expect(result.current.settings).toEqual({ ...saved, theme: "dark" });
+  expect(settings()).toEqual({ ...saved, level: "C1" });
 });
 
-test("keeps the second of two changes in a row and fetches the settings again once both are saved", async () => {
-  const { result, server } = await renderSaveSettings();
-  const changed = { ...saved, theme: "dark", subtitles: false };
+test("refetches once after two quick saves and keeps both", async () => {
+  const { server, save, settings } = await renderSaveSettings();
+  const changed = { ...saved, level: "C1", subtitles: false };
 
-  act(() => result.current.save({ theme: "dark" }));
-  act(() => result.current.save({ subtitles: false }));
-  await flush();
-  expect(result.current.settings).toEqual(changed);
-
+  save({ level: "C1" });
+  save({ subtitles: false });
   await server.answer("PATCH");
-  expect(result.current.settings).toEqual(changed);
+  expect(settings()).toEqual(changed);
   expect(server.requests()).toEqual(["GET", "PATCH", "PATCH"]);
 
   await server.answer("PATCH");
   await server.answer("GET");
-  expect(result.current.settings).toEqual(changed);
+  expect(settings()).toEqual(changed);
   expect(server.requests()).toEqual(["GET", "PATCH", "PATCH", "GET"]);
 });
 
-test("keeps a change made while the settings are being fetched again", async () => {
-  const { result, server } = await renderSaveSettings();
+test("keeps a change made during the refetch", async () => {
+  const { server, save, settings } = await renderSaveSettings();
 
-  act(() => result.current.save({ theme: "dark" }));
+  save({ level: "C1" });
   await server.answer("PATCH");
-  act(() => result.current.save({ subtitles: false }));
+  save({ subtitles: false });
   await server.answer("GET");
 
-  expect(result.current.settings).toEqual({ ...saved, theme: "dark", subtitles: false });
+  expect(settings()).toEqual({ ...saved, level: "C1", subtitles: false });
 });
 
-test("goes back to the saved settings when a save fails and reports it until the next save", async () => {
-  const { result, server } = await renderSaveSettings();
+test("rolls back a failed save and reports it until the next one", async () => {
+  const { server, save, settings, failed } = await renderSaveSettings();
 
-  act(() => result.current.save({ theme: "dark" }));
+  save({ level: "C1" });
   await server.answer("PATCH", 500);
-  await server.answer("GET");
-  expect(result.current.failed).toBe(true);
-  expect(result.current.settings).toEqual(saved);
-
-  act(() => result.current.save({ subtitles: false }));
-  await server.answer("PATCH");
-  expect(result.current.failed).toBe(false);
-  expect(result.current.settings).toEqual({ ...saved, subtitles: false });
-});
-
-test("goes back to the saved settings as soon as a save fails, even when they can't be fetched again", async () => {
-  const { result, server } = await renderSaveSettings();
-
-  act(() => result.current.save({ theme: "dark" }));
-  await server.answer("PATCH", 500);
-  expect(result.current.settings).toEqual(saved);
-
+  expect(settings()).toEqual(saved);
   await server.answer("GET", 500);
-  expect(result.current.settings).toEqual(saved);
+  expect(failed()).toBe(true);
+  expect(settings()).toEqual(saved);
+
+  save({ subtitles: false });
+  await server.answer("PATCH");
+  expect(failed()).toBe(false);
+  expect(settings()).toEqual({ ...saved, subtitles: false });
 });
 
-test("keeps a later change on screen when an earlier one fails to save", async () => {
-  const { result, server } = await renderSaveSettings();
+test("keeps a later change when an earlier save fails", async () => {
+  const { server, save, settings } = await renderSaveSettings();
 
-  act(() => result.current.save({ theme: "dark" }));
-  act(() => result.current.save({ subtitles: false }));
+  save({ level: "C1" });
+  save({ subtitles: false });
   await server.answer("PATCH", 500);
-  expect(result.current.settings?.subtitles).toBe(false);
+  expect(settings()?.subtitles).toBe(false);
 
   await server.answer("PATCH");
   await server.answer("GET");
-  expect(result.current.settings).toEqual({ ...saved, subtitles: false });
+  expect(settings()).toEqual({ ...saved, subtitles: false });
 });

@@ -1,18 +1,11 @@
 import { act, cleanup, renderHook } from "@testing-library/react";
-import { afterEach, assert, expect, test, vi } from "vitest";
+import { afterEach, assert, describe, expect, test, vi } from "vitest";
 import { useClipPlayer } from "./clip-player";
 
 const first = "/api/sessions/7f3a/audio?startMs=41200&endMs=43900";
 const second = "/api/sessions/7f3a/audio?startMs=52600&endMs=54100";
 
-const unplayable = new DOMException(
-  "Failed to load because no supported source was found.",
-  "NotSupportedError",
-);
-const interrupted = new DOMException(
-  "The play() request was interrupted by a call to pause().",
-  "AbortError",
-);
+const unplayable = new DOMException("No supported source was found.", "NotSupportedError");
 
 class FakeAudio extends EventTarget {
   readonly src: string;
@@ -60,81 +53,62 @@ function renderPlayer() {
     playing: () => result.current.playing,
     lastAudio: () => {
       const audio = audios.at(-1);
-      assert(audio !== undefined, "No audio has been created");
+      assert(audio !== undefined, "No audio created");
       return audio;
     },
     unmount,
   };
 }
 
-test("plays the clip it is given and reports it as playing", () => {
-  const { toggle, playing, lastAudio } = renderPlayer();
+describe("useClipPlayer", () => {
+  test("pauses the current clip before starting another", () => {
+    const { toggle, playing, lastAudio } = renderPlayer();
 
-  toggle(first);
+    toggle(first);
+    const replaced = lastAudio();
+    expect(replaced).toMatchObject({ src: first, calls: ["play"] });
+    expect(playing()).toBe(first);
 
-  expect(lastAudio()).toMatchObject({ src: first, calls: ["play"] });
-  expect(playing()).toBe(first);
-});
+    toggle(second);
 
-test("pauses the playing clip before it plays another", () => {
-  const { toggle, playing, lastAudio } = renderPlayer();
+    expect(replaced.calls).toEqual(["play", "pause"]);
+    expect(lastAudio()).toMatchObject({ src: second, calls: ["play"] });
+    expect(playing()).toBe(second);
+  });
 
-  toggle(first);
-  const replaced = lastAudio();
-  toggle(second);
+  test("toggling the playing clip pauses it", () => {
+    const { toggle, playing, lastAudio } = renderPlayer();
 
-  expect(replaced.calls).toEqual(["play", "pause"]);
-  expect(lastAudio()).toMatchObject({ src: second, calls: ["play"] });
-  expect(playing()).toBe(second);
-});
+    toggle(first);
+    toggle(first);
 
-test("pauses the playing clip when it is toggled again", () => {
-  const { toggle, playing, lastAudio } = renderPlayer();
+    expect(lastAudio()).toMatchObject({ src: first, calls: ["play", "pause"] });
+    expect(playing()).toBeNull();
+  });
 
-  toggle(first);
-  toggle(first);
+  test.each([
+    ["ends", (audio: FakeAudio) => audio.end()],
+    ["can't be played", (audio: FakeAudio) => audio.playback.reject(unplayable)],
+  ])("playing clears when the current clip %s", async (_, settle) => {
+    const { toggle, playing, lastAudio } = renderPlayer();
+    toggle(first);
+    const replaced = lastAudio();
+    toggle(second);
+    const current = lastAudio();
 
-  expect(lastAudio()).toMatchObject({ src: first, calls: ["play", "pause"] });
-  expect(playing()).toBeNull();
-});
+    await act(async () => settle(replaced));
+    expect(playing()).toBe(second);
 
-test("nothing plays once the clip ends", async () => {
-  const { toggle, playing, lastAudio } = renderPlayer();
+    await act(async () => settle(current));
+    expect(playing()).toBeNull();
+  });
 
-  toggle(first);
-  await act(async () => lastAudio().playback.resolve());
-  act(() => lastAudio().end());
+  test("pauses on unmount", () => {
+    const { toggle, lastAudio, unmount } = renderPlayer();
 
-  expect(playing()).toBeNull();
-});
+    toggle(first);
+    unmount();
 
-test("nothing plays when the clip can't be played", async () => {
-  const { toggle, playing, lastAudio } = renderPlayer();
-
-  toggle(first);
-  await act(async () => lastAudio().playback.reject(unplayable));
-
-  expect(playing()).toBeNull();
-});
-
-test("a replaced clip that fails or ends leaves the new one playing", async () => {
-  const { toggle, playing, lastAudio } = renderPlayer();
-
-  toggle(first);
-  const replaced = lastAudio();
-  toggle(second);
-  await act(async () => replaced.playback.reject(interrupted));
-  expect(playing()).toBe(second);
-
-  act(() => replaced.end());
-  expect(playing()).toBe(second);
-});
-
-test("pauses the clip when the page goes away", () => {
-  const { toggle, lastAudio, unmount } = renderPlayer();
-
-  toggle(first);
-  unmount();
-
-  expect(lastAudio().calls).toEqual(["play", "pause"]);
+    expect(lastAudio().calls).toEqual(["play", "pause"]);
+  });
 });

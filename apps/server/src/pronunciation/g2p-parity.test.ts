@@ -9,7 +9,7 @@ function fittedPairs(word: string) {
   return fitToVocab(phonemize(word)).map(({ symbol, stress }) => [symbol, stress]);
 }
 
-test("every reference word gets the phones the old app fitted to the model", () => {
+test("reference words get the same fitted phones as in the old app", () => {
   const words = Object.entries(fixture.words);
   const fitted = words.map(([word]) => [word, JSON.stringify(fittedPairs(word))] as const);
   const expected = words.map(([word, pairs]) => [word, JSON.stringify(pairs)] as const);

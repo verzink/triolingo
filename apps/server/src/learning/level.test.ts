@@ -1,10 +1,10 @@
-import { expect, test } from "bun:test";
+import { beforeEach, describe, expect, test } from "bun:test";
 import type { AnalysisState } from "@triolingo/shared/analysis";
 import type { LanguageCode } from "@triolingo/shared/languages";
-import { type SpeakingLevel, defaultSettings } from "@triolingo/shared/settings";
+import type { SpeakingLevel } from "@triolingo/shared/settings";
 import { sampleReview } from "../analysis/test-review";
-import { type Database, openDatabase } from "../db/client";
-import * as schema from "../db/schema";
+import type { Database } from "../db/client";
+import { addAnalysis, addSession, testDb } from "../db/test-db";
 import { latestLevel } from "./level";
 
 type ConversationOptions = {
@@ -14,54 +14,53 @@ type ConversationOptions = {
   status?: AnalysisState["status"];
 };
 
+let db: Database;
+
+beforeEach(() => {
+  db = testDb();
+});
+
 function analyzedConversation(
-  db: Database,
   speakingLevel: SpeakingLevel,
   { startedAt, queuedAt = startedAt, language = "en", status = "done" }: ConversationOptions,
 ) {
-  const sessionId = crypto.randomUUID();
-  db.insert(schema.sessions)
-    .values({
-      id: sessionId,
-      language,
-      status: "ended",
-      startedAt: new Date(startedAt),
-      settings: defaultSettings,
-    })
-    .run();
-  db.insert(schema.analyses)
-    .values({
-      sessionId,
-      status,
-      queuedAt: new Date(queuedAt),
-      review: { ...sampleReview, speakingLevel },
-    })
-    .run();
+  const id = addSession(db, { language, startedAt: new Date(startedAt) });
+  addAnalysis(db, id, {
+    status,
+    queuedAt: new Date(queuedAt),
+    review: { ...sampleReview, speakingLevel },
+  });
 }
 
-test("the conversation that started last gives the level, even when its analysis was stored and queued first", () => {
-  const db = openDatabase(":memory:");
-  analyzedConversation(db, "B2", { startedAt: 2000, queuedAt: 3000 });
-  analyzedConversation(db, "B1", { startedAt: 1000, queuedAt: 4000 });
+describe("latestLevel", () => {
+  test("uses the latest start, not the latest queue time", () => {
+    analyzedConversation("B2", { startedAt: 2000, queuedAt: 3000 });
+    analyzedConversation("B1", { startedAt: 1000, queuedAt: 4000 });
 
-  expect(latestLevel(db, "en")).toBe("B2");
-});
+    expect(latestLevel(db, "en")).toBe("B2");
+  });
 
-test("conversations in other languages and analyses that aren't done are ignored", () => {
-  const db = openDatabase(":memory:");
-  analyzedConversation(db, "B1", { startedAt: 1000 });
-  analyzedConversation(db, "C1", { startedAt: 2000, language: "es" });
-  analyzedConversation(db, "C2", { startedAt: 3000, status: "queued" });
-  analyzedConversation(db, "A2", { startedAt: 4000, status: "failed" });
+  test("ignores other languages", () => {
+    analyzedConversation("B1", { startedAt: 1000 });
+    analyzedConversation("C1", { startedAt: 2000, language: "es" });
 
-  expect(latestLevel(db, "en")).toBe("B1");
-  expect(latestLevel(db, "es")).toBe("C1");
-});
+    expect(latestLevel(db, "en")).toBe("B1");
+    expect(latestLevel(db, "es")).toBe("C1");
+  });
 
-test("without a done analysis in the language there is no level", () => {
-  const db = openDatabase(":memory:");
-  analyzedConversation(db, "B2", { startedAt: 1000, status: "failed" });
+  test.each(["queued", "failed"] as const)("ignores a %s analysis", (status) => {
+    analyzedConversation("B1", { startedAt: 1000 });
+    analyzedConversation("C2", { startedAt: 2000, status });
 
-  expect(latestLevel(db, "en")).toBeNull();
-  expect(latestLevel(db, "fr")).toBeNull();
+    expect(latestLevel(db, "en")).toBe("B1");
+  });
+
+  test.each([
+    ["a language with only failed analyses", "en"],
+    ["a language without conversations", "fr"],
+  ] as const)("null for %s", (_, language) => {
+    analyzedConversation("B2", { startedAt: 1000, status: "failed" });
+
+    expect(latestLevel(db, language)).toBeNull();
+  });
 });

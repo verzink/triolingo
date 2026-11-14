@@ -12,14 +12,22 @@ function summary(key: MetricKey, period: Period) {
 test("compares the pace of the last 30 days with the 30 days before", () => {
   expect(summary("wpm", 30)).toEqual({
     average: "On average 111 words/min in the last 30 days",
-    change: { direction: "up", text: "Better than the previous 30 days (99 words/min)" },
+    change: {
+      direction: "up",
+      trend: "better",
+      text: "Better than the previous 30 days (99 words/min)",
+    },
   });
 });
 
 test("calls fewer mistakes better while the number goes down", () => {
   expect(summary("errors", 30)).toEqual({
     average: "On average 3.9 per 100 words in the last 30 days",
-    change: { direction: "down", text: "Better than the previous 30 days (5.4 per 100 words)" },
+    change: {
+      direction: "down",
+      trend: "better",
+      text: "Better than the previous 30 days (5.4 per 100 words)",
+    },
   });
 });
 
@@ -33,10 +41,12 @@ test("has nothing to compare with over all time", () => {
 test("says when it got worse or stayed about the same", () => {
   expect(progressSummary({ current: 100, previous: 120 }, metrics.wpm, 7)?.change).toEqual({
     direction: "down",
+    trend: "worse",
     text: "Worse than the previous 7 days (120 words/min)",
   });
   expect(progressSummary({ current: 101, previous: 100 }, metrics.wpm, 30)?.change).toEqual({
     direction: "same",
+    trend: "same",
     text: "About the same as the previous 30 days (100 words/min)",
   });
 });

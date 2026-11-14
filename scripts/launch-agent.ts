@@ -75,12 +75,12 @@ if (import.meta.main) {
       await $`launchctl bootout ${service}`.nothrow().quiet();
       await $`launchctl bootstrap ${domain} ${plistFile}`;
       console.log(
-        `triolingo starts at http://localhost:8787 now and whenever you log in. If the page doesn't open, see ${logFile}`,
+        `Triolingo starts at http://localhost:8787 now and whenever you log in. If the page doesn't open, see ${logFile}`,
       );
     } else if (command === "uninstall") {
       await $`launchctl bootout ${service}`.nothrow().quiet();
       rmSync(plistFile, { force: true });
-      console.log("triolingo has stopped and no longer starts when you log in.");
+      console.log("Triolingo has stopped and no longer starts when you log in.");
     } else {
       console.error("Usage: bun scripts/launch-agent.ts install|uninstall");
       process.exitCode = 1;

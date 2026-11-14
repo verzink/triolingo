@@ -8,7 +8,6 @@ import * as schema from "../db/schema";
 type Mistake = Review["mistakes"][number];
 
 const examplesPerHit = 3;
-
 const knownPatternLimit = 40;
 
 function newPattern(language: LanguageCode, mistake: Mistake) {

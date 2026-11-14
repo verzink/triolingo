@@ -7,6 +7,8 @@ import { metricValue } from "./format";
 
 const trendWords = { better: "better", worse: "worse", same: "about the same" } as const;
 
+const trendTones = { better: "text-positive", worse: "text-ink", same: "text-muted" } as const;
+
 export function MetricTable({
   report,
 }: {
@@ -16,7 +18,7 @@ export function MetricTable({
 
   return (
     <table className="w-full">
-      <caption className="pb-3 text-left text-sm text-muted">
+      <caption className="pb-4 text-left text-sm text-muted">
         {captionText(report.baselineConversations, languages[report.practiceLanguage].name)}
       </caption>
       <thead>
@@ -71,7 +73,9 @@ function MetricRow({
         {metric.label}
         <span className="block text-sm text-muted">{metric.unit}</span>
       </th>
-      <td className="py-3 pl-3 text-right tabular-nums">{metricValue(value, metric)}</td>
+      <td className="py-3 pl-3 text-right font-semibold tabular-nums">
+        {metricValue(value, metric)}
+      </td>
       {compared && (
         <>
           <td className="py-3 pl-3 text-right tabular-nums">
@@ -102,7 +106,7 @@ function Change({
   const Icon = trend === "same" ? Minus : value > baseline ? ArrowUp : ArrowDown;
 
   return (
-    <span className="flex gap-1.5">
+    <span className={`flex gap-1.5 ${trendTones[trend]}`}>
       <Icon aria-hidden className="mt-1 size-4 shrink-0" />
       {trendWords[trend]}
     </span>

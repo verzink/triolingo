@@ -11,7 +11,7 @@ import type { Change } from "./ChangeIcon";
 import { previousPhrases } from "./period";
 
 export type Kpi = {
-  label: string;
+  label: "Conversations" | "Minutes spoken" | "Day streak" | "Average pace";
   value: number | null;
   unit: string | null;
   change: Change | null;
@@ -41,7 +41,7 @@ function changeSince(previous: number, current: number, period: Exclude<Period, 
 }
 
 function tile(
-  label: string,
+  label: Kpi["label"],
   unit: string | null,
   { current, previous }: Windows,
   period: Period,

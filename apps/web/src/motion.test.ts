@@ -25,23 +25,19 @@ function renderReducedMotion({ system, setting }: { system: boolean; setting?: b
   return { result, systemPreference };
 }
 
-test("the system preference alone reduces motion", () => {
-  expect(renderReducedMotion({ system: true, setting: false }).result.current).toBe(true);
+test.each([
+  { system: true, setting: false, reduced: true },
+  { system: false, setting: true, reduced: true },
+  { system: false, setting: false, reduced: false },
+])("system $system, setting $setting: reduced $reduced", ({ system, setting, reduced }) => {
+  expect(renderReducedMotion({ system, setting }).result.current).toBe(reduced);
 });
 
-test("the saved setting alone reduces motion", () => {
-  expect(renderReducedMotion({ system: false, setting: true }).result.current).toBe(true);
-});
-
-test("motion stays on when neither asks to reduce it", () => {
-  expect(renderReducedMotion({ system: false, setting: false }).result.current).toBe(false);
-});
-
-test("motion stays on while the settings are still loading", () => {
+test("motion stays on while the settings load", () => {
   expect(renderReducedMotion({ system: false }).result.current).toBe(false);
 });
 
-test("follows the system preference when it changes", () => {
+test("follows a change of the system preference", () => {
   const { result, systemPreference } = renderReducedMotion({ system: false, setting: false });
 
   act(() => {

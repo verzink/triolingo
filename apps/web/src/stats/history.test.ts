@@ -9,7 +9,7 @@ test.each([
   ["Planning a weekend in Lisbon", "Planning a weekend in Lisbon"],
   ["Ordering at a café\nAsk about the cakes too", "Ordering at a café"],
   [eightyCharacters, eightyCharacters],
-  [`${eightyCharacters} centre`, `${eightyCharacters}…`],
+  [`${eightyCharacters} center`, `${eightyCharacters}…`],
   [
     `${eightyCharacters}s`,
     "Talking about the weekend with a friend who has just moved to a new flat in…",

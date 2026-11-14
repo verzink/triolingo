@@ -4,7 +4,6 @@ import type { TurnWords } from "./turns";
 import type { Word } from "./words";
 
 const lowConfidence = 0.55;
-const secondMs = 1000;
 
 export function verbatim(words: readonly Word[]): string {
   const parts: string[] = [];
@@ -14,7 +13,7 @@ export function verbatim(words: readonly Word[]): string {
     );
     const next = words.at(index + 1);
     if (next !== undefined && next.startMs - word.endMs >= longPauseMs) {
-      parts.push(`…(${((next.startMs - word.endMs) / secondMs).toFixed(1)}s)`);
+      parts.push(`…(${((next.startMs - word.endMs) / 1000).toFixed(1)}s)`);
     }
   }
   return parts.join(" ");

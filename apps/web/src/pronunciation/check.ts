@@ -5,10 +5,10 @@ function replyFrom(worker: Worker, check: PendingCheck): Promise<unknown> {
   return new Promise((resolve, reject) => {
     worker.addEventListener("message", ({ data }: MessageEvent<unknown>) => resolve(data));
     worker.addEventListener("error", ({ message }) =>
-      reject(new Error(message || "The pronunciation check stopped with an error")),
+      reject(new Error(message || "Pronunciation worker failed")),
     );
     worker.addEventListener("messageerror", () =>
-      reject(new Error("The pronunciation check sent a reply that can't be read")),
+      reject(new Error("Unreadable reply from the pronunciation worker")),
     );
     worker.postMessage(check, []);
   });

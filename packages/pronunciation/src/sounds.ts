@@ -75,7 +75,7 @@ const tips = new Map([
   ],
   [
     soundKey("θ", "t"),
-    "Let the air flow: rest the tip of your tongue between your teeth instead of tapping the ridge behind them.",
+    "Rest the tip of your tongue between your teeth and let the air flow. Don't tap the ridge behind them.",
   ],
   [
     soundKey("θ", "f"),
@@ -83,7 +83,7 @@ const tips = new Map([
   ],
   [
     soundKey("ð", "z"),
-    "Like the th in think, but with your voice on: tongue between the teeth, and you should feel it buzz.",
+    "Like the th in think, but with your voice on. Keep your tongue between your teeth and feel it buzz.",
   ],
   [
     soundKey("ð", "d"),
@@ -110,8 +110,8 @@ const tips = new Map([
     soundKey("ŋ", "n"),
     "Lift the back of your tongue against the soft palate, as at the end of sing.",
   ],
-  [soundKey("oʊ", "o"), "Glide from o towards oo: go, no, so."],
-  [soundKey("eɪ", "e"), "Glide from e towards ee: day, make."],
+  [soundKey("oʊ", "o"), "Glide from o toward oo: go, no, so."],
+  [soundKey("eɪ", "e"), "Glide from e toward ee: day, make."],
   [soundKey("d", "t"), "Keep your voice on to the end of the word: bed, not bet."],
   [soundKey("z", "s"), "Keep your voice on to the end of the word: his, dogs."],
   [soundKey("b", "p"), "Keep your voice on to the end of the word: job, not jop."],

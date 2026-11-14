@@ -21,7 +21,7 @@ export function openPhoneModel(): Promise<ort.InferenceSession> {
 function logProbsFrom(logits: ort.Tensor | undefined): LogProbs {
   const [, frames, classes] = logits?.dims ?? [];
   if (!(logits?.data instanceof Float32Array) || frames === undefined || classes !== vocabSize) {
-    throw new Error(`The phone model's output isn't float32 logits over ${vocabSize} classes`);
+    throw new Error(`Phone model output isn't float32 logits over ${vocabSize} classes`);
   }
   return logSoftmax(logits.data, frames, classes);
 }
@@ -33,7 +33,7 @@ export async function runPhoneModel(
   const [inputName] = model.inputNames;
   const [outputName] = model.outputNames;
   if (inputName === undefined || outputName === undefined) {
-    throw new Error("The phone model has no input or no output");
+    throw new Error("Phone model has no input or output");
   }
   const input = modelInput(samples);
   const outputs = await model.run({

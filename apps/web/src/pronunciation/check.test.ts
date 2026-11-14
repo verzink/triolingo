@@ -1,49 +1,6 @@
-import type { PendingCheck, PronunciationOutcome } from "@triolingo/shared/pronunciation";
-import { afterEach, assert, expect, test, vi } from "vitest";
+import { afterEach, assert, describe, expect, test, vi } from "vitest";
 import { checkPronunciation } from "./check";
-
-const check: PendingCheck = {
-  sessionId: "3c9e7a14-2b6d-4f80-9e1a-5d7c0b2f4e68",
-  audioMs: 1300,
-  turns: [
-    {
-      words: [
-        {
-          text: "we",
-          display: "We",
-          startMs: 500,
-          endMs: 727,
-          confidence: 0.98,
-          filler: false,
-          phones: [
-            { symbol: "w", stress: 0 },
-            { symbol: "iː", stress: 1 },
-          ],
-        },
-      ],
-    },
-  ],
-};
-
-const outcome: PronunciationOutcome = {
-  status: "done",
-  result: {
-    phonesChecked: 2,
-    cleanPhones: ["iː"],
-    correctPct: 50,
-    sounds: [
-      {
-        expected: "w",
-        heard: "v",
-        count: 1,
-        examples: [{ word: "We", startMs: 500, endMs: 727 }],
-      },
-    ],
-    unreduced: [],
-    unreducedWords: 0,
-    unclear: [],
-  },
-};
+import { doneOutcome, wordCheck } from "./test-checks";
 
 class FakeWorker extends EventTarget {
   readonly url: URL;
@@ -93,61 +50,40 @@ function startCheck() {
       }
     },
   );
-  const result = checkPronunciation(check);
+  const result = checkPronunciation(wordCheck);
   const [worker] = workers;
-  assert(worker !== undefined, "No worker has been started");
+  assert(worker !== undefined, "No worker started");
   return { result, worker };
 }
 
-test("posts the check as it is to a new module worker", () => {
-  const { worker } = startCheck();
+describe("checkPronunciation", () => {
+  test("posts the check to a module worker and resolves with its outcome", async () => {
+    const { result, worker } = startCheck();
+    expect(worker.url.pathname).toMatch(/\/pronunciation\/worker\.ts$/);
+    expect(worker.options).toEqual({ type: "module" });
+    expect(worker.posted).toEqual([wordCheck]);
 
-  expect(worker.url.pathname).toMatch(/\/pronunciation\/worker\.ts$/);
-  expect(worker.options).toEqual({ type: "module" });
-  expect(worker.posted).toEqual([check]);
-});
+    worker.reply({ outcome: doneOutcome });
 
-test("resolves the outcome the worker replies with", async () => {
-  const { result, worker } = startCheck();
+    await expect(result).resolves.toEqual(doneOutcome);
+    expect(worker.terminations).toBe(1);
+  });
 
-  worker.reply({ outcome });
+  test.each<[string, (worker: FakeWorker) => void, string]>([
+    ["an error reply", (worker) => worker.reply({ error: "No model" }), "No model"],
+    ["a worker error", (worker) => worker.fail("Out of memory"), "Out of memory"],
+    ["an unreadable reply", (worker) => worker.sendUnreadable(), "Unreadable reply"],
+    [
+      "a reply of the wrong shape",
+      (worker) => worker.reply({ outcome: { status: "x" } }),
+      "invalid",
+    ],
+  ])("rejects on %s", async (_, trigger, message) => {
+    const { result, worker } = startCheck();
 
-  await expect(result).resolves.toEqual(outcome);
-  expect(worker.terminations).toBe(1);
-});
+    trigger(worker);
 
-test("rejects with the message of an error reply", async () => {
-  const { result, worker } = startCheck();
-
-  worker.reply({ error: "The pronunciation model isn't installed." });
-
-  await expect(result).rejects.toThrow("The pronunciation model isn't installed.");
-  expect(worker.terminations).toBe(1);
-});
-
-test("rejects when the worker fails", async () => {
-  const { result, worker } = startCheck();
-
-  worker.fail("Uncaught RangeError: Array buffer allocation failed");
-
-  await expect(result).rejects.toThrow("Uncaught RangeError: Array buffer allocation failed");
-  expect(worker.terminations).toBe(1);
-});
-
-test("rejects a reply that can't be read", async () => {
-  const { result, worker } = startCheck();
-
-  worker.sendUnreadable();
-
-  await expect(result).rejects.toThrow("The pronunciation check sent a reply that can't be read");
-  expect(worker.terminations).toBe(1);
-});
-
-test("rejects a reply that is neither an outcome nor an error", async () => {
-  const { result, worker } = startCheck();
-
-  worker.reply({ outcome: { status: "pending" } });
-
-  await expect(result).rejects.toThrow();
-  expect(worker.terminations).toBe(1);
+    await expect(result).rejects.toThrow(message);
+    expect(worker.terminations).toBe(1);
+  });
 });

@@ -1,11 +1,12 @@
-import { expect, test } from "bun:test";
+import { describe, expect, test } from "bun:test";
 import { type PhoneScore, margin } from "./align";
 import { type ScoredWord, summarize } from "./assess";
 import type { SpokenWord } from "./chunks";
 import golden from "./golden.fixture.json";
 import { judge } from "./judge";
-import type { Phone, Stress } from "./phones";
+import type { Phone } from "./phones";
 import { soundKey } from "./sounds";
+import { fixturePhones } from "./test-fixtures";
 import { phoneSymbol } from "./vocab";
 
 type Recording = (typeof golden.recordings)[number];
@@ -17,14 +18,6 @@ const minRecall = 0.8;
 
 const natives = golden.recordings.filter(({ kind }) => kind === "native");
 const imitations = golden.recordings.filter(({ kind }) => kind === "imitation");
-
-function isPhone(pair: (string | number)[]): pair is [string, number] {
-  return pair.length === 2 && typeof pair[0] === "string" && typeof pair[1] === "number";
-}
-
-function isStress(stress: number): stress is Stress {
-  return stress === 0 || stress === 1 || stress === 2;
-}
 
 function isScore(row: number[]): row is [number, number, number, number, number] {
   return row.length === 5;
@@ -42,12 +35,7 @@ function isLabel(label: (string | number)[]): label is [number, string, string] 
 
 function scoredWords({ words }: Recording): ScoredWord[] {
   return words.map(({ phones, scores, ...word }) => ({
-    word: {
-      ...word,
-      phones: phones
-        .filter(isPhone)
-        .flatMap(([symbol, stress]) => (isStress(stress) ? [{ symbol, stress }] : [])),
-    },
+    word: { ...word, phones: fixturePhones(phones) },
     scores: scores.filter(isScore).map(([start, end, expectedLp, rivalId, rivalLp]) => ({
       start,
       end,
@@ -65,7 +53,7 @@ function scoredPhones({ word, scores }: ScoredWord): ScoredPhone[] {
   });
 }
 
-function labelledPhones(recording: Recording): ScoredPhone[] {
+function labeledPhones(recording: Recording): ScoredPhone[] {
   const words = scoredWords(recording);
   return recording.labels.filter(isLabel).map(([index, expected]) => {
     const scored = words.at(index);
@@ -85,12 +73,12 @@ function isFlagged({ word, phone, score }: ScoredPhone): boolean {
   return heard !== undefined && judge(word.text, phone, score, heard) === "sound";
 }
 
-function unlabelledSounds(recording: Recording): string[] {
-  const labelled = labelledPhones(recording);
+function unlabeledSounds(recording: Recording): string[] {
+  const labeled = labeledPhones(recording);
   return summarize(scoredWords(recording))
     .sounds.filter(
       ({ expected, examples }) =>
-        !labelled.some(
+        !labeled.some(
           ({ word, phone }) =>
             phone.symbol === expected && examples.some(({ startMs }) => startMs === word.startMs),
         ),
@@ -98,32 +86,34 @@ function unlabelledSounds(recording: Recording): string[] {
     .map(({ expected, heard }) => soundKey(expected, heard));
 }
 
-test("native speech comes out at least 96% correct", () => {
-  const { correctPct } = summarize(natives.flatMap(scoredWords));
+describe("golden set", () => {
+  test("natives are at least 96% correct", () => {
+    const { correctPct } = summarize(natives.flatMap(scoredWords));
 
-  expect(correctPct).toBeGreaterThanOrEqual(minNativeCorrectPct);
-});
+    expect(correctPct).toBeGreaterThanOrEqual(minNativeCorrectPct);
+  });
 
-test("no native recording reports a sound", () => {
-  const reporting = natives.filter(
-    (recording) => summarize(scoredWords(recording)).sounds.length > 0,
-  );
+  test("natives report no sounds", () => {
+    const reporting = natives.filter(
+      (recording) => summarize(scoredWords(recording)).sounds.length > 0,
+    );
 
-  expect(reporting.map(({ name }) => name)).toEqual([]);
-});
+    expect(reporting.map(({ name }) => name)).toEqual([]);
+  });
 
-test("at least 80% of the labels the model hears as another phone are flagged", () => {
-  const misheard = golden.recordings
-    .flatMap(labelledPhones)
-    .filter(({ score }) => margin(score) < 0);
+  test("flags at least 80% of the misheard labels", () => {
+    const misheard = golden.recordings
+      .flatMap(labeledPhones)
+      .filter(({ score }) => margin(score) < 0);
 
-  expect(misheard.filter(isFlagged).length / misheard.length).toBeGreaterThanOrEqual(minRecall);
-});
+    expect(misheard.filter(isFlagged).length / misheard.length).toBeGreaterThanOrEqual(minRecall);
+  });
 
-test("no imitation reports a sound it wasn't labelled with", () => {
-  const unlabelled = imitations.flatMap((recording) =>
-    unlabelledSounds(recording).map((key) => `${recording.name} ${key}`),
-  );
+  test("imitations report only labeled sounds", () => {
+    const unlabeled = imitations.flatMap((recording) =>
+      unlabeledSounds(recording).map((key) => `${recording.name} ${key}`),
+    );
 
-  expect(unlabelled).toEqual([]);
+    expect(unlabeled).toEqual([]);
+  });
 });

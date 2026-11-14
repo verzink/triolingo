@@ -8,9 +8,9 @@ import { blankId, phoneId, phoneSymbol, specialIds } from "./vocab";
 
 export type ScoredWord = { word: SpokenWord; scores: readonly PhoneScore[] };
 
-type Judgement = { phone: Phone; heard: string; score: PhoneScore; verdict: Verdict };
+type Judgment = { phone: Phone; heard: string; score: PhoneScore; verdict: Verdict };
 
-type JudgedWord = { word: SpokenWord; judgements: Judgement[] };
+type JudgedWord = { word: SpokenWord; judgments: Judgment[] };
 
 type Example = PronunciationResult["unclear"][number];
 
@@ -72,7 +72,7 @@ function scoreChunk(words: readonly SpokenWord[], logProbs: LogProbs): ScoredWor
 export function summarize(words: readonly ScoredWord[]): PronunciationResult {
   const judged = words.filter(({ word }) => !word.filler).map(judgeWord);
   const checked = judged
-    .flatMap(({ judgements }) => judgements)
+    .flatMap(({ judgments }) => judgments)
     .filter(({ verdict }) => verdict !== "unreduced");
   const correct = checked.filter(({ verdict }) => verdict === "ok").length;
   const unreduced = judged.filter(isUnreduced).map(({ word }) => word);
@@ -90,9 +90,9 @@ export function summarize(words: readonly ScoredWord[]): PronunciationResult {
 
 function judgeWord({ word, scores }: ScoredWord): JudgedWord {
   if (word.confidence < minConfidence) {
-    return { word, judgements: [] };
+    return { word, judgments: [] };
   }
-  const judgements = scores.flatMap((score, index): Judgement[] => {
+  const judgments = scores.flatMap((score, index): Judgment[] => {
     const phone = word.phones[index];
     const heard = phoneSymbol(score.rivalId);
     if (phone === undefined || heard === undefined) {
@@ -101,29 +101,29 @@ function judgeWord({ word, scores }: ScoredWord): JudgedWord {
     const verdict = judge(word.text, phone, score, heard);
     return verdict === null ? [] : [{ phone, heard, score, verdict }];
   });
-  return { word, judgements };
+  return { word, judgments };
 }
 
-function isMixup({ verdict }: Judgement): boolean {
+function isMixup({ verdict }: Judgment): boolean {
   return verdict === "sound";
 }
 
-function mixupsIn({ judgements }: JudgedWord): Judgement[] {
-  return judgements.filter(isMixup);
+function mixupsIn({ judgments }: JudgedWord): Judgment[] {
+  return judgments.filter(isMixup);
 }
 
-function soundChecksIn({ word, judgements }: JudgedWord): Judgement[] {
-  return judgements.filter(({ phone }) => !isWeakVowel(word.text, phone));
+function soundChecksIn({ word, judgments }: JudgedWord): Judgment[] {
+  return judgments.filter(({ phone }) => !isWeakVowel(word.text, phone));
 }
 
-function cleanSymbols(judgements: readonly Judgement[]): string[] {
-  const mixedUp = new Set(judgements.filter(isMixup).map(({ phone }) => phone.symbol));
-  const symbols = new Set(judgements.map(({ phone }) => phone.symbol));
+function cleanSymbols(judgments: readonly Judgment[]): string[] {
+  const mixedUp = new Set(judgments.filter(isMixup).map(({ phone }) => phone.symbol));
+  const symbols = new Set(judgments.map(({ phone }) => phone.symbol));
   return [...symbols].filter((symbol) => !mixedUp.has(symbol));
 }
 
-function isUnreduced({ judgements }: JudgedWord): boolean {
-  return judgements.some(({ verdict }) => verdict === "unreduced");
+function isUnreduced({ judgments }: JudgedWord): boolean {
+  return judgments.some(({ verdict }) => verdict === "unreduced");
 }
 
 function isUnclear(judged: JudgedWord): boolean {

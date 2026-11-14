@@ -13,7 +13,7 @@ function openTestSocket() {
   return { socket, webSocket: lastWebSocket(), onClose };
 }
 
-test("frames sent while the socket connects go out in order once it opens", () => {
+test("queues frames until the socket opens", () => {
   const { socket, webSocket } = openTestSocket();
 
   socket.send("first");
@@ -24,7 +24,7 @@ test("frames sent while the socket connects go out in order once it opens", () =
   expect(webSocket.sent).toEqual(["first", Uint8Array.of(2), "third"]);
 });
 
-test("a close from the server reaches onClose with its code and reason", () => {
+test("reports the code and reason of a server close", () => {
   const { webSocket, onClose } = openTestSocket();
   webSocket.simulateOpen();
 
@@ -33,7 +33,7 @@ test("a close from the server reaches onClose with its code and reason", () => {
   expect(onClose).toHaveBeenCalledExactlyOnceWith({ code: 1014, reason: "upstream 1006" });
 });
 
-test("close() closes with 1000 even before the socket opens and doesn't call onClose", () => {
+test("close() uses code 1000 and isn't reported", () => {
   const { socket, webSocket, onClose } = openTestSocket();
 
   socket.close();

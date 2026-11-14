@@ -7,8 +7,9 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-test("an interrupt the server never answers gives up after two seconds", async () => {
+test("an interrupt gives up after 2 s", async () => {
   vi.useFakeTimers();
+  // Fake timers don't drive the native AbortSignal.timeout.
   vi.spyOn(AbortSignal, "timeout").mockImplementation((milliseconds) => {
     const controller = new AbortController();
     setTimeout(() => controller.abort(new DOMException("Timed out", "TimeoutError")), milliseconds);

@@ -12,7 +12,6 @@ type Candidate = {
 };
 
 const targetLimit = 2;
-
 const targetStatuses: PatternStatus[] = ["recurring", "improving", "new"];
 
 function toCandidate({ note, status, hits }: PatternHistory): Candidate {

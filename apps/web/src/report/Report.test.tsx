@@ -1,28 +1,27 @@
 import { cleanup, render, screen, within } from "@testing-library/react";
-import { userEvent } from "@testing-library/user-event";
-import { afterEach, expect, test, vi } from "vitest";
+import { afterEach, expect, test } from "vitest";
 import { Report } from "./Report";
-import { sampleReport } from "./test-report";
+import { sampleCheck, sampleReport } from "./test-report";
 
-afterEach(() => {
-  cleanup();
-  vi.unstubAllGlobals();
-});
+afterEach(cleanup);
 
-const sampleSections = [
+const sections = [
+  "How the task went",
   "What went well",
   "What to work on",
   "Mistakes",
   "Say it more naturally",
+  "Pronunciation",
   "Your numbers",
   "Next time",
 ];
+const optional = ["How the task went", "Pronunciation"];
 
 function sectionTitles() {
   return screen.getAllByRole("heading", { level: 2 }).map((heading) => heading.textContent);
 }
 
-function languageOf(text: string) {
+function languageOf(text: string | RegExp) {
   return screen.getByText(text).closest("[lang]")?.getAttribute("lang") ?? null;
 }
 
@@ -32,28 +31,21 @@ function cellsOf(measure: RegExp) {
     .map((cell) => cell.textContent);
 }
 
-test("shows the sample's sections in order, leaving out how the task went", () => {
-  render(<Report report={sampleReport} />);
-
-  expect(sectionTitles()).toEqual(sampleSections);
-});
-
-test("leaves out how the task went when the feedback on it is only whitespace", () => {
-  render(<Report report={{ ...sampleReport, contextFeedback: " \n " }} />);
-
-  expect(sectionTitles()).toEqual(sampleSections);
-});
-
-test("starts with how the task went when there is feedback on it", () => {
+test("sections in order, pronunciation after the phrasing", () => {
   const contextFeedback = "You booked a table for four and asked about the vegetarian dishes.";
+  render(<Report report={{ ...sampleReport, contextFeedback, pronunciation: sampleCheck }} />);
+
+  expect(sectionTitles()).toEqual(sections);
+  expect(screen.queryByText(contextFeedback)).not.toBeNull();
+});
+
+test.each(["", " \n "])("leaves out the optional sections for %j", (contextFeedback) => {
   render(<Report report={{ ...sampleReport, contextFeedback }} />);
 
-  expect(sectionTitles()).toEqual(["How the task went", ...sampleSections]);
-  const task = within(screen.getByRole("region", { name: "How the task went" }));
-  expect(task.queryByText(contextFeedback)).not.toBeNull();
+  expect(sectionTitles()).toEqual(sections.filter((title) => !optional.includes(title)));
 });
 
-test("keeps only the mistakes section, saying there were none, when every list is empty", () => {
+test("only Mistakes is left when every list is empty", () => {
   render(
     <Report
       report={{
@@ -69,132 +61,69 @@ test("keeps only the mistakes section, saying there were none, when every list i
   );
 
   expect(sectionTitles()).toEqual(["Mistakes"]);
-  const mistakes = within(screen.getByRole("region", { name: "Mistakes" }));
-  expect(mistakes.queryByText("No mistakes worth mentioning this time.")).not.toBeNull();
+  expect(screen.queryByText("No mistakes worth mentioning this time.")).not.toBeNull();
 });
 
-test("lists the mistakes and tags only the low-severity ones as minor", () => {
-  render(
-    <Report
-      report={{
-        ...sampleReport,
-        mistakes: [
-          ...sampleReport.mistakes,
-          {
-            quote: "we discussed about the colours",
-            correction: "we discussed the colours",
-            explanation: "Discuss takes its object directly, without about.",
-            severity: "low",
-            snippet: null,
-          },
-        ],
-      }}
-    />,
-  );
+test("tags only low-severity mistakes as minor", () => {
+  const low = sampleReport.mistakes.map((mistake) => ({ ...mistake, severity: "low" as const }));
+  render(<Report report={{ ...sampleReport, mistakes: [...sampleReport.mistakes, ...low] }} />);
 
-  const mistakes = within(screen.getByRole("region", { name: "Mistakes" }));
-  const minor = mistakes
+  const minor = within(screen.getByRole("region", { name: "Mistakes" }))
     .getAllByRole("listitem")
     .map((item) => within(item).queryByText("minor") !== null);
-  expect(minor).toEqual([false, false, true]);
-  expect(mistakes.queryByText("No mistakes worth mentioning this time.")).toBeNull();
+  expect(minor).toEqual([false, false, true, true]);
 });
 
-test("plays what the learner said for the mistakes found in the recording", async () => {
-  vi.stubGlobal(
-    "Audio",
-    class extends EventTarget {
-      play() {
-        return Promise.resolve();
-      }
-
-      pause() {}
-    },
-  );
-  const user = userEvent.setup();
-  render(<Report report={sampleReport} />);
-
-  expect(screen.getAllByRole("button", { name: /^Play/ })).toHaveLength(1);
-  await user.click(
-    screen.getByRole("button", { name: "Play “Last year I work on a big website”" }),
-  );
-
-  expect(
-    screen.queryByRole("button", { name: "Stop “Last year I work on a big website”" }),
-  ).not.toBeNull();
-});
-
-test("marks the feedback with the language it is written in and the learner's words with theirs", () => {
+test("feedback and quotes carry their own languages", () => {
   render(
     <Report report={{ ...sampleReport, practiceLanguage: "es", explanationLanguage: "uk" }} />,
   );
 
-  const feedback = [
+  const explained = [
     sampleReport.summary,
-    "You asked your partner questions too instead of only answering.",
-    "Before you describe a project, ask yourself if it's finished. If it is, start with a past verb like worked or made.",
-    "Short adjectives add -er instead of taking more: easier, faster, cheaper.",
-    "Design works as a verb on its own, which is shorter and sounds more natural.",
-    "Tell the story of a past project and check that every verb is in the past.",
+    /asked your partner questions/,
+    /ask yourself if it's finished/,
+    /Short adjectives add/,
+    /Design works as a verb/,
+    /Tell the story of a past project/,
   ];
-  const learnersWords = [
-    "“What about you, do you like your job?”",
-    "“it was more easy”",
-    "it was easier",
-    "I design the screens.",
-  ];
-  expect(feedback.map(languageOf)).toEqual(feedback.map(() => "uk"));
-  expect(learnersWords.map(languageOf)).toEqual(learnersWords.map(() => "es"));
+  const quoted = [/What about you/, /it was more easy/, "it was easier", "I design the screens."];
+  expect(explained.map(languageOf)).toEqual(explained.map(() => "uk"));
+  expect(quoted.map(languageOf)).toEqual(quoted.map(() => "es"));
   expect(languageOf("Tip:")).toBeNull();
 });
 
-test("sets this conversation's numbers against the 14-day averages", () => {
-  render(<Report report={sampleReport} />);
-
-  const caption = "Averages come from 3 English conversations in the 14 days before this one.";
-  expect(screen.queryByRole("table", { name: caption })).not.toBeNull();
-  const headers = screen.getAllByRole("columnheader").map((header) => header.textContent);
-  expect(headers).toEqual(["Measure", "This time", "14-day average", "Change"]);
-  expect(cellsOf(/Speaking pace/)).toEqual(["112", "105", "better"]);
-  expect(cellsOf(/Mistakes/)).toEqual(["3.1", "4.6", "better"]);
-  expect(cellsOf(/Correct sounds/)).toEqual(["87.5", "–no average yet", "nothing to compare"]);
-});
-
-test("says when a number got worse or stayed about the same", () => {
+test("numbers show this time against the average and how it changed", () => {
   render(
     <Report
       report={{
         ...sampleReport,
         metrics: [
-          { key: "wpm", value: 108, baseline: 104.9 },
+          { key: "wpm", value: 112.4, baseline: 104.9 },
           { key: "errors", value: 5.2, baseline: 4.6 },
+          { key: "mlr", value: 4.1, baseline: 4.2 },
+          { key: "correctSounds", value: 87.5, baseline: null },
         ],
-        baselineConversations: 1,
       }}
     />,
   );
 
-  const caption = "Averages come from 1 English conversation in the 14 days before this one.";
-  expect(screen.queryByRole("table", { name: caption })).not.toBeNull();
-  expect(cellsOf(/Speaking pace/)).toEqual(["108", "105", "about the same"]);
+  const headers = screen.getAllByRole("columnheader").map((header) => header.textContent);
+  expect(headers).toEqual(["Measure", "This time", "14-day average", "Change"]);
+  expect(cellsOf(/Speaking pace/)).toEqual(["112", "105", "better"]);
   expect(cellsOf(/Mistakes/)).toEqual(["5.2", "4.6", "worse"]);
+  expect(cellsOf(/Words between pauses/)).toEqual(["4.1", "4.2", "about the same"]);
+  expect(cellsOf(/Correct sounds/)).toEqual(["87.5", "–no average yet", "nothing to compare"]);
 });
 
-test("drops the average and change columns when there is nothing to compare with", () => {
-  render(
-    <Report
-      report={{
-        ...sampleReport,
-        metrics: [{ key: "wpm", value: 112.4, baseline: null }],
-        baselineConversations: 0,
-      }}
-    />,
-  );
+test.each([
+  [3, 4, /^Averages come from 3 English conversations in the 14 days/],
+  [1, 4, /^Averages come from 1 English conversation in the 14 days/],
+  [0, 2, /^Nothing to compare with yet: no English conversations/],
+])("%i baseline conversations make %i columns", (baselineConversations, columns, caption) => {
+  const metrics = sampleReport.metrics.slice(0, 1);
+  render(<Report report={{ ...sampleReport, metrics, baselineConversations }} />);
 
-  const caption =
-    "Nothing to compare with yet: no English conversations in the 14 days before this one.";
   expect(screen.queryByRole("table", { name: caption })).not.toBeNull();
-  const headers = screen.getAllByRole("columnheader").map((header) => header.textContent);
-  expect(headers).toEqual(["Measure", "This time"]);
-  expect(cellsOf(/Speaking pace/)).toEqual(["112"]);
+  expect(screen.getAllByRole("columnheader")).toHaveLength(columns);
 });

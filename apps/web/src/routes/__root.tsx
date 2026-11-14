@@ -1,12 +1,21 @@
 import { useQuery } from "@tanstack/react-query";
-import { createRootRoute, Link, Outlet, useBlocker, useRouter } from "@tanstack/react-router";
-import type { Settings } from "@triolingo/shared/settings";
+import {
+  createRootRoute,
+  Link,
+  Outlet,
+  useBlocker,
+  useLinkProps,
+  useRouter,
+} from "@tanstack/react-router";
+import { ChartNoAxesColumn, House, Settings, User } from "lucide-react";
 import { useEffect } from "react";
 import { settingsQuery } from "../api/queries";
 import { Conversation } from "../conversation/context";
 import { conversationStatus } from "../conversation/machine";
-import { startingTheme, useDocumentSettings } from "../document-settings";
+import { useDocumentSettings } from "../document-settings";
 import { useBackgroundChecks } from "../pronunciation/background-checks";
+import { glassButton } from "../ui/glass-button";
+import { PageHeading } from "../ui/PageHeading";
 
 export const Route = createRootRoute({
   component: RootLayout,
@@ -14,14 +23,12 @@ export const Route = createRootRoute({
 });
 
 const navLinks = [
-  { to: "/", label: "Home" },
-  { to: "/stats", label: "Stats" },
-  { to: "/settings", label: "Settings" },
+  { to: "/", label: "Home", Icon: House },
+  { to: "/stats", label: "Stats", Icon: ChartNoAxesColumn },
+  { to: "/settings", label: "Settings", Icon: Settings },
 ] as const;
 
 const keepPage = () => true;
-
-const canvasColors = { light: "#f8f9fb", dark: "#101317" } as const;
 
 function RootLayout() {
   const { data: settings } = useQuery(settingsQuery);
@@ -35,12 +42,15 @@ function RootLayout() {
   useFocusPageHeading();
 
   return (
-    <div className="mx-auto flex max-w-3xl flex-col gap-12 px-6 py-8">
-      <ThemeColor theme={settings?.theme ?? startingTheme} />
-      <Header busy={busy} />
-      <main>
-        <Outlet />
-      </main>
+    <div className="mx-auto flex min-h-dvh max-w-6xl flex-col p-4 sm:p-6">
+      <div
+        className={`flex flex-1 flex-col sm:glass-frame sm:px-10 sm:pt-6 ${busy ? "gap-6 sm:pb-8" : "gap-10 sm:pb-12"}`}
+      >
+        <Header busy={busy} />
+        <main className="flex flex-1 flex-col">
+          <Outlet />
+        </main>
+      </div>
     </div>
   );
 }
@@ -60,37 +70,30 @@ function useFocusPageHeading() {
   );
 }
 
-function ThemeColor({ theme }: { theme: Settings["theme"] | undefined }) {
-  if (theme === "light" || theme === "dark") {
-    return <meta name="theme-color" content={canvasColors[theme]} />;
-  }
-  return (
-    <>
-      <meta name="theme-color" content={canvasColors.light} media="(prefers-color-scheme: light)" />
-      <meta name="theme-color" content={canvasColors.dark} media="(prefers-color-scheme: dark)" />
-    </>
-  );
-}
-
 function Header({ busy }: { busy: boolean }) {
   return (
-    <header className="flex items-center justify-between">
-      <p className="text-lg font-semibold tracking-tight">triolingo</p>
+    <header className="grid grid-cols-[1fr_auto] items-center gap-y-4 sm:grid-cols-[1fr_auto_1fr]">
+      <p className="text-xl font-bold tracking-tight">Triolingo</p>
       <MainNav hidden={busy} />
+      <ProfileLink hidden={busy} />
     </header>
   );
 }
 
 function MainNav({ hidden }: { hidden: boolean }) {
   return (
-    <nav aria-label="Main" className={hidden ? "invisible" : undefined}>
-      <ul className="flex gap-6 text-sm">
-        {navLinks.map(({ to, label }) => (
+    <nav
+      aria-label="Main"
+      className={`col-span-2 row-start-2 sm:col-span-1 sm:col-start-2 sm:row-start-1 ${hidden ? "invisible max-sm:hidden" : ""}`}
+    >
+      <ul className="flex justify-center gap-1 sm:gap-2">
+        {navLinks.map(({ to, label, Icon }) => (
           <li key={to}>
             <Link
               to={to}
-              className="rounded-sm text-muted transition-colors hover:text-ink aria-[current=page]:font-medium aria-[current=page]:text-ink"
+              className="flex items-center gap-2 rounded-full border border-transparent px-4 py-2 text-sm font-semibold text-muted transition-colors hover:text-ink aria-[current=page]:border-white/8 aria-[current=page]:bg-pill aria-[current=page]:text-ink forced-colors:border-[Canvas] forced-colors:aria-[current=page]:border-[Highlight]"
             >
+              <Icon aria-hidden className="size-4" />
               {label}
             </Link>
           </li>
@@ -100,21 +103,33 @@ function MainNav({ hidden }: { hidden: boolean }) {
   );
 }
 
+// Not a <Link>: on /settings it would mark itself current next to the nav's Settings link.
+function ProfileLink({ hidden }: { hidden: boolean }) {
+  const link = useLinkProps({ to: "/settings", hash: "about-you" });
+
+  return (
+    <a
+      {...link}
+      aria-current={undefined}
+      className={`col-start-2 row-start-1 grid size-10 place-items-center justify-self-end rounded-full border border-line bg-raised transition-colors hover:bg-pill sm:col-start-3 ${hidden ? "invisible" : ""}`}
+    >
+      <User aria-hidden className="size-5" />
+      <span className="sr-only">About you</span>
+    </a>
+  );
+}
+
 function NotFoundPage() {
   return (
     <>
-      <title>Page not found · triolingo</title>
-      <h1 tabIndex={-1} className="text-2xl font-semibold tracking-tight">
-        Page not found
-      </h1>
-      <p className="mt-4">
-        <Link
-          to="/"
-          className="rounded-sm text-muted underline underline-offset-4 transition-colors hover:text-ink"
-        >
+      <title>Page not found · Triolingo</title>
+      <div className="flex flex-1 flex-col items-center justify-center gap-8 py-16 text-center">
+        <PageHeading title="Page not found" subline="There's no page at this address." />
+        <Link to="/" className={glassButton}>
+          <House aria-hidden className="size-4" />
           Back to Home
         </Link>
-      </p>
+      </div>
     </>
   );
 }

@@ -6,27 +6,21 @@ type PatternTimeline = {
   analyzedTimes: number[];
 };
 
-const recurringMistakeConversations = 2;
-
-const masteredCorrectUseConversations = 2;
-
-const masteredAnalyzedConversations = 3;
+const recurringMistakes = 2;
+const masteryUses = 2;
+const masteryConversations = 3;
 
 export function patternStatus(timeline: PatternTimeline): PatternStatus {
   const latestMistake = Math.max(...timeline.mistakeTimes);
-  const countAfterLatestMistake = (times: number[]) =>
-    times.filter((time) => time > latestMistake).length;
-  const correctUseConversations = countAfterLatestMistake(timeline.correctUseTimes);
-  if (
-    correctUseConversations >= masteredCorrectUseConversations &&
-    countAfterLatestMistake(timeline.analyzedTimes) >= masteredAnalyzedConversations
-  ) {
+  const after = (times: number[]) => times.filter((time) => time > latestMistake).length;
+  const correctUses = after(timeline.correctUseTimes);
+  if (correctUses >= masteryUses && after(timeline.analyzedTimes) >= masteryConversations) {
     return "mastered";
   }
-  if (correctUseConversations > 0) {
+  if (correctUses > 0) {
     return "improving";
   }
-  if (timeline.mistakeTimes.length >= recurringMistakeConversations) {
+  if (timeline.mistakeTimes.length >= recurringMistakes) {
     return "recurring";
   }
   return "new";

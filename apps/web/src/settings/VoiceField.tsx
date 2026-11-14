@@ -42,7 +42,7 @@ export function VoiceField({
     <div>
       <SelectField
         label="Voice"
-        help={`How your partner sounds in ${languages[language].name}. Each language keeps its own voice.`}
+        help={`For ${languages[language].name}. Each language keeps its own voice.`}
         options={voices.map(toOption)}
         value={voice}
         onChange={(id) => {

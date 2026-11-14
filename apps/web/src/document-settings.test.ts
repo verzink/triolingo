@@ -8,75 +8,49 @@ afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
   localStorage.clear();
-  html.removeAttribute("data-theme");
   html.removeAttribute("data-motion");
 });
 
-function htmlAttributes() {
-  return { theme: html.getAttribute("data-theme"), motion: html.getAttribute("data-motion") };
-}
-
-function remembered() {
+function motionFlag() {
   return {
-    theme: localStorage.getItem("triolingo-theme"),
-    motion: localStorage.getItem("triolingo-motion"),
+    attribute: html.getAttribute("data-motion"),
+    remembered: localStorage.getItem("triolingo-motion"),
   };
 }
 
-function startAfterAVisitWithDarkAndReducedMotion() {
-  localStorage.setItem("triolingo-theme", "dark");
+test("keeps the starting flag while the settings load", () => {
   localStorage.setItem("triolingo-motion", "reduce");
-  html.setAttribute("data-theme", "dark");
   html.setAttribute("data-motion", "reduce");
-}
-
-test("keeps the theme and motion the page started with while the settings load", () => {
-  startAfterAVisitWithDarkAndReducedMotion();
 
   renderHook(() => useDocumentSettings(undefined));
 
-  expect(htmlAttributes()).toEqual({ theme: "dark", motion: "reduce" });
-  expect(remembered()).toEqual({ theme: "dark", motion: "reduce" });
+  expect(motionFlag()).toEqual({ attribute: "reduce", remembered: "reduce" });
 });
 
-test("applies and remembers the saved theme and reduced motion once the settings load", () => {
+test("sets and remembers the flag while reduced motion is on", () => {
   const { rerender } = renderHook(useDocumentSettings, {
-    initialProps: { theme: "dark", reduceMotion: true },
+    initialProps: { reduceMotion: true },
   });
 
-  expect(htmlAttributes()).toEqual({ theme: "dark", motion: "reduce" });
-  expect(remembered()).toEqual({ theme: "dark", motion: "reduce" });
+  expect(motionFlag()).toEqual({ attribute: "reduce", remembered: "reduce" });
 
-  rerender({ theme: "light", reduceMotion: true });
+  rerender({ reduceMotion: false });
 
-  expect(htmlAttributes()).toEqual({ theme: "light", motion: "reduce" });
-  expect(remembered()).toEqual({ theme: "light", motion: "reduce" });
+  expect(motionFlag()).toEqual({ attribute: null, remembered: null });
 });
 
-test("forgets the theme and motion once the settings follow the system again", () => {
-  startAfterAVisitWithDarkAndReducedMotion();
-
-  renderHook(() => useDocumentSettings({ theme: "system", reduceMotion: false }));
-
-  expect(htmlAttributes()).toEqual({ theme: null, motion: null });
-  expect(remembered()).toEqual({ theme: null, motion: null });
-});
-
-test("still applies the theme and motion when the browser blocks site data", () => {
+test("still sets the flag when site data is blocked", () => {
   vi.spyOn(window, "localStorage", "get").mockImplementation(() => {
-    throw new DOMException(
-      "Failed to read the 'localStorage' property from 'Window': Access is denied for this document.",
-      "SecurityError",
-    );
+    throw new DOMException("Access is denied for this document.", "SecurityError");
   });
 
   const { rerender } = renderHook(useDocumentSettings, {
-    initialProps: { theme: "dark", reduceMotion: true },
+    initialProps: { reduceMotion: true },
   });
 
-  expect(htmlAttributes()).toEqual({ theme: "dark", motion: "reduce" });
+  expect(html.getAttribute("data-motion")).toBe("reduce");
 
-  rerender({ theme: "system", reduceMotion: false });
+  rerender({ reduceMotion: false });
 
-  expect(htmlAttributes()).toEqual({ theme: null, motion: null });
+  expect(html.getAttribute("data-motion")).toBeNull();
 });

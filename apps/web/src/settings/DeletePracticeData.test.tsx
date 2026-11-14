@@ -10,17 +10,14 @@ import { sampleReport } from "../report/test-report";
 import { sampleStats } from "../stats/test-stats";
 import { DeletePracticeData } from "./DeletePracticeData";
 
-const help =
-  "Your conversations with their recordings and feedback, your mistake history and what your partner remembers about you.";
 const deleteRequest = ["/api/data", { method: "DELETE" }];
-const deleted = "Your practice data has been deleted.";
 
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
 });
 
-function renderDeletePracticeData(client: QueryClient) {
+function renderDeletePracticeData(client = new QueryClient()) {
   render(<DeletePracticeData />, {
     wrapper: ({ children }) => (
       <QueryClientProvider client={client}>
@@ -32,12 +29,23 @@ function renderDeletePracticeData(client: QueryClient) {
 
 async function openDialog() {
   await userEvent.click(
-    screen.getByRole("button", { name: "Delete all practice data", description: help }),
+    screen.getByRole("button", { name: "Delete all practice data", description: /^Conversations/ }),
   );
   return within(screen.getByRole("alertdialog", { name: "Delete all practice data?" }));
 }
 
-test("deletes the practice data once confirmed and forgets the cached reports and stats but not the settings", async () => {
+function deleteEverything(dialog: ReturnType<typeof within>) {
+  return userEvent.click(dialog.getByRole("button", { name: "Delete everything" }));
+}
+
+async function expectDeleted() {
+  expect(await screen.findByText("Your practice data has been deleted.")).toBe(
+    screen.getByRole("status"),
+  );
+  expect(screen.queryByRole("alertdialog")).toBeNull();
+}
+
+test("deleting drops cached reports and stats, not settings", async () => {
   const fetchMock = serve({ "/api/data": () => new Response(null, { status: 204 }) });
   const client = new QueryClient();
   client.setQueryData(reportQuery("s1").queryKey, sampleReport);
@@ -45,18 +53,16 @@ test("deletes the practice data once confirmed and forgets the cached reports an
   client.setQueryData(settingsQuery.queryKey, defaultSettings);
   renderDeletePracticeData(client);
 
-  const dialog = await openDialog();
-  await userEvent.click(dialog.getByRole("button", { name: "Delete everything" }));
+  await deleteEverything(await openDialog());
 
-  expect(await screen.findByText(deleted)).toBe(screen.getByRole("status"));
-  expect(screen.queryByRole("alertdialog")).toBeNull();
+  await expectDeleted();
   expect(fetchMock.mock.calls).toEqual([deleteRequest]);
   expect(client.getQueryData(reportQuery("s1").queryKey)).toBeUndefined();
   expect(client.getQueryData(statsQuery("en").queryKey)).toBeUndefined();
   expect(client.getQueryData(settingsQuery.queryKey)).toEqual(defaultSettings);
 });
 
-test("keeps the dialog open when the deletion fails and starts afresh the next time", async () => {
+test("keeps the dialog open on failure and starts afresh next time", async () => {
   let fails = true;
   const fetchMock = serve({
     "/api/data": () =>
@@ -64,22 +70,21 @@ test("keeps the dialog open when the deletion fails and starts afresh the next t
         ? Response.json({ error: "Something went wrong" }, { status: 500 })
         : new Response(null, { status: 204 }),
   });
-  renderDeletePracticeData(new QueryClient());
+  renderDeletePracticeData();
 
   const dialog = await openDialog();
-  await userEvent.click(dialog.getByRole("button", { name: "Delete everything" }));
+  await deleteEverything(dialog);
   expect((await dialog.findByRole("alert")).textContent).toBe(
     "Couldn't delete your practice data. Check that the server is running and try again.",
   );
   await userEvent.click(dialog.getByRole("button", { name: "Cancel" }));
   expect(screen.queryByRole("alertdialog")).toBeNull();
-  expect(fetchMock.mock.calls).toEqual([deleteRequest]);
 
   const reopened = await openDialog();
   expect(reopened.queryByRole("alert")).toBeNull();
   fails = false;
-  await userEvent.click(reopened.getByRole("button", { name: "Delete everything" }));
+  await deleteEverything(reopened);
 
-  expect(await screen.findByText(deleted)).toBe(screen.getByRole("status"));
+  await expectDeleted();
   expect(fetchMock.mock.calls).toEqual([deleteRequest, deleteRequest]);
 });

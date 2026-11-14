@@ -23,7 +23,7 @@
       "rules": { "import/default": "off" }
     },
     {
-      "files": ["apps/web/src/avatar/Avatar.tsx"],
+      "files": ["apps/web/src/orb/VoiceOrb.tsx"],
       "rules": { "jsx-a11y/prefer-tag-over-role": "off" }
     }
   ],

@@ -5,7 +5,7 @@ import { FeedbackStatus } from "./FeedbackStatus";
 
 afterEach(cleanup);
 
-test("still offers to try again when the last try couldn't reach the server", async () => {
+test("keeps offering a retry when the server can't be reached", async () => {
   const retry = vi.fn();
   render(<FeedbackStatus feedback={{ state: "retryFailed", retry }} region={{ current: null }} />);
 

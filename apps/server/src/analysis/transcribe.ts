@@ -7,7 +7,6 @@ export type Transcriber = {
 };
 
 const idleTimeoutMs = 300_000;
-const secondMs = 1000;
 
 const listenReplySchema = z.object({
   results: z.object({
@@ -49,8 +48,8 @@ function wordsIn(reply: ListenReply, language: LanguageCode): Word[] {
   return words.map(({ word, punctuated_word, start, end, confidence }) => ({
     text: word,
     display: punctuated_word,
-    startMs: Math.round(start * secondMs),
-    endMs: Math.round(end * secondMs),
+    startMs: Math.round(start * 1000),
+    endMs: Math.round(end * 1000),
     confidence,
     filler: isFiller(word, language),
   }));

@@ -31,7 +31,7 @@ function checkStop({ stop_reason, stop_details }: StopDelta): void {
     throw new Error(`Claude refused to reply (category: ${stop_details?.category ?? "none"})`);
   }
   if (stop_reason === "max_tokens") {
-    throw new Error("The reply was cut off at the token limit");
+    throw new Error("Reply hit the token limit");
   }
 }
 

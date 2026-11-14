@@ -1,12 +1,14 @@
 import { useQuery } from "@tanstack/react-query";
+import { Play, RotateCcw, Square } from "lucide-react";
 import type { KeyboardEvent, MouseEvent } from "react";
 import { settingsQuery } from "../api/queries";
 import { Conversation } from "../conversation/context";
 import { conversationStatus } from "../conversation/machine";
 
-const round = "size-20 rounded-full text-sm font-medium";
-const filled = `${round} border border-transparent bg-accent text-canvas`;
-const quiet = `${round} border border-line bg-surface text-ink aria-disabled:text-muted`;
+const hero =
+  "inline-flex h-14 items-center justify-center gap-3 rounded-2xl border border-lavender/70 bg-linear-to-b from-pill to-selected px-11 text-lg font-semibold text-white shadow-glow transition-colors hover:border-lavender hover:to-accent/70";
+const end =
+  "inline-flex h-12 items-center justify-center gap-2.5 rounded-full border border-white/15 bg-raised/70 px-7 font-semibold text-ink transition-colors hover:border-white/30 hover:bg-pill aria-disabled:cursor-not-allowed aria-disabled:text-muted aria-disabled:hover:border-white/15 aria-disabled:hover:bg-raised/70";
 
 function singleClick(press: () => void) {
   return (event: MouseEvent) => {
@@ -32,13 +34,14 @@ export function MainButton() {
     return (
       <button
         type="button"
-        className={filled}
+        className={hero}
         onKeyDown={ignoreHeldKey}
         onClick={singleClick(() =>
           conversation.send({ type: "START", microphoneId: settings?.microphoneId ?? null }),
         )}
       >
-        Start
+        <Play aria-hidden className="size-5 fill-current" />
+        {status === "idle" ? "Start practice" : "Start again"}
       </button>
     );
   }
@@ -46,10 +49,11 @@ export function MainButton() {
     return (
       <button
         type="button"
-        className={filled}
+        className={hero}
         onKeyDown={ignoreHeldKey}
         onClick={singleClick(() => conversation.send({ type: "RETRY" }))}
       >
+        <RotateCcw aria-hidden className="size-5" />
         Try again
       </button>
     );
@@ -57,11 +61,12 @@ export function MainButton() {
   return (
     <button
       type="button"
-      className={quiet}
+      className={end}
       aria-disabled={!canEnd}
       onKeyDown={ignoreHeldKey}
       onClick={singleClick(() => conversation.send({ type: "END" }))}
     >
+      <Square aria-hidden className="size-3.5 fill-current" />
       End
     </button>
   );

@@ -176,7 +176,7 @@ export function createSpeaker(devices: {
   });
 }
 
-export function heardText(
+function heardText(
   reply: SpokenReply | null,
   { playedMs, totalMs }: { playedMs: number; totalMs: number },
 ): string {

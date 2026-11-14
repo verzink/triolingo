@@ -5,20 +5,14 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta
       name="description"
-      content="Practise speaking a language out loud with a friendly partner, then see how it went."
+      content="Practice speaking a language out loud with a friendly partner, then see how it went."
     />
+    <meta name="theme-color" content="#04081a" />
     <link rel="icon" href="/icon.svg" type="image/svg+xml" />
     <link rel="manifest" href="/manifest.webmanifest" />
     <script>
-      {
-        const html = document.documentElement;
-        const theme = localStorage.getItem("triolingo-theme");
-        if (theme === "light" || theme === "dark") {
-          html.setAttribute("data-theme", theme);
-        }
-        if (localStorage.getItem("triolingo-motion") === "reduce") {
-          html.setAttribute("data-motion", "reduce");
-        }
+      if (localStorage.getItem("triolingo-motion") === "reduce") {
+        document.documentElement.setAttribute("data-motion", "reduce");
       }
     </script>
   </head>

@@ -27,7 +27,7 @@ export default defineConfig({
       url: "http://localhost:4173",
     },
     {
-      command: "bun --no-env-file ../server/src/test-server.ts",
+      command: "bun --no-env-file ../server/test-server.ts",
       url: "http://localhost:4174/api/health",
       gracefulShutdown: { signal: "SIGTERM", timeout: 5000 },
     },

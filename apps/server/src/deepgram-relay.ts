@@ -22,6 +22,8 @@ const endpoints = {
   },
 } as const;
 
+// 1005, 1006 and 1015 are reserved and can't go in a close frame.
+// See docs/adr/0001-deepgram-through-a-local-relay.md.
 const replacementCodes = new Map([
   [1005, 1000],
   [1006, 1014],

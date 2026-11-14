@@ -1,11 +1,11 @@
 {
-  "name": "triolingo",
-  "description": "Practise speaking a language out loud with a friendly partner, then see how it went.",
+  "name": "Triolingo",
+  "description": "Practice speaking a language out loud with a friendly partner, then see how it went.",
   "id": "/",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#f8f9fb",
-  "theme_color": "#f8f9fb",
+  "background_color": "#04081a",
+  "theme_color": "#04081a",
   "icons": [
     {
       "src": "/icon.svg",

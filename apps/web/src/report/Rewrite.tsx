@@ -17,9 +17,9 @@ export function Rewrite({
         “{said}”
       </span>
       <span className="flex gap-2">
-        <ArrowRight aria-hidden className="mt-1 size-4 shrink-0 text-muted" />
+        <ArrowRight aria-hidden className="mt-1 size-4 shrink-0 text-accent-ink" />
         <span className="sr-only">Better:</span>
-        <span lang={lang} className="font-medium">
+        <span lang={lang} className="font-semibold">
           {better}
         </span>
       </span>

@@ -2,22 +2,21 @@ import { describe, expect, test } from "bun:test";
 import { defaultSettings, settingsSchema, type Settings } from "./settings";
 
 describe("settingsSchema", () => {
-  test("gives every field a default", () => {
-    expect(Object.keys(settingsSchema.parse({}))).toEqual(Object.keys(settingsSchema.shape));
-  });
-
-  test("accepts its own defaults", () => {
+  test("every field has a default that is valid", () => {
+    expect(Object.keys(defaultSettings)).toEqual(Object.keys(settingsSchema.shape));
     expect(settingsSchema.parse(defaultSettings)).toEqual(defaultSettings);
   });
 
-  test("keeps the defaults for fields missing from a partial input", () => {
-    const partial: Partial<Settings> = {
-      practiceLanguage: "fr",
-      partnerName: "Camille",
-      goals: ["travel", "work"],
-    };
+  test("a partial input keeps the other defaults", () => {
+    const partial: Partial<Settings> = { practiceLanguage: "fr", partnerName: "Camille" };
 
     expect(settingsSchema.parse(partial)).toEqual({ ...defaultSettings, ...partial });
+  });
+
+  test("drops the theme saved by older versions", () => {
+    const stored = { ...defaultSettings, theme: "light" };
+
+    expect(settingsSchema.parse(stored)).toEqual(defaultSettings);
   });
 
   test.each([

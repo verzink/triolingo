@@ -65,7 +65,7 @@ test("rounds the pace out to whole steps", () => {
   expect(chartScales(lastThirtyDays, 30, statsNow, width).y.domain()).toEqual([100, 125]);
 });
 
-test("gives a single conversation this morning a week and some room around its value", () => {
+test("pads a lone point to a week and a range around its value", () => {
   const point = {
     sessionId: "00000000-0000-4000-8000-000000000101",
     startedAt: new Date(2026, 9, 23, 9, 30).getTime(),

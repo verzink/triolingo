@@ -58,14 +58,14 @@ export async function installModel(
   }
   const response = await download(pin.url);
   if (!response.ok) {
-    throw new Error(`Downloading the model failed with HTTP status ${response.status}`);
+    throw new Error(`Model download failed with HTTP status ${response.status}`);
   }
   const partPath = `${path}.part`;
   await mkdir(dirname(path), { recursive: true });
   try {
     const saved = await saveBody(response.body ?? [], partPath, onProgress);
     if (saved.size !== pin.size || saved.sha256 !== pin.sha256) {
-      throw new Error("The download doesn't match the pinned model");
+      throw new Error("Download doesn't match the pinned model");
     }
     await rename(partPath, path);
   } finally {

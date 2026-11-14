@@ -1,7 +1,7 @@
 import { vocabSize } from "@triolingo/pronunciation/vocab";
 import { type PendingCheck, pronunciationResultSchema } from "@triolingo/shared/pronunciation";
 import { encodeWav, recordingSampleRate } from "@triolingo/shared/wav";
-import { afterEach, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { serve } from "../api/test-fetch";
 
 const onnx = vi.hoisted(() => {
@@ -31,44 +31,18 @@ type Tensor = InstanceType<typeof onnx.Tensor>;
 const sessionId = "3c9e7a14-2b6d-4f80-9e1a-5d7c0b2f4e68";
 const frames = 10;
 
+function word(text: string, startMs: number, endMs: number, ...symbols: string[]) {
+  const phones = symbols.map((symbol, index) => ({ symbol, stress: index === 1 ? 1 : 0 }) as const);
+  return { text, display: text, startMs, endMs, confidence: 0.98, filler: false, phones };
+}
+
 const check: PendingCheck = {
   sessionId,
   audioMs: 2600,
   turns: [
-    {
-      words: [
-        {
-          text: "sun",
-          display: "Sun",
-          startMs: 400,
-          endMs: 800,
-          confidence: 0.98,
-          filler: false,
-          phones: [
-            { symbol: "s", stress: 0 },
-            { symbol: "ʌ", stress: 1 },
-            { symbol: "n", stress: 0 },
-          ],
-        },
-        {
-          text: "map",
-          display: "map.",
-          startMs: 1600,
-          endMs: 2100,
-          confidence: 0.95,
-          filler: false,
-          phones: [
-            { symbol: "m", stress: 0 },
-            { symbol: "æ", stress: 1 },
-            { symbol: "p", stress: 0 },
-          ],
-        },
-      ],
-    },
+    { words: [word("sun", 400, 800, "s", "ʌ", "n"), word("map", 1600, 2100, "m", "æ", "p")] },
   ],
 };
-
-const unavailable = { outcome: { status: "unavailable", reason: "webgpu" } };
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -87,11 +61,8 @@ function fakeGpu(...features: string[]) {
 function fakeModel(classes: number) {
   const outputs: Tensor[] = [];
   const run = vi.fn<(feeds: Record<string, Tensor>) => Promise<Record<string, Tensor>>>(() => {
-    const logits = new onnx.Tensor("float32", new Float32Array(frames * classes), [
-      1,
-      frames,
-      classes,
-    ]);
+    const dims = [1, frames, classes];
+    const logits = new onnx.Tensor("float32", new Float32Array(frames * classes), dims);
     outputs.push(logits);
     return Promise.resolve({ logits });
   });
@@ -127,57 +98,65 @@ async function repliesTo(message: unknown) {
   return replies.mock.calls.map(([reply]) => reply);
 }
 
-test("answers that WebGPU is unavailable when the browser has none", async () => {
-  await expect(repliesTo(check)).resolves.toEqual([unavailable]);
-  expect(onnx.create).not.toHaveBeenCalled();
-});
-
-test("answers that WebGPU is unavailable when the GPU can't do 16-bit float shaders", async () => {
-  fakeGpu("timestamp-query");
-
-  await expect(repliesTo(check)).resolves.toEqual([unavailable]);
-  expect(onnx.create).not.toHaveBeenCalled();
-});
-
-test("runs the model on each speech chunk and replies with the result", async () => {
-  fakeGpu("shader-f16");
+async function runCheck() {
   await serveSnippets();
   const model = fakeModel(vocabSize);
+  return { model, replies: await repliesTo(check) };
+}
 
-  const replies = await repliesTo(check);
+describe("worker", () => {
+  test.each([
+    ["without WebGPU", () => {}],
+    ["without shader-f16", () => fakeGpu("timestamp-query")],
+  ])("replies unavailable %s", async (_, setUpGpu) => {
+    setUpGpu();
 
-  expect(onnx.create).toHaveBeenCalledExactlyOnceWith(
-    "/api/pronunciation/model",
-    expect.objectContaining({ executionProviders: ["webgpu"] }),
-  );
-  expect(model.run.mock.calls).toEqual([
-    [{ input_values: expect.objectContaining({ type: "float32", dims: [1, 14_400] }) }],
-    [{ input_values: expect.objectContaining({ type: "float32", dims: [1, 16_000] }) }],
-  ]);
-  expect(model.outputs.map(({ dispose }) => dispose.mock.calls.length)).toEqual([1, 1]);
-  expect(model.release).toHaveBeenCalledOnce();
-  expect(replies).toEqual([
-    { outcome: { status: "done", result: expect.schemaMatching(pronunciationResultSchema) } },
-  ]);
-  expect(replies).toMatchObject([{ outcome: { result: { phonesChecked: 6 } } }]);
-});
+    await expect(repliesTo(check)).resolves.toEqual([
+      { outcome: { status: "unavailable", reason: "webgpu" } },
+    ]);
+    expect(onnx.create).not.toHaveBeenCalled();
+  });
 
-test("replies with the error when a snippet can't be fetched", async () => {
-  fakeGpu("shader-f16");
-  serve({});
-  const model = fakeModel(vocabSize);
+  describe("on a GPU with shader-f16", () => {
+    beforeEach(() => {
+      fakeGpu("shader-f16");
+    });
 
-  await expect(repliesTo(check)).resolves.toEqual([{ error: "Failed to fetch" }]);
-  expect(model.release).toHaveBeenCalledOnce();
-});
+    test("runs the model on each speech chunk and replies with the result", async () => {
+      const { model, replies } = await runCheck();
 
-test("replies with an error when the logits aren't over the phone classes", async () => {
-  fakeGpu("shader-f16");
-  await serveSnippets();
-  const model = fakeModel(vocabSize - 1);
+      expect(onnx.create).toHaveBeenCalledExactlyOnceWith(
+        "/api/pronunciation/model",
+        expect.objectContaining({ executionProviders: ["webgpu"] }),
+      );
+      expect(model.run.mock.calls).toEqual([
+        [{ input_values: expect.objectContaining({ type: "float32", dims: [1, 14_400] }) }],
+        [{ input_values: expect.objectContaining({ type: "float32", dims: [1, 16_000] }) }],
+      ]);
+      expect(model.outputs.map(({ dispose }) => dispose.mock.calls.length)).toEqual([1, 1]);
+      expect(model.release).toHaveBeenCalledOnce();
+      expect(replies).toEqual([
+        { outcome: { status: "done", result: expect.schemaMatching(pronunciationResultSchema) } },
+      ]);
+      expect(replies).toMatchObject([{ outcome: { result: { phonesChecked: 6 } } }]);
+    });
 
-  await expect(repliesTo(check)).resolves.toEqual([
-    { error: `The phone model's output isn't float32 logits over ${vocabSize} classes` },
-  ]);
-  expect(model.release).toHaveBeenCalledOnce();
+    test("replies with the error when a snippet can't be fetched", async () => {
+      serve({});
+      const model = fakeModel(vocabSize);
+
+      await expect(repliesTo(check)).resolves.toEqual([{ error: "Failed to fetch" }]);
+      expect(model.release).toHaveBeenCalledOnce();
+    });
+
+    test("replies with an error when the logits have the wrong classes", async () => {
+      await serveSnippets();
+      const model = fakeModel(vocabSize - 1);
+
+      await expect(repliesTo(check)).resolves.toEqual([
+        { error: `Phone model output isn't float32 logits over ${vocabSize} classes` },
+      ]);
+      expect(model.release).toHaveBeenCalledOnce();
+    });
+  });
 });

@@ -17,29 +17,23 @@ export function SessionTimer({ sessionMinutes }: { sessionMinutes: number }) {
   const share = remaining / total;
 
   return (
-    <>
-      <svg
-        aria-hidden
-        viewBox="0 0 96 96"
-        className="pointer-events-none absolute inset-0 size-full -rotate-90 fill-none stroke-2"
-      >
-        <circle cx={48} cy={48} r={40} className="stroke-line" />
+    <p className="inline-flex items-center gap-2 rounded-full border border-line bg-surface/60 py-1 pr-3.5 pl-2 text-sm text-muted tabular-nums">
+      <svg aria-hidden viewBox="0 0 20 20" className="size-4 -rotate-90 fill-none stroke-[2.5]">
+        <circle cx={10} cy={10} r={8} className="stroke-white/12" />
         {remaining > 0 && (
           <circle
-            cx={48}
-            cy={48}
-            r={40}
+            cx={10}
+            cy={10}
+            r={8}
             pathLength={1}
             strokeDasharray={`${share} 1`}
             strokeDashoffset={share - 1}
             strokeLinecap="round"
-            className="stroke-accent"
+            className="stroke-accent-ink"
           />
         )}
       </svg>
-      <p className="absolute inset-x-0 top-full mt-1 text-sm text-muted tabular-nums">
-        {formatClock(remaining)} left
-      </p>
-    </>
+      {formatClock(remaining)} left
+    </p>
   );
 }

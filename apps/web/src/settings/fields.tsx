@@ -1,8 +1,15 @@
 import { Switch } from "@base-ui/react/switch";
+import { Check, ChevronDown } from "lucide-react";
 import { type HTMLInputAutoCompleteAttribute, type ReactNode, useId, useState } from "react";
+import { chip } from "../ui/chip";
+import { field } from "../ui/field";
 
-const box = "mt-2 w-full max-w-md rounded-md border border-muted bg-surface px-3 py-2";
-const tick = "mt-1 size-4 accent-accent";
+const box = `mt-2.5 block w-full ${field}`;
+const heading = "block font-medium";
+// Drawn by hand to match the dark fields; forced colors get the native controls back.
+const control =
+  "size-4.5 shrink-0 appearance-none border border-white/25 bg-field transition-colors checked:border-check checked:bg-check forced-colors:appearance-auto";
+const radio = `rounded-full checked:inset-ring-4 checked:inset-ring-field ${control}`;
 
 export function TextField({
   label,
@@ -30,9 +37,9 @@ export function TextField({
   const [missing, setMissing] = useState(false);
   const describedBy =
     [help !== undefined && helpId, missing && messageId].filter(Boolean).join(" ") || undefined;
-  const save = (field: HTMLInputElement | HTMLTextAreaElement) => {
-    const trimmed = field.value.trim();
-    field.value = trimmed;
+  const save = (input: HTMLInputElement | HTMLTextAreaElement) => {
+    const trimmed = input.value.trim();
+    input.value = trimmed;
     const isMissing = required && trimmed === "";
     setMissing(isMissing);
     if (!isMissing && trimmed !== value) {
@@ -42,7 +49,7 @@ export function TextField({
 
   return (
     <div>
-      <label htmlFor={id} className="block font-medium">
+      <label htmlFor={id} className={heading}>
         {label}
       </label>
       <Help id={helpId} text={help} />
@@ -50,13 +57,13 @@ export function TextField({
         <textarea
           key={value}
           id={id}
-          rows={4}
+          rows={3}
           defaultValue={value}
           maxLength={maxLength}
           required={required}
           aria-invalid={missing || undefined}
           aria-describedby={describedBy}
-          className={box}
+          className={`resize-y ${box}`}
           onBlur={(event) => save(event.currentTarget)}
         />
       ) : (
@@ -80,7 +87,7 @@ export function TextField({
         />
       )}
       {missing && (
-        <p id={messageId} role="alert" className="mt-1 text-sm font-medium">
+        <p id={messageId} role="alert" className="mt-1.5 text-sm font-medium">
           {emptyMessage}
         </p>
       )}
@@ -102,32 +109,55 @@ export function ChoiceField<Value extends string | number>({
   onChange: (value: Value) => void;
 }) {
   const name = useId();
+  const hinted = options.some((option) => option.hint !== undefined);
 
   return (
     <Fieldset legend={legend} help={help}>
-      {options.map((option, index) => {
-        const id = `${name}${index}`;
-        const hintId = `${id}hint`;
-        return (
-          <div key={option.value} className="grid grid-cols-[auto_1fr] gap-x-3">
+      <div
+        className={
+          hinted
+            ? "divide-y divide-line overflow-hidden rounded-xl border border-white/12 bg-field"
+            : "flex flex-wrap gap-2"
+        }
+      >
+        {options.map((option, index) => {
+          const id = `${name}${index}`;
+          const hintId = `${id}hint`;
+          const input = (
             <input
               id={id}
               type="radio"
               name={name}
               checked={option.value === value}
               aria-describedby={option.hint === undefined ? undefined : hintId}
-              className={tick}
+              className={hinted ? `relative z-10 ${radio}` : `${radio} focus-visible:outline-none`}
               onChange={() => onChange(option.value)}
             />
-            <label htmlFor={id}>{option.label}</label>
-            {option.hint !== undefined && (
-              <p id={hintId} className="col-start-2 text-sm text-muted">
-                {option.hint}
-              </p>
-            )}
-          </div>
-        );
-      })}
+          );
+          return hinted ? (
+            // The label's overlay makes the whole row clickable and keeps the hint a description.
+            <div
+              key={option.value}
+              className="relative grid grid-cols-[auto_1fr] items-center gap-x-3 px-3.5 py-2.5 transition-colors hover:bg-raised/60 has-checked:bg-selected/70"
+            >
+              {input}
+              <label htmlFor={id} className="font-medium after:absolute after:inset-0">
+                {option.label}
+              </label>
+              {option.hint !== undefined && (
+                <p id={hintId} className="col-start-2 text-sm text-muted">
+                  {option.hint}
+                </p>
+              )}
+            </div>
+          ) : (
+            <label key={option.value} className={chip}>
+              {input}
+              {option.label}
+            </label>
+          );
+        })}
+      </div>
     </Fieldset>
   );
 }
@@ -150,29 +180,35 @@ export function SelectField<Value extends string>({
 
   return (
     <div>
-      <label htmlFor={id} className="block font-medium">
+      <label htmlFor={id} className={heading}>
         {label}
       </label>
       <Help id={helpId} text={help} />
-      <select
-        id={id}
-        value={value}
-        aria-describedby={helpId}
-        className={box}
-        onChange={(event) => {
-          const chosen = event.currentTarget.value;
-          const option = options.find((candidate) => candidate.value === chosen);
-          if (option !== undefined) {
-            onChange(option.value);
-          }
-        }}
-      >
-        {options.map((option) => (
-          <option key={option.value} value={option.value}>
-            {option.label}
-          </option>
-        ))}
-      </select>
+      <div className="relative">
+        <select
+          id={id}
+          value={value}
+          aria-describedby={helpId}
+          className={`appearance-none pr-10 ${box}`}
+          onChange={(event) => {
+            const chosen = event.currentTarget.value;
+            const option = options.find((candidate) => candidate.value === chosen);
+            if (option !== undefined) {
+              onChange(option.value);
+            }
+          }}
+        >
+          {options.map((option) => (
+            <option key={option.value} value={option.value}>
+              {option.label}
+            </option>
+          ))}
+        </select>
+        <ChevronDown
+          aria-hidden
+          className="pointer-events-none absolute right-3.5 bottom-3.5 size-4 text-muted"
+        />
+      </div>
     </div>
   );
 }
@@ -200,17 +236,26 @@ export function CheckboxGroupField<Value extends string>({
 
   return (
     <Fieldset legend={legend} help={help}>
-      {options.map((option) => (
-        <label key={option.value} className="flex gap-3">
-          <input
-            type="checkbox"
-            checked={values.includes(option.value)}
-            className={tick}
-            onChange={(event) => toggle(option.value, event.currentTarget.checked)}
-          />
-          {option.label}
-        </label>
-      ))}
+      <div className="flex flex-wrap gap-2">
+        {options.map((option) => (
+          <label key={option.value} className={chip}>
+            <span className="relative grid place-items-center">
+              <input
+                type="checkbox"
+                checked={values.includes(option.value)}
+                className={`peer rounded-[0.3125rem] focus-visible:outline-none ${control}`}
+                onChange={(event) => toggle(option.value, event.currentTarget.checked)}
+              />
+              <Check
+                aria-hidden
+                strokeWidth={3}
+                className="pointer-events-none absolute size-3 text-panel opacity-0 peer-checked:opacity-100 forced-colors:hidden"
+              />
+            </span>
+            {option.label}
+          </label>
+        ))}
+      </div>
     </Fieldset>
   );
 }
@@ -230,7 +275,13 @@ export function SwitchField({
   const helpId = `${id}help`;
 
   return (
-    <div className="flex gap-3">
+    <div className="flex items-start justify-between gap-6">
+      <div>
+        <label htmlFor={id} className={heading}>
+          {label}
+        </label>
+        <Help id={helpId} text={help} />
+      </div>
       <Switch.Root
         id={id}
         nativeButton
@@ -238,16 +289,10 @@ export function SwitchField({
         checked={checked}
         onCheckedChange={(next) => onChange(next)}
         aria-describedby={helpId}
-        className="flex h-6 w-11 shrink-0 items-center rounded-full border border-muted bg-surface p-0.5 transition-colors data-checked:justify-end data-checked:border-accent data-checked:bg-accent forced-colors:border-[ButtonText] forced-colors:bg-[Canvas] forced-colors:forced-color-adjust-none forced-colors:data-checked:border-[Highlight] forced-colors:data-checked:bg-[Highlight]"
+        className="flex h-6 w-11 shrink-0 items-center rounded-full border border-white/15 bg-raised p-0.5 transition-colors data-checked:justify-end data-checked:border-accent-bright data-checked:bg-accent forced-colors:border-[ButtonText] forced-colors:bg-[Canvas] forced-colors:forced-color-adjust-none forced-colors:data-checked:border-[Highlight] forced-colors:data-checked:bg-[Highlight]"
       >
-        <Switch.Thumb className="size-4.5 rounded-full bg-muted transition-colors data-checked:bg-surface forced-colors:bg-[ButtonText] forced-colors:data-checked:bg-[HighlightText]" />
+        <Switch.Thumb className="size-4.5 rounded-full bg-muted transition-colors data-checked:bg-white forced-colors:bg-[ButtonText] forced-colors:data-checked:bg-[HighlightText]" />
       </Switch.Root>
-      <div>
-        <label htmlFor={id} className="font-medium">
-          {label}
-        </label>
-        <Help id={helpId} text={help} />
-      </div>
     </div>
   );
 }
@@ -265,9 +310,9 @@ function Fieldset({
 
   return (
     <fieldset aria-describedby={help === undefined ? undefined : helpId}>
-      <legend className="font-medium">{legend}</legend>
+      <legend className={heading}>{legend}</legend>
       <Help id={helpId} text={help} />
-      <div className="mt-2 space-y-2">{children}</div>
+      <div className="mt-2.5">{children}</div>
     </fieldset>
   );
 }

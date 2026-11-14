@@ -1,13 +1,14 @@
-import { expect, test } from "bun:test";
+import { describe, expect, test } from "bun:test";
 import { launchAgentPlist } from "./launch-agent";
 
 const bun = "/opt/homebrew/bin/bun";
 const logFile = "/Users/test/Library/Logs/Triolingo/server.log";
 
-test("launchAgentPlist runs the server with the repo's env file at login and keeps it running", () => {
-  const plist = launchAgentPlist({ bun, repo: "/Users/test/triolingo", logFile });
+describe("launchAgentPlist", () => {
+  test("runs the server with the repo's .env and keeps it alive", () => {
+    const plist = launchAgentPlist({ bun, repo: "/Users/test/triolingo", logFile });
 
-  expect(plist).toBe(`<?xml version="1.0" encoding="UTF-8"?>
+    expect(plist).toBe(`<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
@@ -30,13 +31,14 @@ test("launchAgentPlist runs the server with the repo's env file at login and kee
 </dict>
 </plist>
 `);
-});
+  });
 
-test("launchAgentPlist escapes XML characters in the repo path wherever it appears", () => {
-  const plist = launchAgentPlist({ bun, repo: `/Users/test/Tom & Jerry's "<work>"`, logFile });
-  const escapedRepo = "/Users/test/Tom &amp; Jerry&apos;s &quot;&lt;work&gt;&quot;";
+  test("escapes XML in the repo path", () => {
+    const plist = launchAgentPlist({ bun, repo: `/Users/test/Tom & Jerry's "<work>"`, logFile });
+    const repo = "/Users/test/Tom &amp; Jerry&apos;s &quot;&lt;work&gt;&quot;";
 
-  expect(plist).toContain(`<string>--env-file=${escapedRepo}/.env</string>`);
-  expect(plist).toContain(`<string>${escapedRepo}/apps/server/src/main.ts</string>`);
-  expect(plist).toContain(`<string>${escapedRepo}/apps/server</string>`);
+    expect(plist).toContain(`<string>--env-file=${repo}/.env</string>`);
+    expect(plist).toContain(`<string>${repo}/apps/server/src/main.ts</string>`);
+    expect(plist).toContain(`<string>${repo}/apps/server</string>`);
+  });
 });

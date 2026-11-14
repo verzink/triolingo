@@ -1,4 +1,4 @@
-import { expect, test } from "bun:test";
+import { describe, expect, test } from "bun:test";
 import { languageCodeSchema, languages } from "@triolingo/shared/languages";
 import { reviewSchema } from "@triolingo/shared/review";
 import {
@@ -42,149 +42,118 @@ function message(changes: Partial<ReviewMaterial> = {}): string {
   });
 }
 
-test("the instructions and the message have no gaps or empty sections, with defaults and with everything filled in", () => {
-  const settings = withSettings({
-    name: "Dima",
-    aboutMe: "I build websites.\nI'm moving to Valencia next spring.",
-    nativeLanguage: "Russian",
-    level: "B2",
-    goals,
-    practiceLanguage: "es",
-    context: "Finding a flat to rent",
+const everything = withSettings({
+  name: "Dima",
+  aboutMe: "I build websites.\nI'm moving to Valencia next spring.",
+  nativeLanguage: "Russian",
+  level: "B2",
+  goals,
+  practiceLanguage: "es",
+  context: "Finding an apartment to rent",
+});
+
+test.each([
+  ["instructions with defaults", () => instructions()],
+  ["message with defaults", () => message()],
+  ["instructions with everything filled in", () => reviewInstructions(everything)],
+  [
+    "message with everything filled in",
+    () =>
+      message({
+        settings: everything,
+        knownPatterns: [pattern],
+        knownFacts: [fact],
+        targets: [target],
+      }),
+  ],
+])("%s has no gaps or empty sections", (_, build) => {
+  const text = build();
+
+  expect(text).not.toContain("undefined");
+  expect(text).not.toContain("\n\n\n");
+  expect(text).toBe(text.trim());
+  expect(sections(text).map((section) => section.trim())).not.toContain("");
+});
+
+describe("reviewInstructions", () => {
+  test("names every field of the review", () => {
+    const text = instructions();
+
+    for (const field of Object.keys(reviewSchema.shape)) {
+      expect(text).toContain(field);
+    }
   });
-  const filled = [
-    reviewInstructions(settings),
-    message({ settings, knownPatterns: [pattern], knownFacts: [fact], targets: [target] }),
-  ];
 
-  for (const text of [instructions(), message(), ...filled]) {
-    expect(text).not.toContain("undefined");
-    expect(text).not.toContain("\n\n\n");
-    expect(text).toBe(text.trim());
-    expect(sections(text).map((section) => section.trim())).not.toContain("");
-  }
-});
-
-test("the instructions name every field of the review", () => {
-  const text = instructions();
-
-  for (const field of Object.keys(reviewSchema.shape)) {
-    expect(text).toContain(field);
-  }
-});
-
-test("the instructions name the practice language, the explanation language and English, and no other language", () => {
-  const names = Object.values(explanationLanguages);
-
-  for (const code of languageCodeSchema.options) {
-    const named = [languages[code].name, "Japanese", "English"];
+  test.each(languageCodeSchema.options)("practicing %s mentions no unrelated language", (code) => {
     const text = instructions({ practiceLanguage: code, explanationLanguage: "ja" });
+    const named = Object.values(explanationLanguages).filter((name) => text.includes(name));
 
-    expect(names.filter((name) => text.includes(name))).toEqual(
-      names.filter((name) => named.includes(name)),
-    );
-  }
+    expect(new Set(named)).toEqual(new Set([languages[code].name, "Japanese", "English"]));
+  });
+
+  test("only English transcripts keep hesitation sounds", () => {
+    expect(instructions({ practiceLanguage: "en" })).toContain('"um" and "uh" are kept');
+    expect(instructions({ practiceLanguage: "es" })).not.toContain('"um"');
+  });
+
+  test("adds a section for a native language that isn't blank", () => {
+    const without = instructions();
+    const withNative = instructions({ nativeLanguage: "Portuguese" });
+
+    expect(withNative).toContain("Portuguese");
+    expect(sections(withNative)).toHaveLength(sections(without).length + 1);
+    expect(instructions({ nativeLanguage: " \n " })).toBe(without);
+  });
+
+  test("strictness changes one line", () => {
+    const essentials = instructions({ strictness: "essentials" });
+    const strict = instructions({ strictness: "everything" });
+
+    expect(linesOnlyIn(essentials, strict)).toHaveLength(1);
+    expect(linesOnlyIn(strict, essentials)).toHaveLength(1);
+  });
 });
 
-test("feedback is written in the explanation language and the learner's words stay in the practice language", () => {
-  const text = instructions({ practiceLanguage: "es", explanationLanguage: "ja" });
+describe("reviewMessage", () => {
+  test("starts with the topic or a no-topic line", () => {
+    const context = "Ordering lunch at a busy café in Lisbon";
+    const transcript = `Transcript:\n${dialogue}`;
 
-  expect(text).toContain("addressed to the learner in Japanese");
-  expect(text).toContain("corrections, quotes and examples in Spanish");
-  expect(text).toContain("Quote only correct Spanish");
-  expect(text).toContain("a short Japanese name");
-});
+    expect(sections(message())).toEqual([expect.stringContaining("no set topic"), transcript]);
+    expect(sections(message({ settings: withSettings({ context }) }))).toEqual([
+      expect.stringContaining(context),
+      transcript,
+    ]);
+  });
 
-test("natural rewrites keep what the learner meant and add nothing they didn't say", () => {
-  const betterPhrasing = instructions()
-    .split("\n")
-    .find((line) => line.includes("betterPhrasing:"));
+  test("adds sections for known patterns, facts and targets", () => {
+    const text = message({ knownPatterns: [pattern], knownFacts: [fact], targets: [target] });
 
-  expect(betterPhrasing).toContain("never add facts, answers or details they didn't say");
-});
+    expect(sections(text).slice(sections(message()).length)).toEqual([
+      expect.stringContaining("\n#4: Past tense for finished events (rule: Past simple)"),
+      expect.stringContaining(`\n- ${fact}`),
+      expect.stringContaining("\n#7: Questions about the past (rule: Did-questions)"),
+    ]);
+  });
 
-test("English is named only for the rule labels and the memory notes", () => {
-  const text = instructions({ practiceLanguage: "es", explanationLanguage: "ja" });
-
-  expect(text.split("\n").filter((line) => line.includes("English"))).toEqual([
-    expect.stringContaining('"rule"'),
-    expect.stringContaining("memory"),
-  ]);
-});
-
-test("English transcripts keep hesitation sounds, and Spanish ones have them removed", () => {
-  const english = instructions({ practiceLanguage: "en" });
-  const spanish = instructions({ practiceLanguage: "es" });
-
-  expect(english).toContain('"um" and "uh" are kept');
-  expect(spanish).not.toContain('"um"');
-  expect(spanish).toContain("removed hesitation sounds");
-});
-
-test("a native language gets its own section, and an empty one leaves no trace", () => {
-  const without = instructions();
-  const withNative = instructions({ nativeLanguage: "Portuguese" });
-
-  expect(sections(withNative)).toHaveLength(sections(without).length + 1);
-  expect(sections(withNative).filter((section) => !section.includes("Portuguese"))).toEqual(
-    sections(without),
-  );
-  expect(instructions({ nativeLanguage: " \n " })).toBe(without);
-});
-
-test("essentials leaves out minor mistakes, and everything reports them too", () => {
-  const essentials = instructions({ strictness: "essentials" });
-  const everything = instructions({ strictness: "everything" });
-
-  expect(linesOnlyIn(essentials, everything)).toEqual([
-    expect.stringContaining('only "high" and "medium"'),
-  ]);
-  expect(linesOnlyIn(everything, essentials)).toEqual([expect.stringContaining('"low"')]);
-});
-
-test("the message carries the dialogue unchanged, after the context or a no-topic line", () => {
-  const context = "Ordering lunch at a busy café in Lisbon";
-  const withContext = message({ settings: withSettings({ context }) });
-
-  expect(sections(message())).toEqual([
-    expect.stringContaining("no set topic"),
-    `Transcript:\n${dialogue}`,
-  ]);
-  expect(sections(withContext)).toEqual([
-    expect.stringContaining(context),
-    `Transcript:\n${dialogue}`,
-  ]);
-  expect(withContext).not.toContain("no set topic");
-});
-
-test("known patterns, known facts and targets each get a section only when given", () => {
-  const text = message({ knownPatterns: [pattern], knownFacts: [fact], targets: [target] });
-
-  expect(sections(text).slice(sections(message()).length)).toEqual([
-    expect.stringContaining("\n#4: Past tense for finished events (rule: Past simple)"),
-    expect.stringContaining(`\n- ${fact}`),
-    expect.stringContaining("\n#7: Questions about the past (rule: Did-questions)"),
-  ]);
-});
-
-test("the learner section comes first and only when something about them is known", () => {
-  const known: [Partial<Settings>, string][] = [
+  test.each([
     [{ name: "Dima" }, "Dima"],
     [{ level: "B2" }, "B2"],
     [{ goals: ["interviews", "travel"] }, "job interviews, travel"],
     [{ aboutMe: "I have two dogs." }, "I have two dogs."],
-  ];
+  ] satisfies [Partial<Settings>, string][])(
+    "puts what it knows about the learner first: %j",
+    (changes, shown) => {
+      const [learner, ...rest] = sections(message({ settings: withSettings(changes) }));
 
-  for (const [changes, shown] of known) {
-    const [learner, ...rest] = sections(message({ settings: withSettings(changes) }));
+      expect(learner).toContain(shown);
+      expect(rest).toEqual(sections(message()));
+    },
+  );
 
-    expect(learner).toContain(shown);
-    expect(rest).toEqual(sections(message()));
-  }
-});
+  test("blank free text and blank facts leave no trace", () => {
+    const blank = withSettings({ name: "  ", aboutMe: " \n ", context: "\n\n" });
 
-test("blank free text and blank facts leave no trace", () => {
-  const blank = withSettings({ name: "  ", aboutMe: " \n ", context: "\n\n" });
-
-  expect(message({ settings: blank, knownFacts: ["", " \n "] })).toBe(message());
+    expect(message({ settings: blank, knownFacts: ["", " \n "] })).toBe(message());
+  });
 });

@@ -1,34 +1,18 @@
 import type { Settings } from "@triolingo/shared/settings";
 import { useEffect } from "react";
 
-type RememberedAttribute = { attribute: string; key: string };
-
-const rememberedTheme: RememberedAttribute = { attribute: "data-theme", key: "triolingo-theme" };
-const rememberedMotion: RememberedAttribute = { attribute: "data-motion", key: "triolingo-motion" };
-
-const themeAttribute = document.documentElement.getAttribute(rememberedTheme.attribute);
-
-export const startingTheme =
-  themeAttribute === "light" || themeAttribute === "dark" ? themeAttribute : undefined;
+const motionAttribute = "data-motion";
+const motionKey = "triolingo-motion";
 
 export const startedWithReducedMotion =
-  document.documentElement.getAttribute(rememberedMotion.attribute) === "reduce";
+  document.documentElement.getAttribute(motionAttribute) === "reduce";
 
-export function useDocumentSettings(
-  settings: Pick<Settings, "theme" | "reduceMotion"> | undefined,
-) {
-  const theme = settings?.theme;
+export function useDocumentSettings(settings: Pick<Settings, "reduceMotion"> | undefined) {
   const reduceMotion = settings?.reduceMotion;
 
   useEffect(() => {
-    if (theme !== undefined) {
-      applyAndRemember(rememberedTheme, theme === "system" ? null : theme);
-    }
-  }, [theme]);
-
-  useEffect(() => {
     if (reduceMotion !== undefined) {
-      applyAndRemember(rememberedMotion, reduceMotion ? "reduce" : null);
+      rememberMotion(reduceMotion);
     }
   }, [reduceMotion]);
 }
@@ -41,14 +25,14 @@ function siteStorage(): Storage | null {
   }
 }
 
-function applyAndRemember({ attribute, key }: RememberedAttribute, value: string | null) {
+function rememberMotion(reduce: boolean) {
   const html = document.documentElement;
   const storage = siteStorage();
-  if (value === null) {
-    html.removeAttribute(attribute);
-    storage?.removeItem(key);
+  if (reduce) {
+    html.setAttribute(motionAttribute, "reduce");
+    storage?.setItem(motionKey, "reduce");
   } else {
-    html.setAttribute(attribute, value);
-    storage?.setItem(key, value);
+    html.removeAttribute(motionAttribute);
+    storage?.removeItem(motionKey);
   }
 }

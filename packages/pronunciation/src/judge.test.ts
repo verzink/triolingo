@@ -1,71 +1,82 @@
-import { expect, test } from "bun:test";
+import { describe, expect, test } from "bun:test";
 import { judge } from "./judge";
-import type { Phone } from "./phones";
+import type { Stress } from "./phones";
 
-function judgeCase(word: string, phone: Phone, margin: number, rivalP: number, heard: string) {
+type Evidence = { stress?: Stress; margin?: number; rivalP?: number };
+
+function judged(
+  word: string,
+  symbol: string,
+  heard: string,
+  { stress = 0, margin = -6, rivalP = 0.9 }: Evidence = {},
+) {
   const rivalLp = Math.log(rivalP);
   const score = { start: 0, end: 5, expectedLp: rivalLp + margin, rivalId: 1, rivalLp };
-  return judge(word, phone, score, heard);
+  return judge(word, { symbol, stress }, score, heard);
 }
 
-test("a clear consonant substitution is flagged even in function words", () => {
-  expect(judgeCase("the", { symbol: "ð", stress: 0 }, -7, 0.96, "z")).toBe("sound");
-});
+describe("judge", () => {
+  test("flags a clear consonant swap in a function word", () => {
+    expect(judged("the", "ð", "z", { margin: -7, rivalP: 0.96 })).toBe("sound");
+  });
 
-test("weak consonant evidence is not flagged", () => {
-  expect(judgeCase("thursday", { symbol: "θ", stress: 0 }, -1.2, 0.6, "t")).toBe("ok");
-});
+  test("weak evidence passes", () => {
+    expect(judged("thursday", "θ", "t", { margin: -1.2, rivalP: 0.6 })).toBe("ok");
+  });
 
-test("the American flap is an accepted variant", () => {
-  expect(judgeCase("better", { symbol: "t", stress: 0 }, -6, 0.9, "ɾ")).toBe("ok");
-});
+  test("flags a stressed vowel substitution", () => {
+    expect(judged("kid", "ɪ", "iː", { stress: 1, margin: -3, rivalP: 0.8 })).toBe("sound");
+  });
 
-test("a clear t where American English taps or swallows it is fine", () => {
-  expect(judgeCase("city", { symbol: "ɾ", stress: 0 }, -6, 0.9, "t")).toBe("ok");
-  expect(judgeCase("water", { symbol: "ɾ", stress: 0 }, -6, 0.9, "d")).toBe("ok");
-  expect(judgeCase("button", { symbol: "ʔ", stress: 0 }, -6, 0.9, "t")).toBe("ok");
-});
+  test("consonant limits: margin -2, rival 15%", () => {
+    expect(judged("thursday", "θ", "s", { margin: -2, rivalP: 0.15 })).toBe("sound");
+    expect(judged("thursday", "θ", "s", { margin: -1.9, rivalP: 0.15 })).toBe("ok");
+    expect(judged("thursday", "θ", "s", { margin: -2, rivalP: 0.14 })).toBe("ok");
+  });
 
-test("the flap and the glottal stop stand in for each other, and a syllabic n is still an n", () => {
-  expect(judgeCase("button", { symbol: "ʔ", stress: 0 }, -6, 0.9, "ɾ")).toBe("ok");
-  expect(judgeCase("water", { symbol: "ɾ", stress: 0 }, -6, 0.9, "ʔ")).toBe("ok");
-  expect(judgeCase("garden", { symbol: "n", stress: 0 }, -6, 0.9, "n̩")).toBe("ok");
-  expect(judgeCase("button", { symbol: "n̩", stress: 0 }, -6, 0.9, "n")).toBe("ok");
-});
+  test("skips vowels in function words", () => {
+    expect(judged("to", "uː", "ə", { stress: 1, margin: -9 })).toBeNull();
+  });
 
-test("the vowel of thought can sound like the vowel of long or the a of father, not the u of cup", () => {
-  expect(judgeCase("walking", { symbol: "ɔː", stress: 1 }, -2.79, 0.675, "ɑː")).toBe("ok");
-  expect(judgeCase("caught", { symbol: "ɔː", stress: 1 }, -6, 0.9, "ɑ")).toBe("ok");
-  expect(judgeCase("talk", { symbol: "ɔː", stress: 1 }, -6, 0.9, "ɔ")).toBe("ok");
-  expect(judgeCase("long", { symbol: "ɔ", stress: 1 }, -6, 0.9, "ɔː")).toBe("ok");
-  expect(judgeCase("caught", { symbol: "ɔː", stress: 1 }, -6, 0.9, "ʌ")).toBe("sound");
-});
+  describe("weak syllables", () => {
+    test("unreduced only when the full vowel is clearly heard", () => {
+      expect(judged("photographer", "ə", "oʊ", { margin: -4, rivalP: 0.8 })).toBe("unreduced");
+      expect(judged("photographer", "ə", "oʊ", { margin: -1, rivalP: 0.8 })).toBe("ok");
+      expect(judged("photographer", "ə", "oʊ", { margin: -2.5, rivalP: 0.3 })).toBe("unreduced");
+    });
 
-test("unstressed and function-word vowels are not judged as sounds", () => {
-  expect(judgeCase("movies", { symbol: "ɪ", stress: 0 }, -2.7, 0.9, "i")).toBe("ok");
-  expect(judgeCase("to", { symbol: "uː", stress: 1 }, -9, 0.9, "ə")).toBeNull();
-});
+    test("needs stronger evidence than a stressed vowel", () => {
+      const evidence = { margin: -2.2, rivalP: 0.8 };
 
-test("a full vowel in an unstressed syllable is reported as unreduced", () => {
-  expect(judgeCase("photographer", { symbol: "ə", stress: 0 }, -4, 0.8, "oʊ")).toBe("unreduced");
-  expect(judgeCase("photographer", { symbol: "ə", stress: 0 }, -1, 0.8, "oʊ")).toBe("ok");
-});
+      expect(judged("photographer", "ə", "oʊ", evidence)).toBe("ok");
+      expect(judged("photographer", "ɑː", "oʊ", { ...evidence, stress: 1 })).toBe("sound");
+    });
 
-test("a stressed vowel substitution is flagged", () => {
-  expect(judgeCase("kid", { symbol: "ɪ", stress: 1 }, -3, 0.8, "iː")).toBe("sound");
-});
+    test("a vowel that stays reduced passes", () => {
+      expect(judged("movies", "ɪ", "i", { margin: -2.7 })).toBe("ok");
+    });
+  });
 
-test("evidence right at the limits still counts", () => {
-  expect(judgeCase("thursday", { symbol: "θ", stress: 0 }, -2, 0.15, "s")).toBe("sound");
-  expect(judgeCase("photographer", { symbol: "ə", stress: 0 }, -2.5, 0.3, "oʊ")).toBe("unreduced");
-});
+  describe("accepted variants", () => {
+    test.each([
+      ["better", "t", "ɾ", 0],
+      ["city", "ɾ", "t", 0],
+      ["water", "ɾ", "d", 0],
+      ["button", "ʔ", "t", 0],
+      ["button", "ʔ", "ɾ", 0],
+      ["water", "ɾ", "ʔ", 0],
+      ["garden", "n", "n̩", 0],
+      ["button", "n̩", "n", 0],
+      ["walking", "ɔː", "ɑː", 1],
+      ["caught", "ɔː", "ɑ", 1],
+      ["talk", "ɔː", "ɔ", 1],
+      ["long", "ɔ", "ɔː", 1],
+    ] as const)("%s: %s heard as %s", (word, symbol, heard, stress) => {
+      expect(judged(word, symbol, heard, { stress })).toBe("ok");
+    });
 
-test("a stressed vowel substitution counts right at the vowel limit, not short of it", () => {
-  expect(judgeCase("sat", { symbol: "æ", stress: 1 }, -2, 0.15, "ɛ")).toBe("sound");
-  expect(judgeCase("sat", { symbol: "æ", stress: 1 }, -1.9, 0.15, "ɛ")).toBe("ok");
-});
-
-test("a full vowel in a weak syllable needs stronger evidence than a stressed vowel", () => {
-  expect(judgeCase("photographer", { symbol: "ə", stress: 0 }, -2.2, 0.8, "oʊ")).toBe("ok");
-  expect(judgeCase("photographer", { symbol: "ɑː", stress: 1 }, -2.2, 0.8, "oʊ")).toBe("sound");
+    test("caught is still not cut", () => {
+      expect(judged("caught", "ɔː", "ʌ", { stress: 1 })).toBe("sound");
+    });
+  });
 });

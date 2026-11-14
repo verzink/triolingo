@@ -1,9 +1,9 @@
-import { type Settings, defaultSettings } from "@triolingo/shared/settings";
+import { type Settings, settingsSchema } from "@triolingo/shared/settings";
 import type { Database } from "./db/client";
 import * as schema from "./db/schema";
 
 export function readSettings(db: Database): Settings {
-  return { ...defaultSettings, ...db.select().from(schema.settings).get()?.data };
+  return settingsSchema.parse(db.select().from(schema.settings).get()?.data ?? {});
 }
 
 export function writeSettings(db: Database, settings: Settings): void {

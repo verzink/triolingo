@@ -5,9 +5,9 @@ import { normalizeToken, type Word } from "./words";
 const minPauseMs = 250;
 export const longPauseMs = 1000;
 const clauseEnd = /[.,!?;:…]$/;
+// The standard MTLD factor threshold (McCarthy and Jarvis, 2010).
 const mtldThreshold = 0.72;
 const mtldMinTokens = 30;
-const minuteMs = 60_000;
 
 type Pause = { after: number; durationMs: number; midClause: boolean };
 
@@ -119,7 +119,7 @@ export function fluencyMetrics(
     turnCount: spoken.length,
     speakingMs,
     metrics: {
-      wpm: speakingMs > 0 ? Math.round((wordCount / speakingMs) * minuteMs) : null,
+      wpm: speakingMs > 0 ? Math.round((wordCount / speakingMs) * 60_000) : null,
       mlr: runLengths.length > 0 ? roundToTenth(sum(runLengths) / runLengths.length) : null,
       midClausePauses: per100Words(pauses.filter((pause) => pause.midClause).length, wordCount),
       longPauses: per100Words(

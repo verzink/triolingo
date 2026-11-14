@@ -7,11 +7,17 @@ const icons = [
   { src: "/icon-maskable-512.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
 ];
 
-test("serves a manifest whose four icons all load", async ({ request }) => {
+test("serves the manifest and its icons", async ({ request }) => {
   const manifest = await request.get("/manifest.webmanifest");
 
   expect(manifest.headers()["content-type"]).toBe("application/manifest+json");
-  expect(await manifest.json()).toMatchObject({ name: "triolingo", display: "standalone", icons });
+  expect(await manifest.json()).toMatchObject({
+    name: "Triolingo",
+    display: "standalone",
+    background_color: "#04081a",
+    theme_color: "#04081a",
+    icons,
+  });
   for (const { src, type } of icons) {
     const icon = await request.get(src);
     await expect(icon).toBeOK();
@@ -19,7 +25,7 @@ test("serves a manifest whose four icons all load", async ({ request }) => {
   }
 });
 
-test("lets Chrome install the app from a fresh profile", async ({ playwright, baseURL }) => {
+test("is installable in a fresh Chrome profile", async ({ playwright, baseURL }) => {
   await using context = await playwright.chromium.launchPersistentContext("", {
     channel: "chrome",
   });

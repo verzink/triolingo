@@ -8,8 +8,7 @@ const fmtChunkSize = 16;
 const pcmFormat = 1;
 const channelCount = 1;
 const bitsPerSample = 16;
-const secondMs = 1000;
-const bytesPerMs = (recordingSampleRate * Int16Array.BYTES_PER_ELEMENT) / secondMs;
+const bytesPerMs = (recordingSampleRate * Int16Array.BYTES_PER_ELEMENT) / 1000;
 
 export const snippetQuerySchema = z
   .object({

@@ -36,10 +36,7 @@ async function startFresh(request: APIRequestContext) {
   await expect(await request.patch("/api/settings", { data: defaultSettings })).toBeOK();
 }
 
-test("takes a conversation from the first word to the report, the stats and a renamed partner", async ({
-  page,
-  request,
-}) => {
+test("conversation, report, stats and a renamed partner", async ({ page, request }) => {
   await startFresh(request);
   const voice = await mockVoice(page);
   const status = page.getByRole("status");

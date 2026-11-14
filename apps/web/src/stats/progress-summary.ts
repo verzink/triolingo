@@ -10,11 +10,13 @@ const trendWords = {
   same: "About the same as",
 } as const;
 
+type Trend = keyof typeof trendWords;
+
 export function progressSummary(
   { current, previous }: { current: number | null; previous: number | null },
   metric: MetricDefinition,
   period: Period,
-): { average: string; change: Change | null } | null {
+): { average: string; change: (Change & { trend: Trend }) | null } | null {
   if (current === null) {
     return null;
   }
@@ -27,6 +29,10 @@ export function progressSummary(
   const before = `${metricValue(previous, metric)} ${metric.unit}`;
   return {
     average,
-    change: { direction, text: `${trendWords[trend]} ${previousPhrases[period]} (${before})` },
+    change: {
+      direction,
+      trend,
+      text: `${trendWords[trend]} ${previousPhrases[period]} (${before})`,
+    },
   };
 }

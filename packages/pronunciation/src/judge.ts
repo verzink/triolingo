@@ -4,6 +4,8 @@ import { soundKey } from "./sounds";
 
 export type Verdict = "ok" | "sound" | "unreduced";
 
+// Calibrated on synthetic speech, not on real learners.
+// See docs/adr/0003-pronunciation-thresholds-from-synthetic-speech.md
 const soundMargin = -2;
 const unreducedMargin = -2.5;
 const minRivalLp = Math.log(0.15);

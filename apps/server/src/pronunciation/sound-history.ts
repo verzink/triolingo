@@ -14,22 +14,20 @@ type DoneCheck = ReturnType<typeof doneChecks>[number];
 
 type SoundTimeline = { reportTimes: number[]; cleanTimes: number[] };
 
-const recurringReportConversations = 2;
-
-const improvingCleanConversations = 2;
-
-const masteredCleanConversations = 4;
+const recurringReports = 2;
+const improvingChecks = 2;
+const masteredChecks = 4;
 
 export function soundStatus({ reportTimes, cleanTimes }: SoundTimeline): PatternStatus {
   const latestReport = Math.max(...reportTimes);
   const cleanAfter = cleanTimes.filter((time) => time > latestReport).length;
-  if (cleanAfter >= masteredCleanConversations) {
+  if (cleanAfter >= masteredChecks) {
     return "mastered";
   }
-  if (cleanAfter >= improvingCleanConversations) {
+  if (cleanAfter >= improvingChecks) {
     return "improving";
   }
-  if (reportTimes.length >= recurringReportConversations) {
+  if (reportTimes.length >= recurringReports) {
     return "recurring";
   }
   return "new";

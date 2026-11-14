@@ -4,6 +4,7 @@ function words(list: string): ReadonlySet<string> {
   return new Set(list.split(" "));
 }
 
+// Turns ending on one of these are likely unfinished and get held a bit longer.
 const danglingWords: Record<LanguageCode, ReadonlySet<string>> = {
   en: words("and but or because if the a an my your to of with for um uh er erm"),
   es: words("y o pero porque que si el la los las un mi tu su de a al del en con por eh em"),

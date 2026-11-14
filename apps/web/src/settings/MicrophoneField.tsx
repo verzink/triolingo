@@ -2,8 +2,8 @@ import { SelectField } from "./fields";
 import { MicrophoneTest } from "./MicrophoneTest";
 import { microphoneChoices, systemMicrophone, useMicrophones } from "./microphones";
 
-const help = "Your partner hears you through this one.";
-const hiddenHelp = `${help} Your browser shows your microphones here once you let it use one.`;
+const help = "The one you'll talk into.";
+const hiddenHelp = `${help} Others show up once you allow microphone access.`;
 
 export function MicrophoneField({
   microphoneId,

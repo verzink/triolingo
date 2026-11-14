@@ -2,34 +2,112 @@
 
 @theme {
   --color-*: initial;
-  --color-canvas: light-dark(oklch(98.2% 0.003 260), oklch(18.5% 0.009 260));
-  --color-surface: light-dark(oklch(100% 0 0), oklch(22.5% 0.01 260));
-  --color-ink: light-dark(oklch(25% 0.015 260), oklch(93% 0.006 260));
-  --color-muted: light-dark(oklch(51% 0.016 260), oklch(69% 0.012 260));
-  --color-line: light-dark(oklch(91% 0.005 260), oklch(31% 0.01 260));
-  --color-accent: light-dark(oklch(52% 0.13 268), oklch(74% 0.1 268));
+  --color-canvas: #04081a;
+  --color-surface: #0b1026;
+  --color-raised: #171a34;
+  --color-field: #0e1327;
+  --color-panel: #080d21;
+  --color-ink: #f1f2ff;
+  --color-muted: #a3a8c9;
+  --color-line: rgb(255 255 255 / 0.09);
+  --color-white: #fff;
+  --color-accent: #755be9;
+  --color-accent-bright: #8972fa;
+  --color-accent-ink: #b9a9ff;
+  --color-lavender: #e9e3ff;
+  --color-pill: #262652;
+  --color-selected: #23216c;
+  --color-check: #b287fa;
+  --color-sky: #8cd0ff;
+  --color-orchid: #dc76f5;
+  --color-positive: #b2ffa1;
+  --color-chart-line: #e6c5fc;
+  --color-heat-0: #181b38;
+  --color-heat-1: #242161;
+  --color-heat-2: #30278a;
+  --color-heat-3: #5241b9;
+  --color-heat-4: #755be9;
+  --color-cyan: #6feeff;
+  --color-violet: #9146f4;
+
+  --font-sans: "Manrope Variable", ui-sans-serif, system-ui, sans-serif;
+
+  --shadow-glass: inset 0 1px 0 rgb(255 255 255 / 0.05), 0 24px 48px -28px rgb(0 0 0 / 0.7);
+  --shadow-glow: 0 0 20px rgb(137 114 250 / 0.45);
+}
+
+@utility glass-frame {
+  border: 1px solid rgb(176 184 255 / 0.13);
+  border-radius: 2rem;
+  background:
+    radial-gradient(60rem 32rem at 50% -10rem, rgb(26 30 112 / 0.45), transparent),
+    radial-gradient(40rem 26rem at 0 100%, rgb(92 42 186 / 0.16), transparent),
+    color-mix(in oklab, var(--color-panel) 90%, transparent);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.05),
+    inset 0 -1px 0 rgb(137 114 250 / 0.22),
+    0 40px 90px -50px rgb(117 91 233 / 0.4);
 }
 
 @layer base {
   :root {
-    color-scheme: light dark;
-    scroll-padding-bottom: 7rem;
-  }
-
-  :root[data-theme="light"] {
-    color-scheme: light;
-  }
-
-  :root[data-theme="dark"] {
     color-scheme: dark;
+    scroll-padding-top: 1.5rem;
+    scroll-padding-bottom: 7rem;
   }
 
   body {
     @apply bg-canvas text-ink antialiased;
   }
 
+  /* Two planet rims centered off-screen. */
+  body::before {
+    --blue-center: -700px 700px;
+    --blue-radius: 930px;
+    --violet-center: calc(100% + 520px) calc(100% + 200px);
+    --violet-radius: 700px;
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background:
+      radial-gradient(
+        circle at var(--blue-center),
+        transparent calc(var(--blue-radius) - 120px),
+        rgb(14 26 70 / 0.6) calc(var(--blue-radius) - 4px),
+        rgb(122 172 255) var(--blue-radius),
+        rgb(48 96 214 / 0.6) calc(var(--blue-radius) + 3px),
+        rgb(30 52 160 / 0.32) calc(var(--blue-radius) + 80px),
+        rgb(44 24 104 / 0.16) calc(var(--blue-radius) + 170px),
+        transparent calc(var(--blue-radius) + 260px)
+      ),
+      radial-gradient(
+        circle at var(--violet-center),
+        transparent calc(var(--violet-radius) - 100px),
+        rgb(26 14 70 / 0.6) calc(var(--violet-radius) - 3px),
+        rgb(178 132 255 / 0.9) var(--violet-radius),
+        rgb(112 64 228 / 0.45) calc(var(--violet-radius) + 3px),
+        rgb(84 44 190 / 0.2) calc(var(--violet-radius) + 60px),
+        transparent calc(var(--violet-radius) + 180px)
+      ),
+      radial-gradient(56rem 30rem at 50% -8rem, rgb(16 20 76 / 0.7), transparent),
+      radial-gradient(36rem 30rem at 0 100%, rgb(90 38 180 / 0.2), transparent);
+
+    @media (width < 40rem) {
+      --blue-center: -560px 360px;
+      --blue-radius: 572px;
+      --violet-center: calc(100% + 330px) calc(100% + 100px);
+      --violet-radius: 400px;
+    }
+  }
+
+  ::selection {
+    @apply bg-accent/60 text-white;
+  }
+
   :is(a, button, input, select, textarea, [tabindex]):focus-visible {
-    @apply outline-2 outline-offset-4 outline-accent;
+    @apply outline-2 outline-offset-2 outline-accent-ink;
   }
 
   ::view-transition-group(root) {

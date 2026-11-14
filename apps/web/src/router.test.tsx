@@ -27,43 +27,48 @@ function renderAppAt(path: string) {
   );
 }
 
-test("keeps the main nav and the document title in sync with the current page", async () => {
+function currentLink() {
+  return screen.getByRole("link", { current: "page" }).textContent;
+}
+
+test("nav, title and focus follow the page", async () => {
   const user = userEvent.setup();
   renderAppAt("/stats");
 
   await screen.findByRole("heading", { level: 1, name: "Stats" });
-  expect(screen.getByRole("link", { current: "page" }).textContent).toBe("Stats");
-  expect(document.title).toBe("Stats · triolingo");
-
-  await user.click(screen.getByRole("link", { name: "Settings" }));
-
-  await screen.findByRole("heading", { level: 1, name: "Settings" });
-  expect(screen.getByRole("link", { current: "page" }).textContent).toBe("Settings");
-  expect(document.title).toBe("Settings · triolingo");
-});
-
-test("moves the focus to the new page's heading after a link, but not on the first load", async () => {
-  const user = userEvent.setup();
-  renderAppAt("/stats");
-
-  await screen.findByRole("heading", { level: 1, name: "Stats" });
+  expect(currentLink()).toBe("Stats");
+  expect(document.title).toBe("Stats · Triolingo");
   expect(document.activeElement).toBe(document.body);
 
   await user.click(screen.getByRole("link", { name: "Settings" }));
 
   const heading = await screen.findByRole("heading", { level: 1, name: "Settings" });
+  expect(currentLink()).toBe("Settings");
+  expect(document.title).toBe("Settings · Triolingo");
   await vi.waitFor(() => expect(document.activeElement).toBe(heading));
 });
 
-test("shows the not-found page with its own title and leads back to Home", async () => {
+test("the profile link opens About you and never marks itself current", async () => {
+  const user = userEvent.setup();
+  renderAppAt("/stats");
+  const profile = await screen.findByRole("link", { name: "About you" });
+  expect(profile.getAttribute("href")).toBe("/settings#about-you");
+
+  await user.click(profile);
+
+  await screen.findByRole("heading", { level: 1, name: "Settings" });
+  expect(currentLink()).toBe("Settings");
+});
+
+test("404 page leads back to Home", async () => {
   const user = userEvent.setup();
   renderAppAt("/missing");
 
   await screen.findByRole("heading", { level: 1, name: "Page not found" });
-  expect(document.title).toBe("Page not found · triolingo");
+  expect(document.title).toBe("Page not found · Triolingo");
 
   await user.click(screen.getByRole("link", { name: "Back to Home" }));
 
   await screen.findByRole("heading", { level: 1, name: "Home" });
-  expect(document.title).toBe("triolingo");
+  expect(document.title).toBe("Triolingo");
 });

@@ -30,8 +30,8 @@ export function AverageLine({ d }: { d: string | undefined }) {
       d={d}
       pathLength={1}
       strokeDasharray={1}
-      className="fill-none stroke-accent"
-      strokeWidth={2}
+      className="fill-none stroke-chart-line drop-shadow-[0_0_6px_var(--color-accent-bright)]"
+      strokeWidth={2.5}
       strokeLinejoin="round"
       strokeLinecap="round"
     />

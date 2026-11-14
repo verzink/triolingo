@@ -16,7 +16,7 @@ function finished(id: string, startedAt: Date, speakingMs: number): Stats["conve
   };
 }
 
-test("sums up the last 30 days and compares them with the 30 days before", () => {
+test("30 days against the 30 before", () => {
   expect(kpis(conversations, 30, statsNow)).toEqual([
     {
       label: "Conversations",
@@ -58,7 +58,7 @@ test("has nothing to compare with over all time", () => {
   ]);
 });
 
-test("a quiet week goes down, ends the streak and leaves the pace unmeasured", () => {
+test("counts down after a week without practice", () => {
   const weekLater = new Date(2026, 9, 30, 12).getTime();
 
   expect(kpis(conversations, 7, weekLater)).toMatchObject([

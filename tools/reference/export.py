@@ -1,3 +1,13 @@
+"""Exports reference fixtures from the old Python pronunciation code.
+
+reference.fixture.json has the phone scores, verdicts and results the old assess() gave for the
+cases below, spoken with macOS `say`; packages/pronunciation/src/reference.test.ts checks the
+TypeScript port against it. g2p.fixture.json has the phones the old code produced for each word in
+g2p-words.txt, for apps/server/src/pronunciation/g2p-parity.test.ts.
+
+Usage: python export.py --backend <old backend dir> --out <folder>
+"""
+
 from __future__ import annotations
 
 import argparse

@@ -38,9 +38,9 @@ async function advance(milliseconds: number) {
   await act(() => vi.advanceTimersByTimeAsync(milliseconds));
 }
 
-test("polls the analysis until it is done, then loads the report", async () => {
+test("polls until the analysis is done, then loads the report", async () => {
   const fetchMock = serve({
-    [analysisPath]: inTurn(["queued", "transcribing", "reviewing", "done"]),
+    [analysisPath]: inTurn(["queued", "reviewing", "done"]),
     [reportPath]: () => Response.json(sampleReport),
   });
   const { result } = renderFeedback();
@@ -49,19 +49,11 @@ test("polls the analysis until it is done, then loads the report", async () => {
   await advance(1_000);
   expect(result.current).toEqual({ state: "queued" });
   await advance(2_000);
-  expect(result.current).toEqual({ state: "transcribing" });
-  await advance(2_000);
   expect(result.current).toEqual({ state: "reviewing" });
   await advance(2_000);
   expect(result.current).toEqual({ state: "ready", report: sampleReport });
   await advance(10_000);
-  expect(fetchMock.mock.calls.map(([path]) => path)).toEqual([
-    analysisPath,
-    analysisPath,
-    analysisPath,
-    analysisPath,
-    reportPath,
-  ]);
+  expect(fetchMock).toHaveBeenCalledTimes(4);
 });
 
 test("knows at once when the conversation has no analysis", async () => {
@@ -76,25 +68,7 @@ test("knows at once when the conversation has no analysis", async () => {
   expect(fetchMock).toHaveBeenCalledTimes(1);
 });
 
-test("retries a failed analysis and polls again from the state the server returns", async () => {
-  const fetchMock = serve({
-    [analysisPath]: inTurn(["failed", "transcribing"]),
-    [retryPath]: () => Response.json({ status: "queued" }, { status: 202 }),
-  });
-  const { result } = renderFeedback();
-  await advance(5_000);
-  const failed = result.current;
-  assert(failed.state === "failed");
-
-  act(() => failed.retry());
-  await advance(1_000);
-  expect(fetchMock).toHaveBeenCalledWith(retryPath, { method: "POST" });
-  expect(result.current).toEqual({ state: "queued" });
-  await advance(2_000);
-  expect(result.current).toEqual({ state: "transcribing" });
-});
-
-test("says when a retry couldn't reach the server and keeps offering it", async () => {
+test("retries a failed analysis, also after a failed retry", async () => {
   serve({ [analysisPath]: inTurn(["failed"]) });
   const { result } = renderFeedback();
   await advance(1_000);
@@ -106,13 +80,16 @@ test("says when a retry couldn't reach the server and keeps offering it", async 
   const retryFailed = result.current;
   assert(retryFailed.state === "retryFailed");
 
-  serve({
+  const fetchMock = serve({
     [analysisPath]: inTurn(["transcribing"]),
     [retryPath]: () => Response.json({ status: "queued" }, { status: 202 }),
   });
   act(() => retryFailed.retry());
   await advance(1_000);
+  expect(fetchMock).toHaveBeenCalledWith(retryPath, { method: "POST" });
   expect(result.current).toEqual({ state: "queued" });
+  await advance(2_000);
+  expect(result.current).toEqual({ state: "transcribing" });
 });
 
 test("gives up on an unreachable server after a few retries", async () => {

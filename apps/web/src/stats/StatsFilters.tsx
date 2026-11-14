@@ -1,7 +1,8 @@
 import { type LanguageCode, languageCodeSchema, languages } from "@triolingo/shared/languages";
 import { type Period, periods } from "@triolingo/shared/progress";
 import { useId } from "react";
-import { outlineButton } from "../ui/outline-button";
+import { segment, segmented } from "../ui/segmented";
+import { SelectBox } from "./SelectBox";
 import { useUpdateSearch } from "./search";
 
 const periodLabels: Record<Period, string> = {
@@ -13,20 +14,18 @@ const periodLabels: Record<Period, string> = {
 
 const filterLabel = "text-sm text-muted";
 
-const pill = `${outlineButton} has-checked:border-accent has-checked:bg-accent has-checked:text-surface has-focus-visible:outline-2 has-focus-visible:outline-offset-4 has-focus-visible:outline-accent forced-colors:has-checked:border-[Highlight] forced-colors:has-checked:bg-[Highlight] forced-colors:has-checked:text-[HighlightText] forced-colors:has-checked:forced-color-adjust-none`;
-
 export function StatsFilters({ language, period }: { language: LanguageCode; period: Period }) {
   const periodName = useId();
   const languageId = useId();
   const updateSearch = useUpdateSearch();
 
   return (
-    <div className="mt-6 flex flex-wrap items-end gap-x-8 gap-y-4">
+    <div className="flex flex-wrap items-end gap-x-6 gap-y-4">
       <fieldset>
         <legend className={filterLabel}>Period</legend>
-        <div className="mt-1 flex flex-wrap gap-2">
+        <div className={`mt-2 ${segmented}`}>
           {periods.map((option) => (
-            <label key={option} className={pill}>
+            <label key={option} className={segment}>
               <input
                 type="radio"
                 name={periodName}
@@ -43,12 +42,12 @@ export function StatsFilters({ language, period }: { language: LanguageCode; per
         <label htmlFor={languageId} className={`block ${filterLabel}`}>
           Language
         </label>
-        <select
+        <SelectBox
           id={languageId}
           value={language}
-          className="mt-1 rounded-md border border-muted bg-surface px-3 py-1 text-sm"
-          onChange={(event) => {
-            const chosen = languageCodeSchema.safeParse(event.currentTarget.value);
+          className="mt-2"
+          onChange={(value) => {
+            const chosen = languageCodeSchema.safeParse(value);
             if (chosen.success) {
               updateSearch({ language: chosen.data });
             }
@@ -59,7 +58,7 @@ export function StatsFilters({ language, period }: { language: LanguageCode; per
               {languages[code].name}
             </option>
           ))}
-        </select>
+        </SelectBox>
       </div>
     </div>
   );

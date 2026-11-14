@@ -28,7 +28,7 @@ export function auraUrl(tts: SessionStart["tts"]): string {
   return `/api/deepgram/speak?${params.toString()}`;
 }
 
-export function parseAuraMessage(text: string): AuraMessage | null {
+function parseAuraMessage(text: string): AuraMessage | null {
   return parseMessage(auraMessageSchema, text);
 }
 

@@ -25,7 +25,7 @@ function retryUnlessMissing(failureCount: number, error: Error): boolean {
   return failureCount < defaultRetries && !(error instanceof ApiError && error.status === 404);
 }
 
-function beingAnalysed({ analysis }: Stats["conversations"][number]): boolean {
+function beingAnalyzed({ analysis }: Stats["conversations"][number]): boolean {
   return analysis !== null && unfinished.has(analysis);
 }
 
@@ -74,6 +74,6 @@ export function statsQuery(language: LanguageCode) {
     queryKey: ["sessions", "stats", language],
     queryFn: ({ signal }) => fetchJson(`/api/stats?language=${language}`, statsSchema, { signal }),
     refetchInterval: ({ state }) =>
-      state.data?.conversations.some(beingAnalysed) ? statsPollInterval : false,
+      state.data?.conversations.some(beingAnalyzed) ? statsPollInterval : false,
   });
 }

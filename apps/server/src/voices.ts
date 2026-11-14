@@ -37,7 +37,7 @@ export async function fetchDeepgramModels(): Promise<unknown> {
   return response.json();
 }
 
-function capitalise(word: string): string {
+function capitalize(word: string): string {
   return word.charAt(0).toUpperCase() + word.slice(1);
 }
 
@@ -48,7 +48,7 @@ function genderOf(tags: string[]): VoiceGender | null {
 function toVoice(voice: CatalogVoice): Voice {
   return {
     id: voice.canonical_name,
-    name: voice.metadata.display_name ?? capitalise(voice.name),
+    name: voice.metadata.display_name ?? capitalize(voice.name),
     accent: voice.metadata.accent,
     sampleUrl: voice.metadata.sample,
     gender: genderOf(voice.metadata.tags),

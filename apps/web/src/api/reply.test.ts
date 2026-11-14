@@ -1,5 +1,5 @@
 import type { ReplyEvent, ReplyRequest } from "@triolingo/shared/reply";
-import { afterEach, expect, test, vi } from "vitest";
+import { afterEach, describe, expect, test, vi } from "vitest";
 import * as z from "zod";
 import { ApiError } from "./client";
 import { streamReply } from "./reply";
@@ -29,34 +29,37 @@ function readReply(signal = new AbortController().signal) {
   return Array.fromAsync(streamReply(sessionId, request, signal));
 }
 
-test("posts the request as JSON and yields the parsed events in order", async () => {
-  const events: ReplyEvent[] = [
-    { type: "delta", text: "¡Qué bien!" },
-    { type: "delta", text: " ¿Con quién?" },
-    { type: "done" },
-  ];
-  const fetchSpy = respondWith(eventStream(events));
-  const { signal } = new AbortController();
+describe("streamReply", () => {
+  test("POSTs the request as JSON and yields the events in order", async () => {
+    const events: ReplyEvent[] = [
+      { type: "delta", text: "¡Qué bien!" },
+      { type: "delta", text: " ¿Con quién?" },
+      { type: "done" },
+    ];
+    const fetchSpy = respondWith(eventStream(events));
+    const { signal } = new AbortController();
 
-  await expect(readReply(signal)).resolves.toEqual(events);
-  expect(fetchSpy).toHaveBeenCalledWith(`/api/sessions/${sessionId}/reply`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(request),
-    signal,
+    await expect(readReply(signal)).resolves.toEqual(events);
+
+    expect(fetchSpy).toHaveBeenCalledWith(`/api/sessions/${sessionId}/reply`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(request),
+      signal,
+    });
   });
-});
 
-test("throws the server's error message along with the status", async () => {
-  respondWith(
-    Response.json({ error: "Session is not live" }, { status: 409, statusText: "Conflict" }),
-  );
+  test("throws the server's error", async () => {
+    respondWith(
+      Response.json({ error: "Session is not live" }, { status: 409, statusText: "Conflict" }),
+    );
 
-  await expect(readReply()).rejects.toThrow(new ApiError(409, "Session is not live"));
-});
+    await expect(readReply()).rejects.toThrow(new ApiError(409, "Session is not live"));
+  });
 
-test("throws when an event does not match the schema", async () => {
-  respondWith(eventStream([{ type: "delta" }]));
+  test("rejects an event that doesn't match the schema", async () => {
+    respondWith(eventStream([{ type: "delta" }]));
 
-  await expect(readReply()).rejects.toBeInstanceOf(z.ZodError);
+    await expect(readReply()).rejects.toBeInstanceOf(z.ZodError);
+  });
 });

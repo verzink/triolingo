@@ -12,13 +12,18 @@ import type { Settings } from "@triolingo/shared/settings";
 import type { Stats } from "@triolingo/shared/stats";
 import { settingsQuery } from "../api/queries";
 import { Rewrite } from "../report/Rewrite";
+import { chip } from "../ui/chip";
+import { tile } from "../ui/glass-card";
 import { outlineButton } from "../ui/outline-button";
-import { Section } from "../ui/Section";
+import { Card } from "./Card";
 import { conversationTime } from "./history";
 import { howOften } from "./how-often";
+import { mistakeShares } from "./mistake-shares";
 import { periodPhrases } from "./period";
 import { useShowMore } from "./show-more";
 import { StatusBadge } from "./StatusBadge";
+
+const heading = "Mistake patterns";
 
 const batchSize = 5;
 
@@ -43,36 +48,44 @@ export function MistakePatterns({
   const mistakes = periodMistakes(patterns, period, now);
   const { list, shown, nextBatch, showMore } = useShowMore(mistakes.length, batchSize, "h3");
 
+  if (noFeedbackYet) {
+    return (
+      <Card title={heading} subline="Mistakes appear once a conversation's feedback is ready." />
+    );
+  }
+  if (mistakes.length === 0) {
+    return <Card title={heading} subline={`No mistakes ${periodPhrases[period]}.`} />;
+  }
   return (
-    <Section title="Mistake patterns">
-      {noFeedbackYet ? (
-        <p>Mistakes appear once a conversation's feedback is ready.</p>
-      ) : mistakes.length === 0 ? (
-        <p>No mistakes {periodPhrases[period]}.</p>
-      ) : (
-        <>
-          <p className="text-muted">
-            Mistakes {periodPhrases[period]}, grouped by the rule behind them.
-          </p>
-          <ul ref={list} className="mt-6 space-y-8">
-            {mistakes.slice(0, shown).map((mistake) => (
-              <MistakePattern
-                key={mistake.id}
-                mistake={mistake}
-                period={period}
-                language={language}
-                explanationLanguage={explanationLanguage}
-              />
-            ))}
-          </ul>
-          {nextBatch > 0 && (
-            <button type="button" className={`mt-8 ${outlineButton}`} onClick={showMore}>
-              Show {nextBatch} more
-            </button>
-          )}
-        </>
+    <Card
+      title={heading}
+      subline={`Mistakes ${periodPhrases[period]}, grouped by the rule behind them.`}
+    >
+      <ul aria-label="Share of mistakes" className="mt-4 flex flex-wrap gap-2">
+        {mistakeShares(mistakes).map(({ id, title, share }) => (
+          <li key={id ?? "other"} className={chip}>
+            <span lang={id === null ? undefined : explanationLanguage}>{title}</span>{" "}
+            <span className="text-muted tabular-nums">{share}</span>
+          </li>
+        ))}
+      </ul>
+      <ul ref={list} className="mt-5 space-y-3">
+        {mistakes.slice(0, shown).map((mistake) => (
+          <MistakePattern
+            key={mistake.id}
+            mistake={mistake}
+            period={period}
+            language={language}
+            explanationLanguage={explanationLanguage}
+          />
+        ))}
+      </ul>
+      {nextBatch > 0 && (
+        <button type="button" className={`mt-5 ${outlineButton}`} onClick={showMore}>
+          Show {nextBatch} more
+        </button>
       )}
-    </Section>
+    </Card>
   );
 }
 
@@ -91,8 +104,8 @@ function MistakePattern({
   const counts = howOften(inPeriod, overall, period);
 
   return (
-    <li>
-      <h3 tabIndex={-1} className="flex flex-wrap items-baseline gap-x-2 gap-y-1 font-medium">
+    <li className={tile}>
+      <h3 tabIndex={-1} className="flex flex-wrap items-center gap-x-2.5 gap-y-1 font-semibold">
         <span lang={explanationLanguage}>{title}</span> <StatusBadge status={status} />
       </h3>
       <p className="mt-1 text-sm text-muted">
@@ -100,7 +113,7 @@ function MistakePattern({
           ? counts
           : `${rule} · ${counts}`}
       </p>
-      <ul className="mt-3 space-y-3">
+      <ul className="mt-3 space-y-2">
         {examples.map(({ sessionId, startedAt, quote, correction }, index) => (
           <li key={index} className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
             <Rewrite said={quote} better={correction} lang={language} />

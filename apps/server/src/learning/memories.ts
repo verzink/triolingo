@@ -5,7 +5,6 @@ import type { Database, Transaction } from "../db/client";
 import * as schema from "../db/schema";
 
 const memoryLimit = 20;
-
 const knownFactLimit = 25;
 
 function findConversation(db: Database | Transaction, sessionId: string) {

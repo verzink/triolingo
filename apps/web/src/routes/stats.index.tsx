@@ -3,7 +3,9 @@ import { createFileRoute, stripSearchParams } from "@tanstack/react-router";
 import { settingsQuery } from "../api/queries";
 import { LoadStatus } from "../stats/LoadStatus";
 import { defaultPeriod, statsSearchSchema } from "../stats/search";
+import { StatsFilters } from "../stats/StatsFilters";
 import { StatsView } from "../stats/StatsView";
+import { PageHeading } from "../ui/PageHeading";
 
 export const Route = createFileRoute("/stats/")({
   validateSearch: statsSearchSchema,
@@ -18,10 +20,11 @@ function StatsPage() {
 
   return (
     <>
-      <title>Stats · triolingo</title>
-      <h1 tabIndex={-1} className="text-2xl font-semibold tracking-tight">
-        Stats
-      </h1>
+      <title>Stats · Triolingo</title>
+      <div className="flex flex-wrap items-end justify-between gap-x-10 gap-y-6">
+        <PageHeading title="Stats" subline="How your speaking is coming along." />
+        {language !== undefined && <StatsFilters language={language} period={search.period} />}
+      </div>
       {language === undefined ? (
         <LoadStatus failed={isError} />
       ) : (

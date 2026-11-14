@@ -49,7 +49,7 @@ export function createPronunciationRunner(deps: RunnerDeps): PronunciationRunner
     }
   };
 
-  const runUntilNothingLeft = async () => {
+  const drain = async () => {
     try {
       do {
         lookAgain = false;
@@ -69,7 +69,7 @@ export function createPronunciationRunner(deps: RunnerDeps): PronunciationRunner
         lookAgain = true;
       } else {
         running = true;
-        run = deps.exclusively(runUntilNothingLeft).catch(() => undefined);
+        run = deps.exclusively(drain).catch(() => undefined);
       }
       return run;
     },

@@ -31,6 +31,7 @@ export function sessionRoutes(deps: AppDeps) {
       validator("json", (body) => validate(replyRequestSchema, body)),
       (context) => {
         const run = replies.start(context.req.param("id"), context.req.valid("json"));
+        // Bun closes idle requests after 10 s by default, and a reply can stay quiet for longer.
         context.env.timeout(context.req.raw, 0);
         return streamSSE(context, run);
       },

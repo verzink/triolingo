@@ -12,8 +12,6 @@ export type ReviewMaterial = {
   targets: PatternNote[];
 };
 
-const secondMs = 1000;
-
 const strictnessRules: Record<Settings["strictness"], string> = {
   essentials: 'Report only "high" and "medium" mistakes, and leave out minor slips.',
   everything: 'Report minor ("low") mistakes too.',
@@ -58,7 +56,7 @@ function transcriptSection(settings: Settings): string {
   return bulletList("About the transcript:", [
     "Only turns labeled U1, U2, ... are the learner's; review only those. The partner's turns, marked \"(partner)\", are context.",
     hesitationNote(settings),
-    `"…(1.4s)" marks a silence of at least ${longPauseMs / secondMs} s, and a word followed by "(?)" was recognized with low confidence.`,
+    `"…(1.4s)" marks a silence of at least ${longPauseMs / 1000} s, and a word followed by "(?)" was recognized with low confidence.`,
     "Recognition can also silently drop or change short words and word endings, such as articles and prepositions. Don't report a mistake that a recognition error could plausibly explain.",
     "Spelling, punctuation and capitalization come from the recognizer, not the learner: never comment on them, and never report a mistake that only shows in writing, such as a silent ending or a mixed-up homophone.",
     "Fillers, pauses and speed are measured separately: don't report them as mistakes.",

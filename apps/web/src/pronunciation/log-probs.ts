@@ -13,7 +13,7 @@ export function modelInput(samples: Int16Array): Float32Array {
 
 export function logSoftmax(logits: Float32Array, frames: number, classes: number): LogProbs {
   if (!logits.every(Number.isFinite)) {
-    throw new Error("The phone model returned logits that aren't finite numbers");
+    throw new Error("Phone model returned non-finite logits");
   }
   const values = new Float32Array(frames * classes);
   for (let start = 0; start < values.length; start += classes) {

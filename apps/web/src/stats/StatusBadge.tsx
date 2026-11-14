@@ -7,9 +7,18 @@ const statusLabels: Record<PatternStatus, string> = {
   mastered: "Mastered",
 };
 
+const tones: Record<PatternStatus, string> = {
+  new: "text-sky",
+  recurring: "text-accent-ink",
+  improving: "text-positive",
+  mastered: "text-muted",
+};
+
 export function StatusBadge({ status }: { status: PatternStatus }) {
   return (
-    <span className="rounded border border-line px-1.5 text-xs font-normal text-muted">
+    <span
+      className={`rounded-full border border-line bg-raised/70 px-2 py-px text-xs font-medium ${tones[status]}`}
+    >
       {statusLabels[status]}
     </span>
   );

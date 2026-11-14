@@ -14,7 +14,7 @@ export async function* streamReply(
     signal,
   });
   if (response.body === null) {
-    throw new Error("The reply has no body");
+    throw new Error("Reply has no body");
   }
   for await (const data of readEventData(response.body)) {
     yield replyEventSchema.parse(JSON.parse(data));

@@ -33,13 +33,22 @@ function lightOrDark(value: string | null): Exclude<Settings["theme"], "system">
   return value === "light" || value === "dark" ? value : undefined;
 }
 
+function siteStorage(): Storage | null {
+  try {
+    return localStorage;
+  } catch {
+    return null;
+  }
+}
+
 function applyAndRemember({ attribute, key }: RememberedAttribute, value: string | null) {
   const html = document.documentElement;
+  const storage = siteStorage();
   if (value === null) {
     html.removeAttribute(attribute);
-    localStorage.removeItem(key);
+    storage?.removeItem(key);
   } else {
     html.setAttribute(attribute, value);
-    localStorage.setItem(key, value);
+    storage?.setItem(key, value);
   }
 }

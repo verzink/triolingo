@@ -1,11 +1,12 @@
 import { cleanup, renderHook } from "@testing-library/react";
-import { afterEach, expect, test } from "vitest";
+import { afterEach, expect, test, vi } from "vitest";
 import { useDocumentSettings } from "./document-settings";
 
 const html = document.documentElement;
 
 afterEach(() => {
   cleanup();
+  vi.restoreAllMocks();
   localStorage.clear();
   html.removeAttribute("data-theme");
   html.removeAttribute("data-motion");
@@ -59,4 +60,23 @@ test("forgets the theme and motion once the settings follow the system again", (
 
   expect(htmlAttributes()).toEqual({ theme: null, motion: null });
   expect(remembered()).toEqual({ theme: null, motion: null });
+});
+
+test("still applies the theme and motion when the browser blocks site data", () => {
+  vi.spyOn(window, "localStorage", "get").mockImplementation(() => {
+    throw new DOMException(
+      "Failed to read the 'localStorage' property from 'Window': Access is denied for this document.",
+      "SecurityError",
+    );
+  });
+
+  const { rerender } = renderHook(useDocumentSettings, {
+    initialProps: { theme: "dark", reduceMotion: true },
+  });
+
+  expect(htmlAttributes()).toEqual({ theme: "dark", motion: "reduce" });
+
+  rerender({ theme: "system", reduceMotion: false });
+
+  expect(htmlAttributes()).toEqual({ theme: null, motion: null });
 });

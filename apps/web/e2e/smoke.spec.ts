@@ -103,6 +103,28 @@ test("starts with the theme and motion saved last time while the settings load",
   );
 });
 
+test("holds the partner still while the settings load when reduced motion was saved last time", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.route("**/api/settings", (route) =>
+    route.fulfill({ json: { theme: "system", reduceMotion: true } }),
+  );
+  await page.goto("/");
+  await expect(page.locator("html")).toHaveAttribute("data-motion", "reduce");
+  await page.route("**/api/settings", () => {});
+
+  await page.reload();
+
+  const avatar = page.getByRole("img", { name: idlePartner });
+  await expect(avatar).toBeVisible();
+  await expect(async () => {
+    const before = await avatar.innerHTML();
+    await page.waitForTimeout(500);
+    expect(await avatar.innerHTML()).toBe(before);
+  }).toPass({ timeout: 5000 });
+});
+
 test("forgets the saved theme and motion once the settings follow the system again", async ({
   page,
 }) => {

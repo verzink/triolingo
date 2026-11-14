@@ -11,6 +11,9 @@ const themeAttribute = document.documentElement.getAttribute(rememberedTheme.att
 export const startingTheme =
   themeAttribute === "light" || themeAttribute === "dark" ? themeAttribute : undefined;
 
+export const startedWithReducedMotion =
+  document.documentElement.getAttribute(rememberedMotion.attribute) === "reduce";
+
 export function useDocumentSettings(
   settings: Pick<Settings, "theme" | "reduceMotion"> | undefined,
 ) {

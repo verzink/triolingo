@@ -6,8 +6,8 @@ import { parseSync } from "oxc-parser";
 const parsedExtensions = new Set([".ts", ".tsx", ".mts", ".cts", ".js", ".jsx", ".mjs", ".cjs"]);
 const jsonExtensions = new Set([".json", ".webmanifest"]);
 const markupExtensions = new Set([".html", ".svg"]);
-const inlineScripts = /(<script\b[^>]*>)([\s\S]*?)<\/script>/g;
-const inlineStyles = /(<style\b[^>]*>)([\s\S]*?)<\/style>/g;
+const inlineScripts = /(<script\b[^>]*>)([\s\S]*?)<\/script>/gi;
+const inlineStyles = /(<style\b[^>]*>)([\s\S]*?)<\/style>/gi;
 const cdataSection = /^(\s*)(<!\[CDATA\[)([\s\S]*)(\]\]>)(\s*)$/;
 
 async function listFiles(): Promise<string[]> {

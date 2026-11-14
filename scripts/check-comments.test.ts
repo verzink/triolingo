@@ -27,6 +27,19 @@ test("a comment inside an svg script's CDATA section is found too", () => {
   expect(commentLocations("icon.svg", icon)).toEqual(["icon.svg:3"]);
 });
 
+test("script and style tags are read whatever their case", () => {
+  const page = [
+    "<SCRIPT>",
+    "  let count = 1; // one",
+    "</SCRIPT>",
+    '<Style type="text/css">',
+    "  /* two */ p { margin: 0 }",
+    "</STYLE>",
+  ].join("\n");
+
+  expect(commentLocations("index.html", page)).toEqual(["index.html:2", "index.html:5"]);
+});
+
 test("slashes in links, attributes and strings are not comments", () => {
   const page = [
     '<a href="https://example.com//docs">docs</a>',

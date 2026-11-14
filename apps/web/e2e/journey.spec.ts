@@ -2,6 +2,8 @@ import { type APIRequestContext, expect, type Page, test } from "@playwright/tes
 import { defaultSettings } from "@triolingo/shared/settings";
 import { mockVoice } from "./backend";
 
+test.use({ reducedMotion: "reduce" });
+
 const exchanges = [
   {
     line: "I go to the beach every weekend.",
@@ -87,8 +89,11 @@ test("takes a conversation from the first word to the report, the stats and a re
   await test.step("the stats count the conversation and link to its report", async () => {
     await nav.getByRole("link", { name: "Stats" }).click();
 
-    const conversationsTile = page.locator("dl > div").filter({ hasText: "Conversations" });
-    await expect(conversationsTile.getByRole("definition").first()).toHaveText("1");
+    await expect(page.locator("dl")).toMatchAriaSnapshot(`
+      - term: Conversations
+      - definition: "1"
+      - term: Minutes spoken
+    `);
     const conversations = page.getByRole("region", { name: "Conversations" }).getByRole("link");
     await expect(conversations).toHaveCount(1);
     await conversations.click();

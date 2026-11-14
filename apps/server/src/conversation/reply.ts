@@ -155,7 +155,7 @@ function storeRequestTurns(db: Database, reply: AcceptedReply): void {
 async function loadPartnerPrompt(
   db: Database,
   voices: VoiceCatalog,
-  { settings, targets }: AcceptedReply,
+  { settings, targets }: Pick<AcceptedReply, "settings" | "targets">,
 ): Promise<string> {
   const memories = recentMemories(db, settings);
   const estimatedLevel = latestLevel(db, settings.practiceLanguage);
@@ -211,10 +211,12 @@ export function createReplies(deps: AppDeps) {
   const inFlightReplies = new Map<string, AbortController>();
   let latestPrompt: { sessionId: string; system: Promise<string> } | undefined;
 
-  function sessionPrompt(reply: AcceptedReply): Promise<string> {
-    const { sessionId } = reply;
+  function sessionPrompt(
+    sessionId: string,
+    session: Pick<AcceptedReply, "settings" | "targets">,
+  ): Promise<string> {
     if (latestPrompt?.sessionId !== sessionId) {
-      latestPrompt = { sessionId, system: loadPartnerPrompt(deps.db, deps.voices, reply) };
+      latestPrompt = { sessionId, system: loadPartnerPrompt(deps.db, deps.voices, session) };
     }
     return latestPrompt.system;
   }
@@ -238,9 +240,12 @@ export function createReplies(deps: AppDeps) {
   }
 
   return {
+    preparePrompt(sessionId: string): void {
+      void sessionPrompt(sessionId, requireLiveSession(deps.db, sessionId));
+    },
     start(sessionId: string, request: ReplyRequest) {
       const reply = acceptReply(deps, sessionId, request);
-      const system = sessionPrompt(reply);
+      const system = sessionPrompt(sessionId, reply);
       const controller = takeOverReply(sessionId);
       storeRequestTurns(deps.db, reply);
       return async (stream: SSEStreamingApi) => {

@@ -2,7 +2,7 @@ import { afterEach, expect, mock, spyOn, test } from "bun:test";
 import type { LanguageCode } from "@triolingo/shared/languages";
 import { type ReplyEvent, type ReplyRequest, replyEventSchema } from "@triolingo/shared/reply";
 import type { Review } from "@triolingo/shared/review";
-import { type Turn, sessionDetailSchema } from "@triolingo/shared/session";
+import { type Turn, sessionDetailSchema, sessionStartSchema } from "@triolingo/shared/session";
 import { type Settings, type SpeakingLevel, defaultSettings } from "@triolingo/shared/settings";
 import { encodeWav } from "@triolingo/shared/wav";
 import { eq } from "drizzle-orm";
@@ -704,6 +704,28 @@ test("the system prompt is built once per session", async () => {
     systemPrompt(settings, { memories: ["Fact 1"] }),
     systemPrompt(settings, { memories: ["Fact 2", "Fact 1"], voiceGender: "masculine" }),
   ]);
+});
+
+test("the partner's prompt starts loading as soon as the conversation starts", async () => {
+  const db = openDatabase(":memory:");
+  const settings: Settings = {
+    ...learnerFirst,
+    voices: { ...learnerFirst.voices, en: "aura-2-draco-en" },
+  };
+  writeSettings(db, settings);
+  const fetchCatalog = mock(() => Promise.resolve(fixture));
+  const { model, requests } = fakeModel(["Where did you go?"]);
+  const app = testApp({ db, conversation: model, voices: createVoiceCatalog(fetchCatalog) });
+
+  const started = await app.request("/api/sessions", { method: "POST", headers: localHeaders });
+  const { id } = sessionStartSchema.parse(await started.json());
+
+  expect(fetchCatalog).toHaveBeenCalledTimes(1);
+
+  await replyEvents(await postReply(app, id, { learnerTurns: [hiking] }));
+
+  expect(fetchCatalog).toHaveBeenCalledTimes(1);
+  expect(requests[0]?.system).toBe(systemPrompt(settings, { voiceGender: "masculine" }));
 });
 
 test("an interrupt mid-reply aborts the model and stores only the heard part", async () => {

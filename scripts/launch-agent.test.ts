@@ -21,8 +21,6 @@ test("launchAgentPlist runs the server with the repo's env file at login and kee
   </array>
   <key>WorkingDirectory</key>
   <string>/Users/test/triolingo/apps/server</string>
-  <key>RunAtLoad</key>
-  <true/>
   <key>KeepAlive</key>
   <true/>
   <key>StandardOutPath</key>

@@ -42,8 +42,6 @@ export function launchAgentPlist({
   </array>
   <key>WorkingDirectory</key>
   <string>${server}</string>
-  <key>RunAtLoad</key>
-  <true/>
   <key>KeepAlive</key>
   <true/>
   <key>StandardOutPath</key>

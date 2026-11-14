@@ -470,7 +470,7 @@ export function createConversationMachine(actors: ConversationActors) {
       },
       uploadFailed: {
         tags: "saveFailed",
-        on: { RETRY: "uploading", START: "preparing" },
+        on: { RETRY: "uploading" },
       },
       ended: {
         tags: "ended",

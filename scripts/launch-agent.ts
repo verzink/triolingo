@@ -1,4 +1,7 @@
-import { join } from "node:path";
+import { $ } from "bun";
+import { mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { homedir, userInfo } from "node:os";
+import { dirname, join } from "node:path";
 
 const label = "com.triolingo.server";
 
@@ -50,4 +53,37 @@ export function launchAgentPlist({
 </dict>
 </plist>
 `;
+}
+
+if (import.meta.main) {
+  const repo = dirname(import.meta.dirname);
+  const library = join(homedir(), "Library");
+  const plistFile = join(library, "LaunchAgents", `${label}.plist`);
+  const logFile = join(library, "Logs", "Triolingo", "server.log");
+  const domain = `gui/${userInfo().uid}`;
+  const service = `${domain}/${label}`;
+  const command = process.argv[2];
+
+  if (command === "install") {
+    const bun = Bun.which("bun");
+    if (bun === null) {
+      throw new Error("Couldn't find bun on the PATH");
+    }
+    await $`bun run build`.cwd(repo);
+    mkdirSync(dirname(logFile), { recursive: true });
+    mkdirSync(dirname(plistFile), { recursive: true });
+    writeFileSync(plistFile, launchAgentPlist({ bun, repo, logFile }));
+    await $`launchctl bootout ${service}`.nothrow().quiet();
+    await $`launchctl bootstrap ${domain} ${plistFile}`;
+    console.log(
+      `triolingo now runs at http://localhost:8787 and starts when you log in. Logs: ${logFile}`,
+    );
+  } else if (command === "uninstall") {
+    await $`launchctl bootout ${service}`.nothrow().quiet();
+    rmSync(plistFile, { force: true });
+    console.log("triolingo has stopped and no longer starts when you log in.");
+  } else {
+    console.error("Usage: bun scripts/launch-agent.ts install|uninstall");
+    process.exitCode = 1;
+  }
 }

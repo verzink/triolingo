@@ -116,9 +116,25 @@ What this set can't tell us:
   rounded to 4 decimals, which changes no verdict and no result.
 - `golden.test.ts` checks the four targets on that fixture, so a rule change has to keep them. With
   the old vowel limit, the recall test fails.
-- The reference test still checks the old app's verdicts and results, and lists the one verdict
-  the new limit moved.
+- The reference test still checks the old app's verdicts and results, and lists the verdicts we
+  moved on purpose: the one the new limit moved, and the one in the update below.
 - The recordings and the tools that made them stay out of the repo: they need paid speech, the
   632 MB model and a GPU.
 - These limits come from synthetic speech only. We should recheck them on real learners'
   recordings once we can use them. ADR-0002 expected that recheck, and it hasn't happened yet.
+
+## Update, 2026-11-12
+
+espeak-ng's US English expects a flap (ɾ) for the t of water, better, thirty and city (27 of the
+740 words in the G2P test) and a glottal stop (ʔ) for the t of button, certain and written. Many
+Americans say them that way, but a clear t is just as right: it's careful American speech and the
+usual t in other accents, and a d is close to what the flap sounds like. The check flagged that t
+anyway, as "ɾ sounds like t", and reported it once it came up twice. A clear t (or a d) now counts
+as right where espeak-ng expects the flap, and a clear t where it expects the glottal stop. The
+old app already accepted the other direction, a flap or a glottal stop where espeak-ng expects a
+t, so the variant now works both ways.
+
+In the reference set this moves one more verdict: in "short i as ee", the flap of "city" (heard as
+t with p 0.78, margin -2.28) goes from "sound" to "ok", and the case comes out 80% correct (8/10)
+instead of 70%. The golden set doesn't change: its nine flaps (better, city and hospital in every
+voice) were said as flaps and already counted as right.

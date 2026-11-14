@@ -20,6 +20,12 @@ test("the American flap is an accepted variant", () => {
   expect(judgeCase("better", { symbol: "t", stress: 0 }, -6, 0.9, "ɾ")).toBe("ok");
 });
 
+test("a clear t where American English taps or swallows it is fine", () => {
+  expect(judgeCase("city", { symbol: "ɾ", stress: 0 }, -6, 0.9, "t")).toBe("ok");
+  expect(judgeCase("water", { symbol: "ɾ", stress: 0 }, -6, 0.9, "d")).toBe("ok");
+  expect(judgeCase("button", { symbol: "ʔ", stress: 0 }, -6, 0.9, "t")).toBe("ok");
+});
+
 test("unstressed and function-word vowels are not judged as sounds", () => {
   expect(judgeCase("movies", { symbol: "ɪ", stress: 0 }, -2.7, 0.9, "i")).toBe("ok");
   expect(judgeCase("to", { symbol: "uː", stress: 1 }, -9, 0.9, "ə")).toBeNull();

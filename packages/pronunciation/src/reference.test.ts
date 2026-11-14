@@ -16,8 +16,9 @@ type Judgement = Case["verdicts"][number];
 
 const trailingSilenceMs = 500;
 
-const movedByVowelLimit = [
+const movedOnPurpose = [
   { name: "full vowels in weak syllables", turn: 0, word: 1, phone: 3, verdict: "sound" },
+  { name: "short i as ee", turn: 0, word: 5, phone: 2, verdict: "ok" },
 ] as const;
 
 function isEntry(entry: number[]): entry is [number, number] {
@@ -122,7 +123,7 @@ function correctPctOf({ verdicts }: Case): number {
 
 function withMovedVerdicts(fixtureCase: Case): Case {
   const verdicts = fixtureCase.verdicts.map((judgement) => {
-    const moved = movedByVowelLimit.find(
+    const moved = movedOnPurpose.find(
       ({ name, turn, word, phone }) =>
         name === fixtureCase.name &&
         turn === judgement.turn &&
@@ -134,7 +135,7 @@ function withMovedVerdicts(fixtureCase: Case): Case {
   return { ...fixtureCase, verdicts };
 }
 
-const recalibratedCases = reference.cases.map(withMovedVerdicts);
+const revisedCases = reference.cases.map(withMovedVerdicts);
 
 test.each(reference.cases)("$name: phones align and score as in the reference", (fixtureCase) => {
   const chunks = fixtureCase.chunks.map((chunk) => alignChunk(fixtureCase, chunk));
@@ -145,8 +146,8 @@ test.each(reference.cases)("$name: phones align and score as in the reference", 
   expect(chunks.flatMap(({ scores }) => scores)).toEqual(fixtureCase.scores.map(phoneScoreOf));
 });
 
-test.each(recalibratedCases)(
-  "$name: phones are judged as in the reference with the recalibrated vowel limit",
+test.each(revisedCases)(
+  "$name: phones are judged as in the reference, apart from the verdicts moved on purpose",
   (fixtureCase) => {
     const verdicts = fixtureCase.verdicts.flatMap((judgement) =>
       judgeAgain(fixtureCase, judgement),
@@ -156,8 +157,8 @@ test.each(recalibratedCases)(
   },
 );
 
-test.each(recalibratedCases)(
-  "$name: turns are assessed as in the reference with the recalibrated vowel limit",
+test.each(revisedCases)(
+  "$name: turns are assessed as in the reference, apart from the verdicts moved on purpose",
   async (fixtureCase) => {
     const turns = fixtureCase.turns.map(spokenTurnOf);
     const ends = turns.flatMap(({ words }) => words.map(({ endMs }) => endMs));

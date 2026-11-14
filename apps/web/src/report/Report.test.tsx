@@ -157,10 +157,7 @@ test("sets this conversation's numbers against the 14-day averages", () => {
   expect(headers).toEqual(["Measure", "This time", "14-day average", "Change"]);
   expect(cellsOf(/Speaking pace/)).toEqual(["112", "105", "better"]);
   expect(cellsOf(/Mistakes/)).toEqual(["3.1", "4.6", "better"]);
-  const sounds = within(screen.getByRole("row", { name: /Correct sounds/ }));
-  expect(sounds.queryByText("87.5")).not.toBeNull();
-  expect(sounds.queryByText("no average yet")).not.toBeNull();
-  expect(sounds.queryByText("nothing to compare")).not.toBeNull();
+  expect(cellsOf(/Correct sounds/)).toEqual(["87.5", "–no average yet", "nothing to compare"]);
 });
 
 test("says when a number got worse or stayed about the same", () => {

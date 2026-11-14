@@ -138,3 +138,9 @@ In the reference set this moves one more verdict: in "short i as ee", the flap o
 t with p 0.78, margin -2.28) goes from "sound" to "ok", and the case comes out 80% correct (8/10)
 instead of 70%. The golden set doesn't change: its nine flaps (better, city and hospital in every
 voice) were said as flaps and already counted as right.
+
+The flap and the glottal stop now count for each other too, so all three ways of saying that t
+are right wherever espeak-ng expects one of the others. The same goes for the n after it:
+espeak-ng expects a syllabic n (n̩) in button, certain and written and a plain n in garden or
+lesson, but whether an n gets a syllable of its own depends on how quickly someone speaks, so
+either now counts for the other. Neither set has a phone like these, so no number moves.

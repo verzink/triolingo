@@ -26,6 +26,13 @@ test("a clear t where American English taps or swallows it is fine", () => {
   expect(judgeCase("button", { symbol: "ʔ", stress: 0 }, -6, 0.9, "t")).toBe("ok");
 });
 
+test("the flap and the glottal stop stand in for each other, and a syllabic n is still an n", () => {
+  expect(judgeCase("button", { symbol: "ʔ", stress: 0 }, -6, 0.9, "ɾ")).toBe("ok");
+  expect(judgeCase("water", { symbol: "ɾ", stress: 0 }, -6, 0.9, "ʔ")).toBe("ok");
+  expect(judgeCase("garden", { symbol: "n", stress: 0 }, -6, 0.9, "n̩")).toBe("ok");
+  expect(judgeCase("button", { symbol: "n̩", stress: 0 }, -6, 0.9, "n")).toBe("ok");
+});
+
 test("unstressed and function-word vowels are not judged as sounds", () => {
   expect(judgeCase("movies", { symbol: "ɪ", stress: 0 }, -2.7, 0.9, "i")).toBe("ok");
   expect(judgeCase("to", { symbol: "uː", stress: 1 }, -9, 0.9, "ə")).toBeNull();

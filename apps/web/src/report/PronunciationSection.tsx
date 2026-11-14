@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 import { healthQuery } from "../api/queries";
 import { snippetUrl } from "../api/sessions";
 import type { ClipPlayer } from "../audio/clip-player";
+import { Command } from "../ui/Command";
 import { Section } from "../ui/Section";
 import { metricValue, timesText } from "./format";
 import { SnippetButton } from "./SnippetButton";
@@ -16,8 +17,12 @@ type DoneCheck = Extract<Pronunciation, { status: "done" }>;
 
 type HeardWord = DoneCheck["unclear"][number] & { stressed?: string | null };
 
-const missingModelLine =
-  "Your pronunciation will be checked once the pronunciation model is installed: run bun run setup:model in the triolingo folder, then reload this page.";
+const missingModelLine = (
+  <>
+    Your pronunciation will be checked once the pronunciation model is installed: run{" "}
+    <Command>bun run setup:model</Command> in the triolingo folder, then reload this page.
+  </>
+);
 const backgroundLine =
   "Your pronunciation check runs in the background on this computer and shows up here when it's done.";
 const unavailableLine =

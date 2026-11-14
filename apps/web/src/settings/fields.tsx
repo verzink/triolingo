@@ -222,7 +222,7 @@ export function SwitchField({
   onChange,
 }: {
   label: string;
-  help: string;
+  help: ReactNode;
   checked: boolean;
   onChange: (checked: boolean) => void;
 }) {
@@ -272,7 +272,7 @@ function Fieldset({
   );
 }
 
-function Help({ id, text }: { id: string; text: string | undefined }) {
+function Help({ id, text }: { id: string; text: ReactNode }) {
   if (text === undefined) {
     return null;
   }

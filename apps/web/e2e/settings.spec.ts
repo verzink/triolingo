@@ -265,6 +265,7 @@ test("says how to install the pronunciation model until it's installed", async (
   const pronunciationCheck = page.getByRole("switch", { name: "Check my pronunciation" });
 
   await expect(pronunciationCheck).toHaveAccessibleDescription(installCommand);
+  await expect(page.getByRole("code")).toHaveText("bun run setup:model");
   await mockHealth(page, true);
   await page.getByRole("link", { name: "Home" }).click();
   await expect(pronunciationCheck).toBeHidden();

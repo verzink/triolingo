@@ -713,7 +713,8 @@ test("the partner's prompt starts loading as soon as the conversation starts", a
     voices: { ...learnerFirst.voices, en: "aura-2-draco-en" },
   };
   writeSettings(db, settings);
-  const fetchCatalog = mock(() => Promise.resolve(fixture));
+  const catalog = Promise.withResolvers<unknown>();
+  const fetchCatalog = mock(() => catalog.promise);
   const { model, requests } = fakeModel(["Where did you go?"]);
   const app = testApp({ db, conversation: model, voices: createVoiceCatalog(fetchCatalog) });
 
@@ -722,7 +723,9 @@ test("the partner's prompt starts loading as soon as the conversation starts", a
 
   expect(fetchCatalog).toHaveBeenCalledTimes(1);
 
-  await replyEvents(await postReply(app, id, { learnerTurns: [hiking] }));
+  const reply = await postReply(app, id, { learnerTurns: [hiking] });
+  catalog.resolve(fixture);
+  await replyEvents(reply);
 
   expect(fetchCatalog).toHaveBeenCalledTimes(1);
   expect(requests[0]?.system).toBe(systemPrompt(settings, { voiceGender: "masculine" }));

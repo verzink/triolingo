@@ -120,8 +120,8 @@ For each language, over 7, 30 or 90 days or all time:
 
 ### Settings and the rest
 
-- Every setting changes what the app does, from the partner's voice to the microphone (with a level
-  test) and the feedback language. Changes are saved as you make them.
+- Settings cover everything from the partner's voice to the microphone (with a level test) and the
+  feedback language, and save as you change them.
 - Light and dark themes, or follow the system, and a reduce motion switch on top of the system
   setting.
 - Keyboard and screen-reader friendly: you can hold a whole conversation from the keyboard, status

@@ -60,7 +60,9 @@ function HomePage() {
   return (
     <>
       <title>triolingo</title>
-      <h1 className="sr-only">Home</h1>
+      <h1 tabIndex={-1} className="sr-only">
+        Home
+      </h1>
       <div className="flex flex-col items-center gap-6 text-center">
         <div className="w-64 max-w-full">
           <Avatar status={status} levels={voiceLevels} />

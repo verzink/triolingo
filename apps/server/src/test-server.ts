@@ -1,0 +1,107 @@
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { analyzeSession } from "./analysis/pipeline";
+import { createAnalysisQueue } from "./analysis/queue";
+import type { Reviewer } from "./analysis/review";
+import { sampleReview } from "./analysis/test-review";
+import { word } from "./analysis/test-speech";
+import type { Transcriber } from "./analysis/transcribe";
+import type { Word } from "./analysis/words";
+import { createApp } from "./app";
+import type { ConversationModel, ConversationRequest } from "./conversation/claude";
+import { openDatabase } from "./db/client";
+import { relaySockets } from "./deepgram-relay";
+import { createVoiceCatalog } from "./voices";
+import voicesFixture from "./voices.fixture.json";
+
+const webPort = 4174;
+const unreachableDeepgramUrl = "ws://127.0.0.1:9";
+const firstLearnerLine = "I go to the beach every weekend.";
+const firstWordStartMs = 500;
+const wordSpacingMs = 300;
+const wordLengthMs = 200;
+const followUps = [
+  "That sounds lovely. What else do you do there?",
+  "Nice! How long do you usually stay?",
+];
+const lastFollowUp = "That makes sense. What would you do with the extra time?";
+
+function partnerName(system: string): string {
+  const name = /Your name is (.+?)\./.exec(system)?.[1];
+  if (name === undefined) {
+    throw new Error('The system prompt has no "Your name is …" sentence');
+  }
+  return name;
+}
+
+function partnerLine({ system, messages }: ConversationRequest): string {
+  const partnerReplies = messages.filter(({ role }) => role === "assistant").length;
+  if (partnerReplies === 0) {
+    return `Hi, I'm ${partnerName(system)}. What would you like to talk about?`;
+  }
+  return followUps.at(partnerReplies - 1) ?? lastFollowUp;
+}
+
+function heardWords(line: string): Word[] {
+  return line.split(" ").map((display, index) => {
+    const startMs = firstWordStartMs + index * wordSpacingMs;
+    return word(display, startMs, startMs + wordLengthMs);
+  });
+}
+
+const conversation: ConversationModel = {
+  async *reply(request) {
+    yield* partnerLine(request).split(/(?<= )/);
+  },
+};
+
+const transcriber: Transcriber = {
+  transcribe() {
+    return Promise.resolve(heardWords(firstLearnerLine));
+  },
+};
+
+const reviewer: Reviewer = {
+  review() {
+    return Promise.resolve(sampleReview);
+  },
+};
+
+const dataDir = mkdtempSync(join(tmpdir(), "triolingo-test-server-"));
+const db = openDatabase(join(dataDir, "triolingo.db"));
+const analysisQueue = createAnalysisQueue(db, (sessionId) =>
+  analyzeSession({ db, dataDir, transcriber, reviewer }, sessionId),
+);
+
+const app = createApp({
+  config: {
+    anthropicApiKey: "test-key",
+    deepgramApiKey: "test-key",
+    dataDir,
+    port: 8787,
+    webPort,
+  },
+  db,
+  voices: createVoiceCatalog(() => Promise.resolve(voicesFixture)),
+  conversation,
+  analysisQueue,
+  deepgramUrl: unreachableDeepgramUrl,
+  loadPhonemizer: () => Promise.resolve(() => []),
+  webDir: join(import.meta.dirname, "..", "..", "web", "dist"),
+});
+
+Bun.serve({
+  hostname: "127.0.0.1",
+  port: webPort,
+  fetch: app.fetch,
+  websocket: relaySockets,
+});
+
+function shutDown(): void {
+  rmSync(dataDir, { recursive: true, force: true });
+  process.exit(0);
+}
+
+process.on("SIGTERM", shutDown);
+process.on("SIGINT", shutDown);

@@ -33,7 +33,7 @@ test("posts the request as JSON and yields the parsed events in order", async ()
   const events: ReplyEvent[] = [
     { type: "delta", text: "¡Qué bien!" },
     { type: "delta", text: " ¿Con quién?" },
-    { type: "done", turnId: 12, text: "¡Qué bien! ¿Con quién?" },
+    { type: "done" },
   ];
   const fetchSpy = respondWith(eventStream(events));
   const { signal } = new AbortController();
@@ -56,7 +56,7 @@ test("throws the server's error message along with the status", async () => {
 });
 
 test("throws when an event does not match the schema", async () => {
-  respondWith(eventStream([{ type: "done", text: "¡Qué bien!" }]));
+  respondWith(eventStream([{ type: "delta" }]));
 
   await expect(readReply()).rejects.toBeInstanceOf(z.ZodError);
 });

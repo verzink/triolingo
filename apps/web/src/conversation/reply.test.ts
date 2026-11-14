@@ -61,7 +61,7 @@ test("done sends the rest of the reply, trimmed, and then REPLY_DONE", async () 
         eventData([
           { type: "delta", text: "¡Claro! Nos vemos" },
           { type: "delta", text: " mañana " },
-          { type: "done", turnId: 4, text: "¡Claro! Nos vemos mañana" },
+          { type: "done" },
         ]),
       ),
   );
@@ -79,12 +79,7 @@ test("done sends the rest of the reply, trimmed, and then REPLY_DONE", async () 
 test("done sends no empty sentence when the reply ended on a line break", async () => {
   respondWith(
     async () =>
-      new Response(
-        eventData([
-          { type: "delta", text: "¡Hasta mañana!\n" },
-          { type: "done", turnId: 4, text: "¡Hasta mañana!" },
-        ]),
-      ),
+      new Response(eventData([{ type: "delta", text: "¡Hasta mañana!\n" }, { type: "done" }])),
   );
   const { sentBack } = startActor(replyActor, input);
 

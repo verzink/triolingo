@@ -211,6 +211,22 @@ test("the browser closes with 1014 when Deepgram doesn't accept within 10 second
   expect(await browser.closed).toEqual({ code: 1014, reason: "upstream timeout" });
 });
 
+test("the relay stays open past the connect timeout once Deepgram accepts", async () => {
+  jest.useFakeTimers();
+  deepgram.accept();
+  const browser = connectBrowser("/api/deepgram/speak");
+  const echo = nextMessages(browser.socket, 1);
+  await browser.opened;
+  browser.socket.send("hello");
+  await echo;
+
+  jest.advanceTimersByTime(10_000);
+  const later = nextMessages(browser.socket, 1);
+  browser.socket.send("still here");
+
+  expect(await Promise.race([later, browser.closed])).toEqual(["still here"]);
+});
+
 test("the browser closes with 1014 when Deepgram can't be reached", async () => {
   await deepgram.stop();
 

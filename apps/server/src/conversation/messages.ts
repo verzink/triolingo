@@ -1,4 +1,4 @@
-import type { Turn } from "@triolingo/shared/session";
+import type { Turn } from "../db/schema";
 import type { Settings } from "@triolingo/shared/settings";
 import type { ConversationMessage } from "./claude";
 import { openingInstruction } from "./prompt";

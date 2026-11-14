@@ -1,4 +1,4 @@
-import type { Turn } from "@triolingo/shared/session";
+import type { Turn } from "../db/schema";
 import { longPauseMs } from "./fluency";
 import type { TurnWords } from "./turns";
 import type { Word } from "./words";

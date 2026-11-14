@@ -55,6 +55,9 @@ Your data lives in `~/Library/Application Support/Triolingo`: the SQLite databas
 your recordings in `audio/` and the pronunciation model in `models/`. To keep it somewhere else, set
 `TRIOLINGO_DATA_DIR` in `.env` to an absolute path.
 
+Recordings are 16 kHz mono WAV files, about 1.9 MB a minute or 38 MB for a 20-minute conversation,
+and they stay until you delete all practice data in Settings.
+
 Your keys stay on the server, which listens on 127.0.0.1 only and turns away requests whose Host or
 Origin isn't its own.
 
@@ -384,7 +387,8 @@ A VPN adds to every one of these network hops.
   and the pronunciation worker
 - [`apps/server`](apps/server): the Bun + Hono server, with the Deepgram relay, the replies, the
   analysis queue, and the SQLite schema and migrations
-- [`packages/shared`](packages/shared): the Zod contracts and the small pure helpers both sides use
+- [`packages/shared`](packages/shared): the Zod contracts both sides use, plus small pure helpers
+  such as the WAV encoder and the maths behind Stats
 - [`packages/pronunciation`](packages/pronunciation): pronunciation scoring in plain TypeScript,
   from CTC alignment to a verdict for each phone and the sounds that came out differently
 - [`scripts`](scripts): the launch agent and the no-comments check

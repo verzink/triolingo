@@ -3,7 +3,6 @@ import type { LanguageCode } from "@triolingo/shared/languages";
 import type { MetricKey } from "@triolingo/shared/metrics";
 import type { PronunciationState } from "@triolingo/shared/pronunciation";
 import type { Review } from "@triolingo/shared/review";
-import type { SessionSummary } from "@triolingo/shared/session";
 import { defaultSettings } from "@triolingo/shared/settings";
 import { statsSchema } from "@triolingo/shared/stats";
 import { eq } from "drizzle-orm";
@@ -19,7 +18,7 @@ type Mistake = Review["mistakes"][number];
 
 type SessionOptions = {
   language?: LanguageCode;
-  status?: SessionSummary["status"];
+  status?: (typeof schema.sessions.$inferInsert)["status"];
   context?: string;
 };
 

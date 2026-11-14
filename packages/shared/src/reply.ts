@@ -18,7 +18,7 @@ export const interruptRequestSchema = z.object({ spokenText: z.string().trim() }
 
 export const replyEventSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("delta"), text: z.string() }),
-  z.object({ type: z.literal("done"), turnId: z.number().int(), text: z.string() }),
+  z.object({ type: z.literal("done") }),
   z.object({ type: z.literal("error"), message: z.string() }),
 ]);
 

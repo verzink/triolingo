@@ -2,10 +2,10 @@ import { afterEach, expect, mock, spyOn, test } from "bun:test";
 import type { LanguageCode } from "@triolingo/shared/languages";
 import { type ReplyEvent, type ReplyRequest, replyEventSchema } from "@triolingo/shared/reply";
 import type { Review } from "@triolingo/shared/review";
-import { type Turn, sessionDetailSchema, sessionStartSchema } from "@triolingo/shared/session";
+import { sessionStartSchema } from "@triolingo/shared/session";
 import { type Settings, type SpeakingLevel, defaultSettings } from "@triolingo/shared/settings";
 import { encodeWav } from "@triolingo/shared/wav";
-import { eq } from "drizzle-orm";
+import { asc, eq } from "drizzle-orm";
 import { sampleReview } from "../analysis/test-review";
 import { type Database, openDatabase } from "../db/client";
 import * as schema from "../db/schema";
@@ -107,17 +107,31 @@ async function replyEvents(response: Response): Promise<ReplyEvent[]> {
     .map((message) => replyEventSchema.parse(JSON.parse(message.replace(/^data: /, ""))));
 }
 
-async function transcript(app: TestApp, sessionId: string) {
-  const response = await app.request(`/api/sessions/${sessionId}`, { headers: localHeaders });
-  return sessionDetailSchema.parse(await response.json()).turns;
+function transcript(db: Database, sessionId: string) {
+  return db
+    .select({
+      id: schema.turns.id,
+      speaker: schema.turns.speaker,
+      text: schema.turns.text,
+      atMs: schema.turns.atMs,
+      startMs: schema.turns.startMs,
+      endMs: schema.turns.endMs,
+      trigger: schema.turns.trigger,
+      interrupted: schema.turns.interrupted,
+    })
+    .from(schema.turns)
+    .where(eq(schema.turns.sessionId, sessionId))
+    .orderBy(asc(schema.turns.atMs), asc(schema.turns.id))
+    .all();
 }
 
-async function speakers(app: TestApp, sessionId: string) {
-  const turns = await transcript(app, sessionId);
-  return turns.map(({ speaker }) => speaker);
+type StoredTurn = ReturnType<typeof transcript>[number];
+
+function speakers(db: Database, sessionId: string) {
+  return transcript(db, sessionId).map(({ speaker }) => speaker);
 }
 
-function partnerTurn(turn: Pick<Turn, "id" | "text" | "atMs" | "interrupted">): Turn {
+function partnerTurn(turn: Pick<StoredTurn, "id" | "text" | "atMs" | "interrupted">): StoredTurn {
   return { ...turn, speaker: "partner", startMs: null, endMs: null, trigger: null };
 }
 
@@ -217,7 +231,7 @@ test("a reply streams each delta and then the stored partner turn", async () => 
     { type: "delta", text: "That sounds " },
     { type: "delta", text: "lovely! " },
     { type: "delta", text: "Where did you go?" },
-    { type: "done", turnId: 2, text: "That sounds lovely! Where did you go?" },
+    { type: "done" },
   ]);
   expect(server.timeout).toHaveBeenCalledWith(expect.any(Request), 0);
 });
@@ -233,13 +247,9 @@ test("the learner turns, a wrap-up note and the partner turn are stored in order
     wrapUp: true,
   });
 
-  expect((await replyEvents(response)).at(-1)).toEqual({
-    type: "done",
-    turnId: 4,
-    text: "Okay, talk soon!",
-  });
+  expect((await replyEvents(response)).at(-1)).toEqual({ type: "done" });
   const serverTurn = { atMs: leaving.atMs, startMs: null, endMs: null, trigger: null };
-  expect(await transcript(app, sessionId)).toEqual([
+  expect(transcript(db, sessionId)).toEqual([
     { id: 1, speaker: "learner", ...hiking, interrupted: false },
     { id: 2, speaker: "learner", ...leaving, interrupted: false },
     { id: 3, speaker: "system", text: wrapUpInstruction, ...serverTurn, interrupted: false },
@@ -307,8 +317,8 @@ test("the partner opens the conversation from the opening instruction", async ()
   const events = await replyEvents(await postReply(app, sessionId, { learnerTurns: [] }));
 
   expect(requests[0]?.messages).toEqual([{ role: "user", content: openingInstruction(settings) }]);
-  expect(events.at(-1)).toEqual({ type: "done", turnId: 1, text: "Hi! How was your day?" });
-  expect(await transcript(app, sessionId)).toEqual([
+  expect(events.at(-1)).toEqual({ type: "done" });
+  expect(transcript(db, sessionId)).toEqual([
     {
       id: 1,
       speaker: "partner",
@@ -410,7 +420,8 @@ test("a failed voice catalog leaves the gender out and the partner still replies
   );
 
   expect(requests[0]?.system).toBe(systemPrompt(learnerFirst));
-  expect(events.at(-1)).toEqual({ type: "done", turnId: 2, text: "Where did you go?" });
+  expect(events.at(-1)).toEqual({ type: "done" });
+  expect(speakers(db, sessionId)).toEqual(["learner", "partner"]);
   expect(consoleError).toHaveBeenCalledWith(failure);
 });
 
@@ -433,7 +444,7 @@ test("a client that disconnects mid-reply aborts the model and no partner turn i
   await stopped.promise;
   await Bun.sleep(0);
 
-  expect(await speakers(app, sessionId)).toEqual(["learner"]);
+  expect(speakers(db, sessionId)).toEqual(["learner"]);
 });
 
 test("a model error ends the reply with an error event and no partner turn", async () => {
@@ -456,7 +467,7 @@ test("a model error ends the reply with an error event and no partner turn", asy
     { type: "error", message: "The partner could not reply" },
   ]);
   expect(consoleError).toHaveBeenCalledWith(failure);
-  expect(await speakers(app, sessionId)).toEqual(["learner"]);
+  expect(speakers(db, sessionId)).toEqual(["learner"]);
 });
 
 test("a reply without text ends with an error event and no partner turn", async () => {
@@ -469,7 +480,7 @@ test("a reply without text ends with an error event and no partner turn", async 
   const events = await replyEvents(await postReply(app, sessionId, { learnerTurns: [hiking] }));
 
   expect(events.at(-1)).toEqual({ type: "error", message: "The partner could not reply" });
-  expect(await speakers(app, sessionId)).toEqual(["learner"]);
+  expect(speakers(db, sessionId)).toEqual(["learner"]);
 });
 
 test("a reply for an unknown session responds with 404", async () => {
@@ -499,7 +510,7 @@ test("a reply for a session that is no longer live responds with 409", async () 
   expect(response.status).toBe(409);
   expect(await response.json()).toEqual({ error: "Session is not live" });
   expect(requests).toEqual([]);
-  expect(await transcript(app, sessionId)).toEqual([]);
+  expect(transcript(db, sessionId)).toEqual([]);
 });
 
 test("a reply without an Anthropic key responds with 503 and stores nothing", async () => {
@@ -511,7 +522,7 @@ test("a reply without an Anthropic key responds with 503 and stores nothing", as
 
   expect(response.status).toBe(503);
   expect(await response.json()).toEqual({ error: "Anthropic key is not configured" });
-  expect(await transcript(app, sessionId)).toEqual([]);
+  expect(transcript(db, sessionId)).toEqual([]);
 });
 
 test.each([
@@ -543,7 +554,7 @@ test.each([
   expect(response.status).toBe(400);
   expect(await response.json()).toEqual({ error });
   expect(requests).toEqual([]);
-  expect(await transcript(app, sessionId)).toEqual([]);
+  expect(transcript(db, sessionId)).toEqual([]);
 });
 
 test("an empty request responds with 400 when the partner has nothing to reply to", async () => {
@@ -563,8 +574,8 @@ test("an empty request responds with 400 when the partner has nothing to reply t
     });
   }
   expect(requests).toHaveLength(1);
-  expect(await speakers(app, learnerOpens)).toEqual([]);
-  expect(await speakers(app, answered)).toEqual(["learner", "partner"]);
+  expect(speakers(db, learnerOpens)).toEqual([]);
+  expect(speakers(db, answered)).toEqual(["learner", "partner"]);
 });
 
 test("an empty request after an error asks again for a reply to the stored turns", async () => {
@@ -587,12 +598,9 @@ test("an empty request after an error asks again for a reply to the stored turns
   const retried = await replyEvents(await postReply(app, sessionId, { learnerTurns: [] }));
 
   expect(failed).toEqual([{ type: "error", message: "The partner could not reply" }]);
-  expect(retried).toEqual([
-    { type: "delta", text: "Where did you go?" },
-    { type: "done", turnId: 2, text: "Where did you go?" },
-  ]);
+  expect(retried).toEqual([{ type: "delta", text: "Where did you go?" }, { type: "done" }]);
   expect(requests[1]?.messages).toEqual([{ role: "user", content: hiking.text }]);
-  expect(await speakers(app, sessionId)).toEqual(["learner", "partner"]);
+  expect(speakers(db, sessionId)).toEqual(["learner", "partner"]);
   expect(consoleError).toHaveBeenCalledTimes(1);
 });
 
@@ -621,16 +629,13 @@ test("a new request aborts the reply in flight and only the new partner turn is 
   const secondEvents = replyEvents(await postReply(app, sessionId, { learnerTurns: [leaving] }));
 
   expect(await firstEvents).toEqual([{ type: "delta", text: "Oh, where" }]);
-  expect(await secondEvents).toEqual([
-    { type: "delta", text: "Sorry, go on!" },
-    { type: "done", turnId: 3, text: "Sorry, go on!" },
-  ]);
+  expect(await secondEvents).toEqual([{ type: "delta", text: "Sorry, go on!" }, { type: "done" }]);
   expect(requests[0]?.signal.aborted).toBe(true);
   expect(requests[1]?.messages).toEqual([
     { role: "user", content: hiking.text },
     { role: "user", content: leaving.text },
   ]);
-  expect(await speakers(app, sessionId)).toEqual(["learner", "learner", "partner"]);
+  expect(speakers(db, sessionId)).toEqual(["learner", "learner", "partner"]);
 });
 
 test("a replaced reply that ends late leaves the newer one cancellable", async () => {
@@ -673,9 +678,9 @@ test("a replaced reply that ends late leaves the newer one cancellable", async (
   expect(await secondEvents).toEqual([{ type: "delta", text: "Oh, where" }]);
   expect(await thirdEvents).toEqual([
     { type: "delta", text: "Sure, take your time." },
-    { type: "done", turnId: 4, text: "Sure, take your time." },
+    { type: "done" },
   ]);
-  expect(await speakers(app, sessionId)).toEqual(["learner", "learner", "learner", "partner"]);
+  expect(speakers(db, sessionId)).toEqual(["learner", "learner", "learner", "partner"]);
 });
 
 test("the system prompt is built once per session", async () => {
@@ -764,7 +769,7 @@ test("an interrupt mid-reply aborts the model and stores only the heard part", a
   expect(await response.text()).toBe("");
   expect(requests[0]?.signal.aborted).toBe(true);
   expect(await events).toEqual([{ type: "delta", text: "That sounds lovely! Where" }]);
-  expect(await transcript(app, sessionId)).toEqual([
+  expect(transcript(db, sessionId)).toEqual([
     { id: 1, speaker: "learner", ...hiking, interrupted: false },
     partnerTurn({ id: 2, text: "That sounds", atMs: hiking.atMs, interrupted: true }),
   ]);
@@ -779,12 +784,8 @@ test("an interrupt after a finished reply cuts its partner turn to the heard par
 
   await postInterrupt(app, sessionId, { spokenText: "That sounds lovely!" });
 
-  expect(events.at(-1)).toEqual({
-    type: "done",
-    turnId: 2,
-    text: "That sounds lovely! Where did you go?",
-  });
-  expect(await transcript(app, sessionId)).toEqual([
+  expect(events.at(-1)).toEqual({ type: "done" });
+  expect(transcript(db, sessionId)).toEqual([
     { id: 1, speaker: "learner", ...hiking, interrupted: false },
     partnerTurn({ id: 2, text: "That sounds lovely!", atMs: hiking.atMs, interrupted: true }),
   ]);
@@ -799,7 +800,7 @@ test("an interrupt with nothing heard deletes a finished reply's partner turn", 
 
   await postInterrupt(app, sessionId, { spokenText: "  " });
 
-  expect(await speakers(app, sessionId)).toEqual(["learner", "learner"]);
+  expect(speakers(db, sessionId)).toEqual(["learner", "learner"]);
 });
 
 test("an interrupt with nothing heard mid-reply stores no partner turn", async () => {
@@ -813,7 +814,7 @@ test("an interrupt with nothing heard mid-reply stores no partner turn", async (
   await postInterrupt(app, sessionId, { spokenText: "" });
   await events;
 
-  expect(await speakers(app, sessionId)).toEqual(["learner", "learner"]);
+  expect(speakers(db, sessionId)).toEqual(["learner", "learner"]);
 });
 
 test("an interrupt leaves the partner turns of earlier replies as they were", async () => {
@@ -833,7 +834,7 @@ test("an interrupt leaves the partner turns of earlier replies as they were", as
   await postInterrupt(app, sessionId, { spokenText: "Sure" });
   await events;
 
-  expect(await transcript(app, sessionId)).toEqual([
+  expect(transcript(db, sessionId)).toEqual([
     { id: 1, speaker: "learner", ...hiking, interrupted: false },
     partnerTurn({ id: 2, text: "Where did you go?", atMs: hiking.atMs, interrupted: false }),
     { id: 3, speaker: "learner", ...leaving, interrupted: false },
@@ -867,12 +868,12 @@ test.each(["That sounds", ""])("repeating the interrupt %j changes nothing", asy
   await streaming;
   await postInterrupt(app, sessionId, { spokenText });
   await events;
-  const interrupted = await transcript(app, sessionId);
+  const interrupted = transcript(db, sessionId);
 
   const response = await postInterrupt(app, sessionId, { spokenText });
 
   expect(response.status).toBe(204);
-  expect(await transcript(app, sessionId)).toEqual(interrupted);
+  expect(transcript(db, sessionId)).toEqual(interrupted);
 });
 
 test("an interrupt for an unknown session responds with 404", async () => {
@@ -897,7 +898,7 @@ test("an interrupt for a session that is no longer live responds with 409", asyn
 
   expect(response.status).toBe(409);
   expect(await response.json()).toEqual({ error: "Session is not live" });
-  expect(await speakers(app, sessionId)).toEqual(["learner", "partner"]);
+  expect(speakers(db, sessionId)).toEqual(["learner", "partner"]);
 });
 
 test("an interrupt without spokenText responds with 400", async () => {
@@ -913,7 +914,7 @@ test("an interrupt without spokenText responds with 400", async () => {
   expect(await response.json()).toEqual({
     error: "spokenText: Invalid input: expected string, received undefined",
   });
-  expect(await speakers(app, sessionId)).toEqual(["learner", "partner"]);
+  expect(speakers(db, sessionId)).toEqual(["learner", "partner"]);
 });
 
 test("an end while a reply is streaming aborts the model and no partner turn is stored", async () => {
@@ -931,23 +932,5 @@ test("an end while a reply is streaming aborts the model and no partner turn is 
   expect(await response.json()).toEqual({ kept: true });
   expect(requests[0]?.signal.aborted).toBe(true);
   expect(await events).toEqual([{ type: "delta", text: "That sounds lovely! Where" }]);
-  expect(await speakers(app, sessionId)).toEqual(["learner"]);
-});
-
-test("deleting a session while its reply is streaming aborts the model", async () => {
-  const db = openDatabase(":memory:");
-  const sessionId = liveSession(db, learnerFirst);
-  const { model, requests, streaming } = stallingModel("That sounds lovely! Where");
-  const app = testApp({ db, conversation: model });
-  const events = replyEvents(await postReply(app, sessionId, { learnerTurns: [hiking] }));
-  await streaming;
-
-  const response = await app.request(`/api/sessions/${sessionId}`, {
-    method: "DELETE",
-    headers: localHeaders,
-  });
-
-  expect(response.status).toBe(204);
-  expect(requests[0]?.signal.aborted).toBe(true);
-  expect(await events).toEqual([{ type: "delta", text: "That sounds lovely! Where" }]);
+  expect(speakers(db, sessionId)).toEqual(["learner"]);
 });

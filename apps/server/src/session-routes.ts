@@ -12,15 +12,7 @@ import type { AppDeps } from "./app";
 import { createReplies } from "./conversation/reply";
 import { saveOutcome } from "./pronunciation/checks";
 import { isRecordingWav, readSnippet, snippetQuerySchema } from "./recording";
-import {
-  createSession,
-  deleteSession,
-  endSession,
-  findSession,
-  listSessions,
-  sessionExists,
-  sessionsQuerySchema,
-} from "./sessions";
+import { createSession, endSession, sessionExists } from "./sessions";
 import { validate } from "./validate";
 
 type BunServerEnv = { Bindings: Pick<Server<unknown>, "timeout"> };
@@ -33,22 +25,6 @@ export function sessionRoutes(deps: AppDeps) {
       const session = createSession(deps.db);
       replies.preparePrompt(session.id);
       return context.json(session, 201);
-    })
-    .get(
-      "/",
-      validator("query", (query) => validate(sessionsQuerySchema, query)),
-      (context) => context.json(listSessions(deps.db, context.req.valid("query"))),
-    )
-    .get("/:id", (context) => {
-      const session = findSession(deps.db, context.req.param("id"));
-      return session === undefined ? context.notFound() : context.json(session);
-    })
-    .delete("/:id", (context) => {
-      const id = context.req.param("id");
-      replies.stop(id);
-      return deleteSession(deps.db, deps.config.dataDir, id)
-        ? context.body(null, 204)
-        : context.notFound();
     })
     .post(
       "/:id/reply",

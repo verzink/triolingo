@@ -89,8 +89,6 @@ function feedbackSection(settings: Settings): string {
     `strengths: one to three specific things the learner did well, each with a quote. Quote only correct ${practice}: never a sentence that contains a mistake you report.`,
     'keyIssues: the one to three most important things to work on. Prioritize patterns that repeat, mistakes that hurt understanding, things that matter for what the learner is practicing for, and things they can realistically fix now. List the related mistakes in "mistakeIndexes" by their 0-based index in "mistakes". A key issue can also be about fluency or vocabulary range if that matters most, with an empty "mistakeIndexes" when none of the listed mistakes belongs to it.',
     "betterPhrasing: up to five of the learner's utterances rewritten the way a native speaker would naturally say them at about the learner's level (not more advanced than needed), with a short reason. Keep what they meant: never add facts, answers or details they didn't say.",
-    `discourseFillers: ${practice} filler words or phrases, only if the learner overuses them, with counts. Hesitation sounds don't belong here.`,
-    "selfRepairs: how many times the learner restarted or corrected themselves mid-sentence.",
     "summary: two or three sentences on how this conversation went overall.",
     "nextFocus: one to three short, concrete things to try in the next conversation.",
     "contextFeedback: if today's topic or situation gives the learner a task (for example a job interview, a presentation or a negotiation), briefly assess how well they handled it, with one or two concrete tips; otherwise an empty string.",

@@ -51,8 +51,6 @@ export const sampleReview: Review = {
       why: '"I\'d like to" sounds softer than "I want to" when you talk about plans.',
     },
   ],
-  discourseFillers: [],
-  selfRepairs: 1,
   nextFocus: ["Tell a short story about your last trip and check that every verb is in the past."],
   contextFeedback: "",
   learnerFacts: ["They spent last weekend at the beach with their sister."],

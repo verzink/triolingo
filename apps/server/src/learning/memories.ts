@@ -1,6 +1,6 @@
 import type { Review } from "@triolingo/shared/review";
 import type { Settings } from "@triolingo/shared/settings";
-import { and, desc, eq, isNull, ne, or } from "drizzle-orm";
+import { and, desc, eq, ne } from "drizzle-orm";
 import type { Database, Transaction } from "../db/client";
 import * as schema from "../db/schema";
 
@@ -71,7 +71,7 @@ export function knownFacts(db: Database, sessionId: string): string[] {
       and(
         eq(schema.memories.language, conversation.language),
         eq(schema.memories.kind, "fact"),
-        or(isNull(schema.memories.sessionId), ne(schema.memories.sessionId, sessionId)),
+        ne(schema.memories.sessionId, sessionId),
       ),
     )
     .orderBy(desc(schema.memories.createdAt), desc(schema.memories.id))

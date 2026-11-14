@@ -62,10 +62,6 @@ export function saveRecording(dataDir: string, sessionId: string, bytes: Uint8Ar
   writeFileSync(path, bytes);
 }
 
-export function deleteRecording(dataDir: string, sessionId: string): void {
-  rmSync(recordingPath(dataDir, sessionId), { force: true });
-}
-
 export function deleteRecordings(dataDir: string): void {
   rmSync(audioDir(dataDir), { recursive: true, force: true });
 }

@@ -46,6 +46,7 @@ export function createClaudeConversation(client: Anthropic): ConversationModel {
           checkStop(event.delta);
         }
       }
+      await stream.done();
     },
   };
 }

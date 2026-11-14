@@ -171,17 +171,16 @@ test("each corrections setting gives its own rule and changes nothing else", () 
   }
 });
 
-test("memories appear only when memory is on and there is something to remember", () => {
+test("memories appear only when there is something to remember", () => {
   const memories = ["Their sister just had a baby", "They're training for a half marathon"];
-  const plain = prompt({ memory: true });
-  const remembered = prompt({ memory: true }, { memories });
+  const plain = prompt();
+  const remembered = prompt({}, { memories });
 
   for (const memory of memories) {
     expect(remembered).toContain(memory);
   }
   expect(sections(remembered)).toHaveLength(sections(plain).length + 1);
-  expect(prompt({ memory: false }, { memories })).toBe(plain);
-  expect(prompt({ memory: true }, { memories: ["", "  "] })).toBe(plain);
+  expect(prompt({}, { memories: ["", "  "] })).toBe(plain);
 });
 
 test("practice targets get a section of their own before how to talk, one line each, and no targets leave no trace", () => {

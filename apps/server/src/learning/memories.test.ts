@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import type { LanguageCode } from "@triolingo/shared/languages";
 import type { Review } from "@triolingo/shared/review";
 import { defaultSettings } from "@triolingo/shared/settings";
-import { asc, eq } from "drizzle-orm";
+import { asc } from "drizzle-orm";
 import { sampleReview } from "../analysis/test-review";
 import { type Database, openDatabase } from "../db/client";
 import * as schema from "../db/schema";
@@ -81,17 +81,16 @@ test("nothing is saved for a conversation with memory off or one that doesn't ex
   expect(storedMemories(db)).toEqual([]);
 });
 
-test("known facts are the language's facts from other conversations, deleted ones included, without gists", () => {
+test("known facts are the language's facts from other conversations, without gists", () => {
   const db = openDatabase(":memory:");
-  const deleted = startSession(db, { startedAt: monday });
+  const older = startSession(db, { startedAt: monday });
   const earlier = startSession(db, { startedAt: tuesday });
   const spanish = startSession(db, { language: "es" });
   const current = startSession(db);
-  saveMemories(db, deleted, reviewWith(["Has a sister in Madrid."], "They talked about family."));
+  saveMemories(db, older, reviewWith(["Has a sister in Madrid."], "They talked about family."));
   saveMemories(db, earlier, reviewWith(["Works as a nurse."], "They talked about work."));
   saveMemories(db, spanish, reviewWith(["Is learning to cook paella."]));
   saveMemories(db, current, reviewWith(["Plays the guitar."]));
-  db.delete(schema.sessions).where(eq(schema.sessions.id, deleted)).run();
 
   expect(knownFacts(db, current)).toEqual(["Has a sister in Madrid.", "Works as a nurse."]);
 });

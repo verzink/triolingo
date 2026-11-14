@@ -52,6 +52,8 @@ export const turns = sqliteTable(
   (table) => [index("turns_session_id_idx").on(table.sessionId)],
 );
 
+export type Turn = typeof turns.$inferSelect;
+
 export const analyses = sqliteTable("analyses", {
   sessionId: text()
     .primaryKey()

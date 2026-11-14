@@ -81,6 +81,7 @@ test.each<[PatternStatus, string, number[], number[]]>([
   ["new", "one report", [1], [1]],
   ["recurring", "reports in two conversations", [1, 2], [1, 2]],
   ["improving", "two reports and two clean checks after the latest", [1, 2], [1, 2, 3, 4]],
+  ["improving", "two reports and three clean checks after the latest", [1, 2], [1, 2, 3, 4, 5]],
   ["mastered", "two reports and four clean checks after the latest", [1, 2], [1, 2, 3, 4, 5, 6]],
   ["recurring", "two reports with four clean checks between them", [1, 6], [1, 2, 3, 4, 5, 6]],
   ["new", "one report and one clean check after it", [1], [1, 2]],

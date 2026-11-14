@@ -21,6 +21,10 @@ import { StatusBadge } from "./StatusBadge";
 
 const batchSize = 5;
 
+function normalized(text: string): string {
+  return text.toLowerCase().replace(/\s+/g, " ").trim();
+}
+
 export function MistakePatterns({
   patterns,
   conversations,
@@ -87,6 +91,7 @@ function MistakePattern({
   explanationLanguage: Settings["explanationLanguage"] | undefined;
 }) {
   const { title, rule, status, inPeriod, overall, examples } = mistake;
+  const counts = howOften(inPeriod, overall, period);
 
   return (
     <li>
@@ -94,7 +99,7 @@ function MistakePattern({
         <span lang={explanationLanguage}>{title}</span> <StatusBadge status={status} />
       </h3>
       <p className="mt-1 text-sm text-muted">
-        {rule} · {howOften(inPeriod, overall, period)}
+        {normalized(rule) === normalized(title) ? counts : `${rule} · ${counts}`}
       </p>
       <ul className="mt-3 space-y-3">
         {examples.map(({ sessionId, startedAt, quote, correction }, index) => (

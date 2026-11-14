@@ -98,12 +98,8 @@ function requestTurns({ sessionId, request, atMs }: AcceptedReply): NewTurn[] {
   return [...learnerTurns, { sessionId, speaker: "system", text: wrapUpInstruction, atMs }];
 }
 
-function insertPartnerTurn(db: Database, { sessionId, atMs }: AcceptedReply, text: string): number {
-  return db
-    .insert(schema.turns)
-    .values({ sessionId, speaker: "partner", text, atMs })
-    .returning({ id: schema.turns.id })
-    .get().id;
+function insertPartnerTurn(db: Database, { sessionId, atMs }: AcceptedReply, text: string): void {
+  db.insert(schema.turns).values({ sessionId, speaker: "partner", text, atMs }).run();
 }
 
 function sendEvent(stream: SSEStreamingApi, event: ReplyEvent): Promise<void> {
@@ -169,8 +165,8 @@ async function streamReply(stream: SSEStreamingApi, db: Database, run: ReplyRun)
     const deltas = conversation.reply({ system: await run.system, messages, signal });
     const text = await relayReply(stream, deltas);
     if (!signal.aborted) {
-      const turnId = insertPartnerTurn(db, run, text);
-      await sendEvent(stream, { type: "done", turnId, text });
+      insertPartnerTurn(db, run, text);
+      await sendEvent(stream, { type: "done" });
     }
   } catch (error) {
     if (!signal.aborted) {

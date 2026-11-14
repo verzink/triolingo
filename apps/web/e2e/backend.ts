@@ -81,10 +81,10 @@ const voiceCatalog: Record<LanguageCode, Voice[]> = {
 const quietFrame = Buffer.alloc(1920);
 const framesPerFlush = 25;
 
-function replyStream(text: string, turnId: number): string {
+function replyStream(text: string): string {
   const events = [
     ...text.split(/(?<= )/).map((delta) => ({ type: "delta", text: delta })),
-    { type: "done", turnId, text },
+    { type: "done" },
   ];
   return events.map((event) => `data: ${JSON.stringify(event)}\n\n`).join("");
 }
@@ -211,7 +211,7 @@ export async function mockBackend(
       ? route.abort()
       : route.fulfill({
           contentType: "text/event-stream",
-          body: replyStream(reply, replyRequests.length),
+          body: replyStream(reply),
         });
   });
   await page.route("**/api/sessions/*/end", async (route) => {

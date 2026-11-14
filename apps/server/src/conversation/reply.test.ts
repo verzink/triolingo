@@ -231,7 +231,7 @@ test("a reply streams each delta and then the stored partner turn", async () => 
     { type: "delta", text: "That sounds " },
     { type: "delta", text: "lovely! " },
     { type: "delta", text: "Where did you go?" },
-    { type: "done", turnId: 2, text: "That sounds lovely! Where did you go?" },
+    { type: "done" },
   ]);
   expect(server.timeout).toHaveBeenCalledWith(expect.any(Request), 0);
 });
@@ -247,11 +247,7 @@ test("the learner turns, a wrap-up note and the partner turn are stored in order
     wrapUp: true,
   });
 
-  expect((await replyEvents(response)).at(-1)).toEqual({
-    type: "done",
-    turnId: 4,
-    text: "Okay, talk soon!",
-  });
+  expect((await replyEvents(response)).at(-1)).toEqual({ type: "done" });
   const serverTurn = { atMs: leaving.atMs, startMs: null, endMs: null, trigger: null };
   expect(transcript(db, sessionId)).toEqual([
     { id: 1, speaker: "learner", ...hiking, interrupted: false },
@@ -321,7 +317,7 @@ test("the partner opens the conversation from the opening instruction", async ()
   const events = await replyEvents(await postReply(app, sessionId, { learnerTurns: [] }));
 
   expect(requests[0]?.messages).toEqual([{ role: "user", content: openingInstruction(settings) }]);
-  expect(events.at(-1)).toEqual({ type: "done", turnId: 1, text: "Hi! How was your day?" });
+  expect(events.at(-1)).toEqual({ type: "done" });
   expect(transcript(db, sessionId)).toEqual([
     {
       id: 1,
@@ -424,7 +420,8 @@ test("a failed voice catalog leaves the gender out and the partner still replies
   );
 
   expect(requests[0]?.system).toBe(systemPrompt(learnerFirst));
-  expect(events.at(-1)).toEqual({ type: "done", turnId: 2, text: "Where did you go?" });
+  expect(events.at(-1)).toEqual({ type: "done" });
+  expect(speakers(db, sessionId)).toEqual(["learner", "partner"]);
   expect(consoleError).toHaveBeenCalledWith(failure);
 });
 
@@ -601,10 +598,7 @@ test("an empty request after an error asks again for a reply to the stored turns
   const retried = await replyEvents(await postReply(app, sessionId, { learnerTurns: [] }));
 
   expect(failed).toEqual([{ type: "error", message: "The partner could not reply" }]);
-  expect(retried).toEqual([
-    { type: "delta", text: "Where did you go?" },
-    { type: "done", turnId: 2, text: "Where did you go?" },
-  ]);
+  expect(retried).toEqual([{ type: "delta", text: "Where did you go?" }, { type: "done" }]);
   expect(requests[1]?.messages).toEqual([{ role: "user", content: hiking.text }]);
   expect(speakers(db, sessionId)).toEqual(["learner", "partner"]);
   expect(consoleError).toHaveBeenCalledTimes(1);
@@ -635,10 +629,7 @@ test("a new request aborts the reply in flight and only the new partner turn is 
   const secondEvents = replyEvents(await postReply(app, sessionId, { learnerTurns: [leaving] }));
 
   expect(await firstEvents).toEqual([{ type: "delta", text: "Oh, where" }]);
-  expect(await secondEvents).toEqual([
-    { type: "delta", text: "Sorry, go on!" },
-    { type: "done", turnId: 3, text: "Sorry, go on!" },
-  ]);
+  expect(await secondEvents).toEqual([{ type: "delta", text: "Sorry, go on!" }, { type: "done" }]);
   expect(requests[0]?.signal.aborted).toBe(true);
   expect(requests[1]?.messages).toEqual([
     { role: "user", content: hiking.text },
@@ -687,7 +678,7 @@ test("a replaced reply that ends late leaves the newer one cancellable", async (
   expect(await secondEvents).toEqual([{ type: "delta", text: "Oh, where" }]);
   expect(await thirdEvents).toEqual([
     { type: "delta", text: "Sure, take your time." },
-    { type: "done", turnId: 4, text: "Sure, take your time." },
+    { type: "done" },
   ]);
   expect(speakers(db, sessionId)).toEqual(["learner", "learner", "learner", "partner"]);
 });
@@ -793,11 +784,7 @@ test("an interrupt after a finished reply cuts its partner turn to the heard par
 
   await postInterrupt(app, sessionId, { spokenText: "That sounds lovely!" });
 
-  expect(events.at(-1)).toEqual({
-    type: "done",
-    turnId: 2,
-    text: "That sounds lovely! Where did you go?",
-  });
+  expect(events.at(-1)).toEqual({ type: "done" });
   expect(transcript(db, sessionId)).toEqual([
     { id: 1, speaker: "learner", ...hiking, interrupted: false },
     partnerTurn({ id: 2, text: "That sounds lovely!", atMs: hiking.atMs, interrupted: true }),

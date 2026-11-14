@@ -123,6 +123,50 @@ export async function mockHealth(page: Page, pronunciationModel: boolean) {
   );
 }
 
+export async function mockVoice(page: Page) {
+  const spoken: string[] = [];
+  let flux: WebSocketRoute | null = null;
+
+  await page.routeWebSocket(
+    (url) => url.pathname === "/api/deepgram/listen",
+    (socket) => {
+      flux = socket;
+      socket.send(JSON.stringify({ type: "Connected" }));
+    },
+  );
+  await page.routeWebSocket(
+    (url) => url.pathname === "/api/deepgram/speak",
+    (aura) => {
+      aura.onMessage((message) => {
+        const command = auraCommandSchema.parse(JSON.parse(message.toString()));
+        if (command.type === "Speak") {
+          spoken.push(command.text);
+        } else if (command.type === "Flush") {
+          for (let frame = 0; frame < framesPerFlush; frame += 1) {
+            aura.send(quietFrame);
+          }
+          aura.send(JSON.stringify({ type: "Flushed" }));
+        } else {
+          aura.send(JSON.stringify({ type: "Cleared" }));
+        }
+      });
+      aura.send(JSON.stringify({ type: "Metadata" }));
+    },
+  );
+
+  return {
+    spoken,
+    learnerSays: (text: string) => {
+      if (flux === null) {
+        throw new Error("The page hasn't connected to speech recognition yet");
+      }
+      for (const message of turnMessages(text)) {
+        flux.send(message);
+      }
+    },
+  };
+}
+
 export async function mockBackend(
   page: Page,
   {
@@ -140,12 +184,10 @@ export async function mockBackend(
 ) {
   const uploads: Upload[] = [];
   const replyRequests: ReplyRequest[] = [];
-  const spoken: string[] = [];
   const retries: string[] = [];
   const snippets: SnippetRequest[] = [];
   const statuses = analysis === null ? null : [...analysis];
   const clip = encodeWav([new Int16Array(recordingSampleRate * clipSeconds)], recordingSampleRate);
-  let flux: WebSocketRoute | null = null;
 
   await page.route("**/api/**", (route) => route.abort());
   if (settings !== undefined) {
@@ -205,48 +247,9 @@ export async function mockBackend(
       });
     },
   );
-  await page.routeWebSocket(
-    (url) => url.pathname === "/api/deepgram/listen",
-    (socket) => {
-      flux = socket;
-      socket.send(JSON.stringify({ type: "Connected" }));
-    },
-  );
-  await page.routeWebSocket(
-    (url) => url.pathname === "/api/deepgram/speak",
-    (aura) => {
-      aura.onMessage((message) => {
-        const command = auraCommandSchema.parse(JSON.parse(message.toString()));
-        if (command.type === "Speak") {
-          spoken.push(command.text);
-        } else if (command.type === "Flush") {
-          for (let frame = 0; frame < framesPerFlush; frame += 1) {
-            aura.send(quietFrame);
-          }
-          aura.send(JSON.stringify({ type: "Flushed" }));
-        } else {
-          aura.send(JSON.stringify({ type: "Cleared" }));
-        }
-      });
-      aura.send(JSON.stringify({ type: "Metadata" }));
-    },
-  );
+  const speech = await mockVoice(page);
 
-  return {
-    uploads,
-    replyRequests,
-    spoken,
-    retries,
-    snippets,
-    learnerSays: (text: string) => {
-      if (flux === null) {
-        throw new Error("The page hasn't connected to speech recognition yet");
-      }
-      for (const message of turnMessages(text)) {
-        flux.send(message);
-      }
-    },
-  };
+  return { uploads, replyRequests, retries, snippets, ...speech };
 }
 
 export async function mockSettings(

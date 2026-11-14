@@ -46,8 +46,14 @@ test("shows the saved settings", async ({ page }) => {
     firstSpeaker: "learner",
   });
   await page.goto("/settings");
+  const name = page.getByRole("textbox", { name: "Your name" });
 
-  await expect(page.getByRole("textbox", { name: "Your name" })).toHaveValue("Lena");
+  await expect(name).toHaveValue("Lena");
+  await expect(name).toHaveAttribute("autocomplete", "given-name");
+  await expect(page.getByRole("textbox", { name: "Your partner's name" })).toHaveAttribute(
+    "autocomplete",
+    "off",
+  );
   await expect(page.getByRole("combobox", { name: "Your level" })).toHaveValue("B2");
   await expect(page.getByRole("combobox", { name: "Language", exact: true })).toHaveValue("fr");
   await expect(page.getByRole("radio", { name: "20 minutes" })).toBeChecked();

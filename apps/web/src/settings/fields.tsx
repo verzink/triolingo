@@ -1,5 +1,5 @@
 import { Switch } from "@base-ui/react/switch";
-import { type ReactNode, useId, useState } from "react";
+import { type HTMLInputAutoCompleteAttribute, type ReactNode, useId, useState } from "react";
 
 const box = "mt-2 w-full max-w-md rounded-md border border-muted bg-surface px-3 py-2";
 const tick = "mt-1 size-4 accent-accent";
@@ -10,6 +10,7 @@ export function TextField({
   value,
   maxLength,
   multiline,
+  autoComplete,
   emptyMessage,
   onSave,
 }: {
@@ -18,6 +19,7 @@ export function TextField({
   value: string;
   maxLength: number;
   multiline?: boolean;
+  autoComplete?: HTMLInputAutoCompleteAttribute;
   emptyMessage?: string;
   onSave: (value: string) => void;
 }) {
@@ -64,6 +66,7 @@ export function TextField({
           type="text"
           defaultValue={value}
           maxLength={maxLength}
+          autoComplete={autoComplete}
           required={required}
           aria-invalid={missing || undefined}
           aria-describedby={describedBy}

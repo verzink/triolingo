@@ -30,6 +30,14 @@ test("alignment handles repeated phones and long sequences", () => {
   expect(ctcAlign(emissions(frames), tokens, blank)).toHaveLength(160);
 });
 
+test("a repeated phone needs a blank frame between its two copies", () => {
+  expect(ctcAlign(emissions([1, 1]), [1, 1], blank)).toBeNull();
+  expect(ctcAlign(emissions([1, 0, 1]), [1, 1], blank)).toEqual([
+    { start: 0, end: 1 },
+    { start: 1, end: 3 },
+  ]);
+});
+
 test("alignment needs at least one frame per phone", () => {
   expect(ctcAlign(emissions([1]), [1, 2, 3], blank)).toBeNull();
 });
@@ -47,11 +55,13 @@ test("a substituted phone has a negative margin and names the rival", () => {
   expect(scores[1]?.rivalId).toBe(4);
 });
 
-test("alignment refuses a frame with an invalid score", () => {
-  const logProbs = emissions([0, 1, 0, 2, 0]);
-  logProbs.values.fill(Number.NaN, 2 * logProbs.classes, 3 * logProbs.classes);
+test("alignment refuses a single score that isn't a finite number", () => {
+  for (const invalid of [Number.NaN, Number.NEGATIVE_INFINITY]) {
+    const logProbs = emissions([0, 1, 0, 2, 0]);
+    logProbs.values[2 * logProbs.classes] = invalid;
 
-  expect(ctcAlign(logProbs, [1, 2], blank)).toBeNull();
+    expect(ctcAlign(logProbs, [1, 2], blank)).toBeNull();
+  }
 });
 
 test("a frame that fits a phone and the following blank equally well goes to the blank", () => {
@@ -65,6 +75,14 @@ test("a tie between the last phone and the closing blank ends the alignment on t
   expect(ctcAlign(emissions([1, 3, 0, 3]), [1, 2], blank)).toEqual([
     { start: 0, end: 1 },
     { start: 1, end: 4 },
+  ]);
+});
+
+test("a tie between passing a blank and skipping it goes through the blank", () => {
+  expect(ctcAlign(emissions([1, 0, 0, 3]), [1, 2, 3], blank)).toEqual([
+    { start: 0, end: 1 },
+    { start: 1, end: 2 },
+    { start: 2, end: 4 },
   ]);
 });
 

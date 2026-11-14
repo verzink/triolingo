@@ -20,6 +20,27 @@ test("the American flap is an accepted variant", () => {
   expect(judgeCase("better", { symbol: "t", stress: 0 }, -6, 0.9, "ɾ")).toBe("ok");
 });
 
+test("a clear t where American English taps or swallows it is fine", () => {
+  expect(judgeCase("city", { symbol: "ɾ", stress: 0 }, -6, 0.9, "t")).toBe("ok");
+  expect(judgeCase("water", { symbol: "ɾ", stress: 0 }, -6, 0.9, "d")).toBe("ok");
+  expect(judgeCase("button", { symbol: "ʔ", stress: 0 }, -6, 0.9, "t")).toBe("ok");
+});
+
+test("the flap and the glottal stop stand in for each other, and a syllabic n is still an n", () => {
+  expect(judgeCase("button", { symbol: "ʔ", stress: 0 }, -6, 0.9, "ɾ")).toBe("ok");
+  expect(judgeCase("water", { symbol: "ɾ", stress: 0 }, -6, 0.9, "ʔ")).toBe("ok");
+  expect(judgeCase("garden", { symbol: "n", stress: 0 }, -6, 0.9, "n̩")).toBe("ok");
+  expect(judgeCase("button", { symbol: "n̩", stress: 0 }, -6, 0.9, "n")).toBe("ok");
+});
+
+test("the vowel of thought can sound like the vowel of long or the a of father, not the u of cup", () => {
+  expect(judgeCase("walking", { symbol: "ɔː", stress: 1 }, -2.79, 0.675, "ɑː")).toBe("ok");
+  expect(judgeCase("caught", { symbol: "ɔː", stress: 1 }, -6, 0.9, "ɑ")).toBe("ok");
+  expect(judgeCase("talk", { symbol: "ɔː", stress: 1 }, -6, 0.9, "ɔ")).toBe("ok");
+  expect(judgeCase("long", { symbol: "ɔ", stress: 1 }, -6, 0.9, "ɔː")).toBe("ok");
+  expect(judgeCase("caught", { symbol: "ɔː", stress: 1 }, -6, 0.9, "ʌ")).toBe("sound");
+});
+
 test("unstressed and function-word vowels are not judged as sounds", () => {
   expect(judgeCase("movies", { symbol: "ɪ", stress: 0 }, -2.7, 0.9, "i")).toBe("ok");
   expect(judgeCase("to", { symbol: "uː", stress: 1 }, -9, 0.9, "ə")).toBeNull();

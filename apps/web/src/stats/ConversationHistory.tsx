@@ -62,7 +62,7 @@ function HistoryItem({ conversation }: { conversation: Conversation }) {
       >
         {conversationTime(startedAt)}
       </Link>
-      <p className="text-muted">{conversationTopic(topic)}</p>
+      <p>{conversationTopic(topic)}</p>
       {details.length > 0 && <p className="text-sm text-muted">{details.join(" · ")}</p>}
     </li>
   );

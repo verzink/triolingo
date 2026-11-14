@@ -42,7 +42,7 @@ export function AppSection({
         />
         <SwitchField
           label="Reduce motion"
-          help="Keeps your partner still and turns off the fade between pages. Your system's reduced motion setting always counts too."
+          help="Keeps your partner still, except for a small mouth movement when it speaks, and turns off the other animations. Your system's reduced motion setting always counts too."
           checked={settings.reduceMotion}
           onChange={(reduceMotion) => save({ reduceMotion })}
         />

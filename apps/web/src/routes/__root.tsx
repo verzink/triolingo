@@ -1,10 +1,11 @@
 import { useQuery } from "@tanstack/react-query";
-import { createRootRoute, Link, Outlet, useBlocker } from "@tanstack/react-router";
+import { createRootRoute, Link, Outlet, useBlocker, useRouter } from "@tanstack/react-router";
 import type { Settings } from "@triolingo/shared/settings";
+import { useEffect } from "react";
 import { settingsQuery } from "../api/queries";
 import { Conversation } from "../conversation/context";
 import { conversationStatus } from "../conversation/machine";
-import { useDocumentSettings } from "../document-settings";
+import { startingTheme, useDocumentSettings } from "../document-settings";
 import { useBackgroundChecks } from "../pronunciation/background-checks";
 
 export const Route = createRootRoute({
@@ -31,15 +32,31 @@ function RootLayout() {
   });
   useBlocker({ shouldBlockFn: keepPage, disabled: !busy });
   useBackgroundChecks(busy);
+  useFocusPageHeading();
 
   return (
     <div className="mx-auto flex max-w-3xl flex-col gap-12 px-6 py-8">
-      <ThemeColor theme={settings?.theme} />
+      <ThemeColor theme={settings?.theme ?? startingTheme} />
       <Header busy={busy} />
       <main>
         <Outlet />
       </main>
     </div>
+  );
+}
+
+function useFocusPageHeading() {
+  const router = useRouter();
+
+  useEffect(
+    () =>
+      router.subscribe("onRendered", ({ fromLocation, pathChanged }) => {
+        const heading = document.querySelector("main h1");
+        if (fromLocation !== undefined && pathChanged && heading instanceof HTMLElement) {
+          heading.focus({ preventScroll: true });
+        }
+      }),
+    [router],
   );
 }
 
@@ -87,7 +104,9 @@ function NotFoundPage() {
   return (
     <>
       <title>Page not found · triolingo</title>
-      <h1 className="text-2xl font-semibold tracking-tight">Page not found</h1>
+      <h1 tabIndex={-1} className="text-2xl font-semibold tracking-tight">
+        Page not found
+      </h1>
       <p className="mt-4">
         <Link
           to="/"

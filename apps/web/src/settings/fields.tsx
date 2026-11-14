@@ -1,5 +1,5 @@
 import { Switch } from "@base-ui/react/switch";
-import { type ReactNode, useId, useState } from "react";
+import { type HTMLInputAutoCompleteAttribute, type ReactNode, useId, useState } from "react";
 
 const box = "mt-2 w-full max-w-md rounded-md border border-muted bg-surface px-3 py-2";
 const tick = "mt-1 size-4 accent-accent";
@@ -10,6 +10,7 @@ export function TextField({
   value,
   maxLength,
   multiline,
+  autoComplete,
   emptyMessage,
   onSave,
 }: {
@@ -18,6 +19,7 @@ export function TextField({
   value: string;
   maxLength: number;
   multiline?: boolean;
+  autoComplete?: HTMLInputAutoCompleteAttribute;
   emptyMessage?: string;
   onSave: (value: string) => void;
 }) {
@@ -64,6 +66,7 @@ export function TextField({
           type="text"
           defaultValue={value}
           maxLength={maxLength}
+          autoComplete={autoComplete}
           required={required}
           aria-invalid={missing || undefined}
           aria-describedby={describedBy}
@@ -219,7 +222,7 @@ export function SwitchField({
   onChange,
 }: {
   label: string;
-  help: string;
+  help: ReactNode;
   checked: boolean;
   onChange: (checked: boolean) => void;
 }) {
@@ -235,9 +238,9 @@ export function SwitchField({
         checked={checked}
         onCheckedChange={(next) => onChange(next)}
         aria-describedby={helpId}
-        className="flex h-6 w-11 shrink-0 items-center rounded-full border border-muted bg-surface p-0.5 transition-colors data-checked:justify-end data-checked:border-accent data-checked:bg-accent"
+        className="flex h-6 w-11 shrink-0 items-center rounded-full border border-muted bg-surface p-0.5 transition-colors data-checked:justify-end data-checked:border-accent data-checked:bg-accent forced-colors:border-[ButtonText] forced-colors:bg-[Canvas] forced-colors:forced-color-adjust-none forced-colors:data-checked:border-[Highlight] forced-colors:data-checked:bg-[Highlight]"
       >
-        <Switch.Thumb className="size-4.5 rounded-full bg-muted transition-colors data-checked:bg-surface" />
+        <Switch.Thumb className="size-4.5 rounded-full bg-muted transition-colors data-checked:bg-surface forced-colors:bg-[ButtonText] forced-colors:data-checked:bg-[HighlightText]" />
       </Switch.Root>
       <div>
         <label htmlFor={id} className="font-medium">
@@ -269,7 +272,7 @@ function Fieldset({
   );
 }
 
-function Help({ id, text }: { id: string; text: string | undefined }) {
+function Help({ id, text }: { id: string; text: ReactNode }) {
   if (text === undefined) {
     return null;
   }

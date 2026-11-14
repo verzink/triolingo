@@ -16,7 +16,9 @@ function ReportPage() {
   return (
     <>
       <title>Feedback · triolingo</title>
-      <h1 className="text-2xl font-semibold tracking-tight">Feedback</h1>
+      <h1 tabIndex={-1} className="text-2xl font-semibold tracking-tight">
+        Feedback
+      </h1>
       <div ref={region} tabIndex={-1} aria-live="polite" className="mt-4">
         {feedback.state === "ready" ? (
           <p className="sr-only">Your feedback is ready.</p>

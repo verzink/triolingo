@@ -19,7 +19,9 @@ function SettingsPage() {
   return (
     <>
       <title>Settings · triolingo</title>
-      <h1 className="text-2xl font-semibold tracking-tight">Settings</h1>
+      <h1 tabIndex={-1} className="text-2xl font-semibold tracking-tight">
+        Settings
+      </h1>
       <p className="mt-2 text-muted">Changes are saved as you make them.</p>
       {settings !== undefined ? (
         <>

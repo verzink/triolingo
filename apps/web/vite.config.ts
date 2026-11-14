@@ -10,7 +10,7 @@ const repoRoot = fileURLToPath(new URL("../..", import.meta.url));
 
 export default defineConfig(({ mode }) => ({
   plugins: [
-    tanstackRouter({ autoCodeSplitting: true }),
+    tanstackRouter({ autoCodeSplitting: mode !== "test" }),
     react(),
     babel({ presets: [reactCompilerPreset()] }),
     tailwindcss(),

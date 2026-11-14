@@ -42,6 +42,19 @@ test("keeps the main nav and the document title in sync with the current page", 
   expect(document.title).toBe("Settings · triolingo");
 });
 
+test("moves the focus to the new page's heading after a link, but not on the first load", async () => {
+  const user = userEvent.setup();
+  renderAppAt("/stats");
+
+  await screen.findByRole("heading", { level: 1, name: "Stats" });
+  expect(document.activeElement).toBe(document.body);
+
+  await user.click(screen.getByRole("link", { name: "Settings" }));
+
+  const heading = await screen.findByRole("heading", { level: 1, name: "Settings" });
+  await vi.waitFor(() => expect(document.activeElement).toBe(heading));
+});
+
 test("shows the not-found page with its own title and leads back to Home", async () => {
   const user = userEvent.setup();
   renderAppAt("/missing");

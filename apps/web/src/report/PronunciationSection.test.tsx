@@ -153,7 +153,9 @@ test("says nothing stood out when every checked sound came out right", () => {
 test("says how to install the pronunciation model while a check waits for it", async () => {
   await renderWaitingCheck(health(false));
 
-  expect(screen.queryByText(setupLine)).not.toBeNull();
+  const command = screen.getByRole("code");
+  expect(command.textContent).toBe("bun run setup:model");
+  expect(command.closest("p")?.textContent).toBe(setupLine);
 });
 
 test("says a waiting check runs in the background once the model is installed", async () => {

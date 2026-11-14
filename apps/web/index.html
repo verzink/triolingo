@@ -9,6 +9,18 @@
     />
     <link rel="icon" href="/icon.svg" type="image/svg+xml" />
     <link rel="manifest" href="/manifest.webmanifest" />
+    <script>
+      {
+        const html = document.documentElement;
+        const theme = localStorage.getItem("triolingo-theme");
+        if (theme === "light" || theme === "dark") {
+          html.setAttribute("data-theme", theme);
+        }
+        if (localStorage.getItem("triolingo-motion") === "reduce") {
+          html.setAttribute("data-motion", "reduce");
+        }
+      }
+    </script>
   </head>
   <body>
     <div id="root"></div>

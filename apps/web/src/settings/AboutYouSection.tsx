@@ -42,6 +42,7 @@ export function AboutYouSection({
           help="Your partner calls you by it."
           value={settings.name}
           maxLength={textLimits.name}
+          autoComplete="given-name"
           onSave={(name) => save({ name })}
         />
         <TextField

@@ -84,6 +84,7 @@ export function PartnerSection({
           label="Your partner's name"
           value={settings.partnerName}
           maxLength={textLimits.partnerName}
+          autoComplete="off"
           emptyMessage="Your partner needs a name."
           onSave={(partnerName) => save({ partnerName })}
         />

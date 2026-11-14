@@ -5,7 +5,7 @@ import { Conversation } from "../conversation/context";
 import { conversationStatus } from "../conversation/machine";
 
 const round = "size-20 rounded-full text-sm font-medium";
-const filled = `${round} bg-accent text-canvas`;
+const filled = `${round} border border-transparent bg-accent text-canvas`;
 const quiet = `${round} border border-line bg-surface text-ink aria-disabled:text-muted`;
 
 function singleClick(press: () => void) {

@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { explanationLanguages, type Settings, settingsSchema } from "@triolingo/shared/settings";
 import { healthQuery } from "../api/queries";
+import { Command } from "../ui/Command";
 import { Section } from "../ui/Section";
 import { ChoiceField, SelectField, SwitchField } from "./fields";
 
@@ -16,7 +17,13 @@ const strictnessHints: Record<Settings["strictness"], string> = {
 
 const pronunciationHelp =
   "After each English conversation, this computer listens to it again and points out sounds that came out differently. It needs a browser with WebGPU, such as Chrome.";
-const missingModelHelp = `${pronunciationHelp} The pronunciation model isn't installed yet: run bun run setup:model in the triolingo folder (a one-time 632 MB download), then reload this page.`;
+const missingModelHelp = (
+  <>
+    {pronunciationHelp} The pronunciation model isn't installed yet: run{" "}
+    <Command>bun run setup:model</Command> in the triolingo folder (a one-time 632 MB download),
+    then reload this page.
+  </>
+);
 
 const languageOptions = settingsSchema.shape.explanationLanguage
   .unwrap()

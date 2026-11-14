@@ -97,7 +97,7 @@ function Change({
 }) {
   const trend = trendOf(metric, value, baseline);
   if (trend === null || baseline === null) {
-    return <Dash label="nothing to compare" />;
+    return <span className="sr-only">nothing to compare</span>;
   }
   const Icon = trend === "same" ? Minus : value > baseline ? ArrowUp : ArrowDown;
 

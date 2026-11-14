@@ -73,6 +73,22 @@ test("describes a field with its help text", () => {
   ).not.toBeNull();
 });
 
+test("tells the browser what it may fill the field with", () => {
+  render(
+    <TextField
+      label="Your name"
+      value=""
+      maxLength={60}
+      autoComplete="given-name"
+      onSave={vi.fn()}
+    />,
+  );
+
+  expect(screen.getByRole("textbox", { name: "Your name" }).getAttribute("autocomplete")).toBe(
+    "given-name",
+  );
+});
+
 test("saves nothing and says why while a required field is left blank", async () => {
   const onSave = vi.fn();
   render(

@@ -186,6 +186,18 @@ test("keeps the filters in the URL without adding to the history", async ({ page
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Home");
 });
 
+test("keeps the focus on a period chosen with the arrow keys", async ({ page }) => {
+  await mockStats(page, { stats: { en: sampleStats } });
+  await openStats(page);
+  const ninetyDays = page.getByRole("radio", { name: "90 days" });
+  await page.getByRole("radio", { name: "30 days" }).focus();
+
+  await page.keyboard.press("ArrowRight");
+
+  await expect(ninetyDays).toBeChecked();
+  await expect(ninetyDays).toBeFocused();
+});
+
 test("keeps the last language's stats on screen while the next language's stats load", async ({
   page,
 }) => {
@@ -479,6 +491,7 @@ test("walks the chart with the arrow keys and opens a conversation with Enter", 
   await page.keyboard.press("Enter");
 
   await expect(page).toHaveURL("/stats/sessions/00000000-0000-4000-8000-000000000012");
+  await expect(page.getByRole("heading", { level: 1, name: "Feedback" })).toBeFocused();
 });
 
 test("shows a conversation's numbers on hover and on focus", async ({ page }) => {

@@ -19,7 +19,9 @@ function StatsPage() {
   return (
     <>
       <title>Stats · triolingo</title>
-      <h1 className="text-2xl font-semibold tracking-tight">Stats</h1>
+      <h1 tabIndex={-1} className="text-2xl font-semibold tracking-tight">
+        Stats
+      </h1>
       {language === undefined ? (
         <LoadStatus failed={isError} />
       ) : (

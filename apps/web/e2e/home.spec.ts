@@ -164,6 +164,17 @@ test("treats a double click on the main button as a single press", async ({ page
   expect(backend.uploads).toHaveLength(1);
 });
 
+test("draws an edge around the Start button in forced colours", async ({ page }) => {
+  await page.emulateMedia({ forcedColors: "active" });
+  await mockBackend(page);
+  await page.goto("/");
+  const start = page.getByRole("button", { name: "Start" });
+
+  await expect(start).toHaveCSS("border-style", "solid");
+  await expect(start).toHaveCSS("border-width", "1px");
+  await expect(start).not.toHaveCSS("border-color", "rgba(0, 0, 0, 0)");
+});
+
 test("answers the learner out loud and shows both sides as subtitles", async ({ page }) => {
   const backend = await mockBackend(page, { replies: ["Nice to meet you. What do you design?"] });
   await startTalking(page);

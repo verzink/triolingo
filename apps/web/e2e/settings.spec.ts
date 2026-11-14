@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, type Locator, test } from "@playwright/test";
 import { defaultSettings } from "@triolingo/shared/settings";
 import { mockHealth, mockSettings } from "./backend";
 
@@ -19,6 +19,24 @@ const hideMicrophonesUntilOneOpens = `{
   };
 }`;
 
+function backgroundOf(element: Locator) {
+  return element.evaluate((node) => getComputedStyle(node).backgroundColor);
+}
+
+function hiddenUnderTheNotice(control: Locator) {
+  return control.evaluate((element) => {
+    const notice = document.querySelector("[role=alert]")?.getBoundingClientRect();
+    const box = element.getBoundingClientRect();
+    return (
+      notice !== undefined &&
+      box.top >= notice.top &&
+      box.bottom <= notice.bottom &&
+      box.left >= notice.left &&
+      box.right <= notice.right
+    );
+  });
+}
+
 test("shows the saved settings", async ({ page }) => {
   await mockSettings(page, {
     name: "Lena",
@@ -28,8 +46,14 @@ test("shows the saved settings", async ({ page }) => {
     firstSpeaker: "learner",
   });
   await page.goto("/settings");
+  const name = page.getByRole("textbox", { name: "Your name" });
 
-  await expect(page.getByRole("textbox", { name: "Your name" })).toHaveValue("Lena");
+  await expect(name).toHaveValue("Lena");
+  await expect(name).toHaveAttribute("autocomplete", "given-name");
+  await expect(page.getByRole("textbox", { name: "Your partner's name" })).toHaveAttribute(
+    "autocomplete",
+    "off",
+  );
   await expect(page.getByRole("combobox", { name: "Your level" })).toHaveValue("B2");
   await expect(page.getByRole("combobox", { name: "Language", exact: true })).toHaveValue("fr");
   await expect(page.getByRole("radio", { name: "20 minutes" })).toBeChecked();
@@ -99,6 +123,34 @@ test("says when a change couldn't be saved and shows the saved value again", asy
 
   await expect(alert).toBeHidden();
   await expect(page.getByRole("radio", { name: "15 minutes" })).toBeChecked();
+});
+
+test("never lets the failed-save notice hide a control the keyboard reaches on a small screen", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  const backend = await mockSettings(page);
+  await page.goto("/settings");
+  const focused = page.locator("main :focus");
+  backend.failNextSave();
+  await page.getByRole("radio", { name: "20 minutes" }).click();
+  await expect(page.getByRole("alert")).toBeVisible();
+  await page.getByRole("heading", { level: 1 }).click();
+
+  const reached: string[] = [];
+  const hidden: string[] = [];
+  await page.keyboard.press("Tab");
+  while ((await focused.count()) > 0) {
+    const name = await focused.ariaSnapshot();
+    reached.push(name);
+    if (await hiddenUnderTheNotice(focused)) {
+      hidden.push(name);
+    }
+    await page.keyboard.press("Tab");
+  }
+
+  expect(reached.at(-1)).toBe('- button "Delete all practice data"');
+  expect(hidden).toEqual([]);
 });
 
 test("saves the partner's personality and memory and keeps them after a reload", async ({
@@ -213,6 +265,7 @@ test("says how to install the pronunciation model until it's installed", async (
   const pronunciationCheck = page.getByRole("switch", { name: "Check my pronunciation" });
 
   await expect(pronunciationCheck).toHaveAccessibleDescription(installCommand);
+  await expect(page.getByRole("code")).toHaveText("bun run setup:model");
   await mockHealth(page, true);
   await page.getByRole("link", { name: "Home" }).click();
   await expect(pronunciationCheck).toBeHidden();
@@ -316,6 +369,29 @@ test("tests the microphone without saving and names the microphones once one ope
   await expect(meter).toBeHidden();
   await expect(page.getByRole("button", { name: "Test the microphone" })).toBeVisible();
   expect(backend.patches).toEqual([]);
+});
+
+test("shows which switches are on and the microphone level in forced colours", async ({ page }) => {
+  await page.emulateMedia({ forcedColors: "active" });
+  await mockSettings(page, { memory: true, reduceMotion: false });
+  await page.goto("/settings");
+  const on = page.getByRole("switch", { name: "Memory" });
+  const off = page.getByRole("switch", { name: "Reduce motion" });
+  const meter = page.getByRole("meter", { name: "Microphone level" });
+
+  await expect(on).toBeChecked();
+  await expect(off).not.toBeChecked();
+  await expect(on).not.toHaveCSS("background-color", await backgroundOf(off));
+  await expect(on.locator("span")).not.toHaveCSS(
+    "background-color",
+    await backgroundOf(off.locator("span")),
+  );
+  await page.getByRole("button", { name: "Test the microphone" }).click();
+
+  await expect(meter.locator(":scope > div > div")).not.toHaveCSS(
+    "background-color",
+    await backgroundOf(meter.locator(":scope > div")),
+  );
 });
 
 test("says when the saved microphone can't be used until another one is chosen", async ({

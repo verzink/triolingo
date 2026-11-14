@@ -19,6 +19,10 @@ const hideMicrophonesUntilOneOpens = `{
   };
 }`;
 
+function backgroundOf(element: Locator) {
+  return element.evaluate((node) => getComputedStyle(node).backgroundColor);
+}
+
 function underTheNotice(control: Locator) {
   return control.evaluate((element) => {
     const notice = document.querySelector("[role=alert]")?.getBoundingClientRect();
@@ -358,6 +362,29 @@ test("tests the microphone without saving and names the microphones once one ope
   await expect(meter).toBeHidden();
   await expect(page.getByRole("button", { name: "Test the microphone" })).toBeVisible();
   expect(backend.patches).toEqual([]);
+});
+
+test("shows which switches are on and the microphone level in forced colours", async ({ page }) => {
+  await page.emulateMedia({ forcedColors: "active" });
+  await mockSettings(page, { memory: true, reduceMotion: false });
+  await page.goto("/settings");
+  const on = page.getByRole("switch", { name: "Memory" });
+  const off = page.getByRole("switch", { name: "Reduce motion" });
+  const meter = page.getByRole("meter", { name: "Microphone level" });
+
+  await expect(on).toBeChecked();
+  await expect(off).not.toBeChecked();
+  await expect(on).not.toHaveCSS("background-color", await backgroundOf(off));
+  await expect(on.locator("span")).not.toHaveCSS(
+    "background-color",
+    await backgroundOf(off.locator("span")),
+  );
+  await page.getByRole("button", { name: "Test the microphone" }).click();
+
+  await expect(meter.locator(":scope > div > div")).not.toHaveCSS(
+    "background-color",
+    await backgroundOf(meter.locator(":scope > div")),
+  );
 });
 
 test("says when the saved microphone can't be used until another one is chosen", async ({

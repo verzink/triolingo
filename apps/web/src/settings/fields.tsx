@@ -235,9 +235,9 @@ export function SwitchField({
         checked={checked}
         onCheckedChange={(next) => onChange(next)}
         aria-describedby={helpId}
-        className="flex h-6 w-11 shrink-0 items-center rounded-full border border-muted bg-surface p-0.5 transition-colors data-checked:justify-end data-checked:border-accent data-checked:bg-accent"
+        className="flex h-6 w-11 shrink-0 items-center rounded-full border border-muted bg-surface p-0.5 transition-colors data-checked:justify-end data-checked:border-accent data-checked:bg-accent forced-colors:border-[ButtonText] forced-colors:bg-[Canvas] forced-colors:forced-color-adjust-none forced-colors:data-checked:border-[Highlight] forced-colors:data-checked:bg-[Highlight]"
       >
-        <Switch.Thumb className="size-4.5 rounded-full bg-muted transition-colors data-checked:bg-surface" />
+        <Switch.Thumb className="size-4.5 rounded-full bg-muted transition-colors data-checked:bg-surface forced-colors:bg-[ButtonText] forced-colors:data-checked:bg-[HighlightText]" />
       </Switch.Root>
       <div>
         <label htmlFor={id} className="font-medium">

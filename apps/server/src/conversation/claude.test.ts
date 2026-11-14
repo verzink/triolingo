@@ -63,6 +63,28 @@ test("a reply cut off at the token limit fails", () => {
   expect(replyTo(client)).rejects.toEqual(new Error("The reply was cut off at the token limit"));
 });
 
+async function readSlowly(client: Anthropic): Promise<string[]> {
+  const texts: string[] = [];
+  const conversation = createClaudeConversation(client);
+  for await (const text of conversation.reply({
+    system,
+    messages,
+    signal: new AbortController().signal,
+  })) {
+    texts.push(text);
+    await Bun.sleep(10);
+  }
+  return texts;
+}
+
+test("an error that arrives while the text is still being passed on fails the reply", () => {
+  const { client } = replayingClient(
+    `${recordedStream.slice(0, recordedStream.indexOf("event: content_block_stop"))}event: error\ndata: {"type":"error","error":{"type":"overloaded_error","message":"Overloaded"}}\n\n`,
+  );
+
+  expect(readSlowly(client)).rejects.toThrow("Overloaded");
+});
+
 test("a reply with an aborted signal fails without sending a request", () => {
   const { client, requests } = replayingClient(recordedStream);
 

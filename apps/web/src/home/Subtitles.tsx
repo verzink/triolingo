@@ -1,3 +1,4 @@
+import type { LanguageCode } from "@triolingo/shared/languages";
 import { Captions, CaptionsOff } from "lucide-react";
 import { Conversation } from "../conversation/context";
 
@@ -18,21 +19,31 @@ export function SubtitlesToggle({ on, onToggle }: { on: boolean; onToggle: () =>
 
 export function Subtitles() {
   const partnerName = Conversation.useSelector(({ context }) => context.session?.partnerName ?? "");
+  const language = Conversation.useSelector(({ context }) => context.session?.practiceLanguage);
   const partnerText = Conversation.useSelector(({ context }) => context.partnerText);
   const learnerText = Conversation.useSelector(({ context }) => context.learnerText);
 
   return (
     <div className="flex w-full max-w-xl flex-col gap-4">
-      {partnerText !== "" && <Line speaker={partnerName} text={partnerText} />}
-      {learnerText !== "" && <Line speaker="You" text={learnerText} />}
+      {partnerText !== "" && <Line speaker={partnerName} text={partnerText} language={language} />}
+      {learnerText !== "" && <Line speaker="You" text={learnerText} language={language} />}
     </div>
   );
 }
 
-function Line({ speaker, text }: { speaker: string; text: string }) {
+function Line({
+  speaker,
+  text,
+  language,
+}: {
+  speaker: string;
+  text: string;
+  language: LanguageCode | undefined;
+}) {
   return (
     <p>
-      <span className="block text-xs text-muted">{speaker}</span> {text}
+      <span className="block text-xs text-muted">{speaker}</span>{" "}
+      <span lang={language}>{text}</span>
     </p>
   );
 }

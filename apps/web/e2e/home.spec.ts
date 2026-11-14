@@ -262,6 +262,21 @@ test("starts with the subtitles hidden when the settings turn them off", async (
   await expect(subtitle(page, "Alex")).toContainText(opening);
 });
 
+test("marks the subtitles with the language of the conversation", async ({ page }) => {
+  const backend = await mockBackend(page, {
+    practiceLanguage: "es",
+    firstSpeaker: "partner",
+    replies: ["¡Hola! ¿De qué quieres hablar hoy?"],
+  });
+  await startTalking(page);
+  await expect(page.getByText("¿De qué quieres hablar hoy?")).toHaveAttribute("lang", "es");
+
+  backend.learnerSays("Quiero hablar de mi viaje.");
+
+  await expect(page.getByText("Quiero hablar de mi viaje.")).toHaveAttribute("lang", "es");
+  await expect(page.getByText("You", { exact: true })).not.toHaveAttribute("lang");
+});
+
 test("waits for the learner while Space is held and answers once it is released", async ({
   page,
 }) => {

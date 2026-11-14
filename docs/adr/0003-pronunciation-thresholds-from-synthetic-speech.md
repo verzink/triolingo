@@ -144,3 +144,14 @@ are right wherever espeak-ng expects one of the others. The same goes for the n 
 espeak-ng expects a syllabic n (n̩) in button, certain and written and a plain n in garden or
 lesson, but whether an n gets a syllable of its own depends on how quickly someone speaks, so
 either now counts for the other. Neither set has a phone like these, so no number moves.
+
+espeak-ng's US English also writes the vowel of thought, talk, walk, all and water as ɔː and the
+vowel of long, often and cough as ɔ. For Americans that's one vowel, and many say it like the a of
+father (the cot-caught merger). The old app accepted the father vowel only for ɔ, so Thalia's
+"walking", its ɔː heard as ɑː (p 0.68, margin -2.79), was one of the seven single native flags in
+the golden set. Now ɔ and ɔː count for each other, and ɔː may sound like the a of father (ɑː or
+ɑ) just as ɔ could, but not like the u of cup: caught and cut are different words. This moves
+exactly one verdict in either set, that "walking", in both runs (Python had it at -2.74): natives
+now come out 99.0% correct (603/609) instead of 98.9% (602/609), with six single flags. The
+imitations, the recall (43/52) and the reference set don't change: the reference set's ɔː words
+(walk, small, taught, almost) were already right, and its ɔ in "Boston" was already accepted.

@@ -16,7 +16,7 @@ test("every sound the check can judge in American English has a plain name", () 
   for (const symbol of judged) {
     expect(soundTitle(symbol, "t")).toMatch(/^[a-z ]+ sounds like t$/);
   }
-  expect(soundTitle("ɔː", "ɑː")).toBe("aw as in thought sounds like a as in father");
+  expect(soundTitle("ɔː", "oʊ")).toBe("aw as in thought sounds like o as in go");
 });
 
 test("a short vowel heard as its tense neighbour is called tight, with a tip to relax it", () => {

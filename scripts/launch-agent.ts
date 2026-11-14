@@ -76,7 +76,7 @@ if (import.meta.main) {
     await $`launchctl bootout ${service}`.nothrow().quiet();
     await $`launchctl bootstrap ${domain} ${plistFile}`;
     console.log(
-      `triolingo now runs at http://localhost:8787 and starts when you log in. Logs: ${logFile}`,
+      `triolingo starts at http://localhost:8787 now and whenever you log in. If the page doesn't open, see ${logFile}`,
     );
   } else if (command === "uninstall") {
     await $`launchctl bootout ${service}`.nothrow().quiet();

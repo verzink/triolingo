@@ -241,7 +241,7 @@ export function createReplies(deps: AppDeps) {
 
   return {
     preparePrompt(sessionId: string): void {
-      void sessionPrompt(sessionId, requireLiveSession(deps.db, sessionId));
+      void sessionPrompt(sessionId, requireLiveSession(deps.db, sessionId)).catch(() => undefined);
     },
     start(sessionId: string, request: ReplyRequest) {
       const reply = acceptReply(deps, sessionId, request);

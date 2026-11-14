@@ -728,6 +728,25 @@ test("the partner's prompt starts loading as soon as the conversation starts", a
   expect(requests[0]?.system).toBe(systemPrompt(settings, { voiceGender: "masculine" }));
 });
 
+test("a prompt that can't be built when the conversation starts only fails its first reply", async () => {
+  const consoleError = spyOn(console, "error").mockImplementation(() => undefined);
+  const db = openDatabase(":memory:");
+  writeSettings(db, learnerFirst);
+  db.$client.exec("DROP TABLE memories");
+  const { model, requests } = fakeModel(["Where did you go?"]);
+  const app = testApp({ db, conversation: model });
+
+  const started = await app.request("/api/sessions", { method: "POST", headers: localHeaders });
+  const { id } = sessionStartSchema.parse(await started.json());
+  await Bun.sleep(0);
+  const events = await replyEvents(await postReply(app, id, { learnerTurns: [hiking] }));
+
+  expect(started.status).toBe(201);
+  expect(events).toEqual([{ type: "error", message: "The partner could not reply" }]);
+  expect(requests).toEqual([]);
+  expect(consoleError).toHaveBeenCalledTimes(1);
+});
+
 test("an interrupt mid-reply aborts the model and stores only the heard part", async () => {
   const db = openDatabase(":memory:");
   const sessionId = liveSession(db, learnerFirst);

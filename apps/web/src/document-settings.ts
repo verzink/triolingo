@@ -6,9 +6,10 @@ type RememberedAttribute = { attribute: string; key: string };
 const rememberedTheme: RememberedAttribute = { attribute: "data-theme", key: "triolingo-theme" };
 const rememberedMotion: RememberedAttribute = { attribute: "data-motion", key: "triolingo-motion" };
 
-export const startingTheme = lightOrDark(
-  document.documentElement.getAttribute(rememberedTheme.attribute),
-);
+const themeAttribute = document.documentElement.getAttribute(rememberedTheme.attribute);
+
+export const startingTheme =
+  themeAttribute === "light" || themeAttribute === "dark" ? themeAttribute : undefined;
 
 export function useDocumentSettings(
   settings: Pick<Settings, "theme" | "reduceMotion"> | undefined,
@@ -27,10 +28,6 @@ export function useDocumentSettings(
       applyAndRemember(rememberedMotion, reduceMotion ? "reduce" : null);
     }
   }, [reduceMotion]);
-}
-
-function lightOrDark(value: string | null): Exclude<Settings["theme"], "system"> | undefined {
-  return value === "light" || value === "dark" ? value : undefined;
 }
 
 function siteStorage(): Storage | null {

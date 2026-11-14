@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, type Locator, test } from "@playwright/test";
 import { defaultSettings } from "@triolingo/shared/settings";
 import { mockHealth, mockSettings } from "./backend";
 
@@ -18,6 +18,20 @@ const hideMicrophonesUntilOneOpens = `{
     return stream;
   };
 }`;
+
+function underTheNotice(control: Locator) {
+  return control.evaluate((element) => {
+    const notice = document.querySelector("[role=alert]")?.getBoundingClientRect();
+    const box = element.getBoundingClientRect();
+    return (
+      notice !== undefined &&
+      box.top < notice.bottom &&
+      box.bottom > notice.top &&
+      box.left < notice.right &&
+      box.right > notice.left
+    );
+  });
+}
 
 test("shows the saved settings", async ({ page }) => {
   await mockSettings(page, {
@@ -99,6 +113,34 @@ test("says when a change couldn't be saved and shows the saved value again", asy
 
   await expect(alert).toBeHidden();
   await expect(page.getByRole("radio", { name: "15 minutes" })).toBeChecked();
+});
+
+test("keeps each control the keyboard reaches clear of the failed-save notice on a small screen", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  const backend = await mockSettings(page);
+  await page.goto("/settings");
+  const focused = page.locator("main :focus");
+  backend.failNextSave();
+  await page.getByRole("radio", { name: "20 minutes" }).click();
+  await expect(page.getByRole("alert")).toBeVisible();
+  await page.getByRole("heading", { level: 1 }).click();
+
+  const reached: string[] = [];
+  const covered: string[] = [];
+  await page.keyboard.press("Tab");
+  while ((await focused.count()) > 0) {
+    const name = await focused.ariaSnapshot();
+    reached.push(name);
+    if (await underTheNotice(focused)) {
+      covered.push(name);
+    }
+    await page.keyboard.press("Tab");
+  }
+
+  expect(reached.at(-1)).toBe('- button "Delete all practice data"');
+  expect(covered).toEqual([]);
 });
 
 test("saves the partner's personality and memory and keeps them after a reload", async ({

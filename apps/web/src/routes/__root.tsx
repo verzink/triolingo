@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { createRootRoute, Link, Outlet, useBlocker } from "@tanstack/react-router";
+import type { Settings } from "@triolingo/shared/settings";
 import { settingsQuery } from "../api/queries";
 import { Conversation } from "../conversation/context";
 import { conversationStatus } from "../conversation/machine";
@@ -19,6 +20,8 @@ const navLinks = [
 
 const keepPage = () => true;
 
+const canvasColors = { light: "#f8f9fb", dark: "#101317" } as const;
+
 function RootLayout() {
   const { data: settings } = useQuery(settingsQuery);
   useDocumentSettings(settings);
@@ -31,11 +34,24 @@ function RootLayout() {
 
   return (
     <div className="mx-auto flex max-w-3xl flex-col gap-12 px-6 py-8">
+      <ThemeColor theme={settings?.theme} />
       <Header busy={busy} />
       <main>
         <Outlet />
       </main>
     </div>
+  );
+}
+
+function ThemeColor({ theme }: { theme: Settings["theme"] | undefined }) {
+  if (theme === "light" || theme === "dark") {
+    return <meta name="theme-color" content={canvasColors[theme]} />;
+  }
+  return (
+    <>
+      <meta name="theme-color" content={canvasColors.light} media="(prefers-color-scheme: light)" />
+      <meta name="theme-color" content={canvasColors.dark} media="(prefers-color-scheme: dark)" />
+    </>
   );
 }
 

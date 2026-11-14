@@ -164,6 +164,21 @@ test("treats a double click on the main button as a single press", async ({ page
   expect(backend.uploads).toHaveLength(1);
 });
 
+test("presses the main button once while Enter is held down", async ({ page }) => {
+  const backend = await mockBackend(page, { replies: ["Nice to meet you. What do you design?"] });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Start" }).focus();
+
+  await page.keyboard.down("Enter");
+  await expect(page.getByRole("status")).toHaveText("Listening");
+  await page.keyboard.down("Enter");
+  await page.keyboard.up("Enter");
+  backend.learnerSays("I work as a designer.");
+
+  await expect(page.getByRole("status")).toHaveText("Speaking");
+  expect(backend.uploads).toEqual([]);
+});
+
 test("draws an edge around the Start button in forced colours", async ({ page }) => {
   await page.emulateMedia({ forcedColors: "active" });
   await mockBackend(page);

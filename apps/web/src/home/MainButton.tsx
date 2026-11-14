@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import type { MouseEvent } from "react";
+import type { KeyboardEvent, MouseEvent } from "react";
 import { settingsQuery } from "../api/queries";
 import { Conversation } from "../conversation/context";
 import { conversationStatus } from "../conversation/machine";
@@ -16,6 +16,12 @@ function singleClick(press: () => void) {
   };
 }
 
+function ignoreHeldKey(event: KeyboardEvent) {
+  if (event.repeat) {
+    event.preventDefault();
+  }
+}
+
 export function MainButton() {
   const status = Conversation.useSelector(conversationStatus);
   const canEnd = Conversation.useSelector((snapshot) => snapshot.can({ type: "END" }));
@@ -27,6 +33,7 @@ export function MainButton() {
       <button
         type="button"
         className={filled}
+        onKeyDown={ignoreHeldKey}
         onClick={singleClick(() =>
           conversation.send({ type: "START", microphoneId: settings?.microphoneId ?? null }),
         )}
@@ -40,6 +47,7 @@ export function MainButton() {
       <button
         type="button"
         className={filled}
+        onKeyDown={ignoreHeldKey}
         onClick={singleClick(() => conversation.send({ type: "RETRY" }))}
       >
         Try again
@@ -51,6 +59,7 @@ export function MainButton() {
       type="button"
       className={quiet}
       aria-disabled={!canEnd}
+      onKeyDown={ignoreHeldKey}
       onClick={singleClick(() => conversation.send({ type: "END" }))}
     >
       End

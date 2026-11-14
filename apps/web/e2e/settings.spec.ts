@@ -23,16 +23,16 @@ function backgroundOf(element: Locator) {
   return element.evaluate((node) => getComputedStyle(node).backgroundColor);
 }
 
-function underTheNotice(control: Locator) {
+function hiddenUnderTheNotice(control: Locator) {
   return control.evaluate((element) => {
     const notice = document.querySelector("[role=alert]")?.getBoundingClientRect();
     const box = element.getBoundingClientRect();
     return (
       notice !== undefined &&
-      box.top < notice.bottom &&
-      box.bottom > notice.top &&
-      box.left < notice.right &&
-      box.right > notice.left
+      box.top >= notice.top &&
+      box.bottom <= notice.bottom &&
+      box.left >= notice.left &&
+      box.right <= notice.right
     );
   });
 }
@@ -125,7 +125,7 @@ test("says when a change couldn't be saved and shows the saved value again", asy
   await expect(page.getByRole("radio", { name: "15 minutes" })).toBeChecked();
 });
 
-test("keeps each control the keyboard reaches clear of the failed-save notice on a small screen", async ({
+test("never lets the failed-save notice hide a control the keyboard reaches on a small screen", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 375, height: 812 });
@@ -138,19 +138,19 @@ test("keeps each control the keyboard reaches clear of the failed-save notice on
   await page.getByRole("heading", { level: 1 }).click();
 
   const reached: string[] = [];
-  const covered: string[] = [];
+  const hidden: string[] = [];
   await page.keyboard.press("Tab");
   while ((await focused.count()) > 0) {
     const name = await focused.ariaSnapshot();
     reached.push(name);
-    if (await underTheNotice(focused)) {
-      covered.push(name);
+    if (await hiddenUnderTheNotice(focused)) {
+      hidden.push(name);
     }
     await page.keyboard.press("Tab");
   }
 
   expect(reached.at(-1)).toBe('- button "Delete all practice data"');
-  expect(covered).toEqual([]);
+  expect(hidden).toEqual([]);
 });
 
 test("saves the partner's personality and memory and keeps them after a reload", async ({

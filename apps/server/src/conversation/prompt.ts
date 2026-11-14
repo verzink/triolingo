@@ -98,8 +98,8 @@ function aboutSection(settings: Settings): string {
   return `What they've told you about themselves:\n${aboutMe}`;
 }
 
-function memorySection(settings: Settings, memories: string[]): string {
-  const notes = settings.memory ? memories.map(cleanText).filter((note) => note !== "") : [];
+function memorySection(memories: string[]): string {
+  const notes = memories.map(cleanText).filter((note) => note !== "");
   if (notes.length === 0) {
     return "";
   }
@@ -168,7 +168,7 @@ export function partnerPrompt(material: PartnerMaterial): string {
     nativeLanguageSection(settings),
     nameSection(settings),
     aboutSection(settings),
-    memorySection(settings, memories),
+    memorySection(memories),
     goalsSection(settings),
     contextSection(settings),
     targetsSection(targets),

@@ -384,7 +384,8 @@ A VPN adds to every one of these network hops.
   and the pronunciation worker
 - [`apps/server`](apps/server): the Bun + Hono server, with the Deepgram relay, the replies, the
   analysis queue, and the SQLite schema and migrations
-- [`packages/shared`](packages/shared): the Zod contracts and the small pure helpers both sides use
+- [`packages/shared`](packages/shared): the Zod contracts both sides use, plus small pure helpers
+  such as the WAV encoder and the maths behind Stats
 - [`packages/pronunciation`](packages/pronunciation): pronunciation scoring in plain TypeScript,
   from CTC alignment to a verdict for each phone and the sounds that came out differently
 - [`scripts`](scripts): the launch agent and the no-comments check

@@ -39,14 +39,11 @@ test("Metadata, Flushed and Cleared parse down to their type", () => {
   ]);
 });
 
-test("a Warning keeps its description", () => {
+test("a Warning gives null", () => {
   const warning =
     '{"type":"Warning","description":"Too many Flush messages, so this one was ignored."}';
 
-  expect(parseAuraMessage(warning)).toEqual({
-    type: "Warning",
-    description: "Too many Flush messages, so this one was ignored.",
-  });
+  expect(parseAuraMessage(warning)).toBeNull();
 });
 
 test("speak, flush and clear go out as JSON text", () => {

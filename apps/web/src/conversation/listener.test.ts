@@ -214,7 +214,7 @@ test("a socket that drops after Connected is replaced by one whose times start a
   const listener = await startTalking();
   const dropped = listener.flux();
   const before = listener.microphone.capture(16000);
-  listener.say(update("Me gustaría"), { type: "Error", description: "Internal server error." });
+  listener.say(update("Me gustaría"));
 
   dropped.simulateClose(1011, "Internal server error.");
   const replacement = listener.flux();

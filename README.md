@@ -331,7 +331,7 @@ model in a worker and sends the result back.
 
 ## Latency, stated plainly
 
-The goal was 1.5 s from the end of your turn to the partner's first sound, and the app isn't there
+The goal was 1.5 s from Flux's end of turn to the partner's first sound, and the app isn't there
 yet. These numbers come from three test conversations with the real services (two in English, one
 in Spanish), with synthetic speech fed through a fake microphone and a VPN in the way, over 12 plain
 learner lines.
@@ -345,7 +345,11 @@ bursts, so the first full sentence is ready at a median of 1.57 s. Aura-2's firs
 0.28–0.31 s after that sentence is sent.
 
 Before all that, Flux has to decide that you've finished. It ended the turn a median of 1.56 s
-after the learner stopped talking: 1.69–1.85 s in English and 0.90 s in Spanish.
+after the learner stopped talking: 1.85 s in English with the patience on Patient (the default),
+1.69 s in English on Normal and 0.90 s in Spanish on Patient.
+
+So from the moment you stop talking, the partner starts talking a median of 3.4 s later (5.3 s at
+the 90th percentile).
 
 A VPN adds to every one of these network hops.
 

@@ -55,6 +55,9 @@ Your data lives in `~/Library/Application Support/Triolingo`: the SQLite databas
 your recordings in `audio/` and the pronunciation model in `models/`. To keep it somewhere else, set
 `TRIOLINGO_DATA_DIR` in `.env` to an absolute path.
 
+Recordings are 16 kHz mono WAV files, about 1.9 MB a minute or 38 MB for a 20-minute conversation,
+and they stay until you delete all practice data in Settings.
+
 Your keys stay on the server, which listens on 127.0.0.1 only and turns away requests whose Host or
 Origin isn't its own.
 

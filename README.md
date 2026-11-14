@@ -243,8 +243,8 @@ Playwright starts both servers on every run, so ports 4173 and 4174 must be free
 flowchart LR
   subgraph chrome["Chrome"]
     subgraph machine["Conversation machine (XState)"]
+      speaker["Speaker<br>Aura socket and player"]
       mic["Microphone worklet<br>16 kHz, records the whole talk"]
-      player["Player"]
       sse["Reply stream (SSE)"]
     end
     worker["Pronunciation worker<br>onnxruntime-web on WebGPU<br>wav2vec2 phone model"]
@@ -272,7 +272,7 @@ flowchart LR
   data[("Data folder<br>SQLite, recordings, model")]
 
   mic <-->|"audio, end of turn"| relay
-  player <-->|"sentences, voice"| relay
+  speaker <-->|"sentences, voice"| relay
   sse <-->|"your turn, the reply"| reply
   mic -->|"recording at the end"| queue
   worker <-->|"model"| files
@@ -280,6 +280,7 @@ flowchart LR
   relay <--> flux
   relay <--> aura
   reply <--> sonnet
+  reply <--> data
   queue <--> nova
   queue <--> opus
   queue <--> data

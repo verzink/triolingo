@@ -1,4 +1,4 @@
-import type { Turn } from "@triolingo/shared/session";
+import type { Turn } from "../db/schema";
 import { normalizeToken, type Word } from "./words";
 
 export type LiveTurn = Pick<Turn, "speaker" | "text" | "startMs" | "endMs">;

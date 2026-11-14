@@ -1,6 +1,5 @@
 import type { PatternNote } from "@triolingo/shared/patterns";
 import type { ReplyEvent, ReplyRequest } from "@triolingo/shared/reply";
-import type { Turn } from "@triolingo/shared/session";
 import type { Settings } from "@triolingo/shared/settings";
 import type { Voice, VoiceGender } from "@triolingo/shared/voices";
 import { asc, eq } from "drizzle-orm";
@@ -75,7 +74,7 @@ async function voiceGender(voices: VoiceCatalog, settings: Settings): Promise<Vo
   return catalog.find((voice) => voice.id === settings.voices[language])?.gender ?? null;
 }
 
-function partnerOwesReply(settings: Settings, turns: Pick<Turn, "speaker">[]): boolean {
+function partnerOwesReply(settings: Settings, turns: Pick<schema.Turn, "speaker">[]): boolean {
   const lastSpoken = turns.findLast((turn) => turn.speaker !== "system");
   if (lastSpoken === undefined) {
     return settings.firstSpeaker === "partner";
@@ -83,7 +82,7 @@ function partnerOwesReply(settings: Settings, turns: Pick<Turn, "speaker">[]): b
   return lastSpoken.speaker === "learner";
 }
 
-function latestAtMs(turns: Pick<Turn, "atMs">[]): number {
+function latestAtMs(turns: Pick<schema.Turn, "atMs">[]): number {
   return Math.max(0, ...turns.map((turn) => turn.atMs));
 }
 

@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import type { Turn } from "@triolingo/shared/session";
+import type { Turn } from "../db/schema";
 import { defaultSettings } from "@triolingo/shared/settings";
 import type { ConversationMessage } from "./claude";
 import { toClaudeMessages } from "./messages";

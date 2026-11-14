@@ -55,9 +55,8 @@ Your data lives in `~/Library/Application Support/Triolingo`: the SQLite databas
 your recordings in `audio/` and the pronunciation model in `models/`. To keep it somewhere else, set
 `TRIOLINGO_DATA_DIR` in `.env` to an absolute path.
 
-Your keys stay on the server. The browser reaches Deepgram through a WebSocket relay on the local
-server ([ADR-0001](docs/adr/0001-deepgram-through-a-local-relay.md)). The server listens on
-127.0.0.1 only and turns away requests whose Host or Origin isn't its own.
+Your keys stay on the server, which listens on 127.0.0.1 only and turns away requests whose Host or
+Origin isn't its own.
 
 ## Features
 
@@ -363,7 +362,6 @@ A VPN adds to every one of these network hops.
   with them before the server answers.
 - Chrome is the target. Safari, for one, would need HTTP 206 range responses to play the mistake
   clips, and the server doesn't send them.
-- A VPN adds latency to every call to Deepgram and Anthropic.
 
 ## Tech stack
 

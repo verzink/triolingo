@@ -1,5 +1,6 @@
 import * as z from "zod";
 import { languageCodeSchema } from "./languages";
+import { defaultPartnerModel, partnerModelSchema } from "./models";
 
 const explanationLanguageCodes = [
   "en",
@@ -48,6 +49,7 @@ export const textLimits = {
 } as const;
 
 export const settingsSchema = z.object({
+  partnerModel: partnerModelSchema.default(defaultPartnerModel),
   name: z.string().max(textLimits.name).default(""),
   aboutMe: z.string().max(textLimits.aboutMe).default(""),
   nativeLanguage: z.string().max(textLimits.nativeLanguage).default(""),

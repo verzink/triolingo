@@ -14,6 +14,7 @@ function isPort(value: number): boolean {
 
 const configSchema = z.object({
   anthropicApiKey: apiKeySchema,
+  openaiApiKey: apiKeySchema,
   deepgramApiKey: apiKeySchema,
   dataDir: z.string().refine(isAbsolute, "TRIOLINGO_DATA_DIR must be an absolute path"),
   port: z.literal(port),
@@ -25,6 +26,7 @@ export type Config = z.infer<typeof configSchema>;
 export function loadConfig(env: Record<string, string | undefined>, home: string): Config {
   return configSchema.parse({
     anthropicApiKey: env.ANTHROPIC_API_KEY,
+    openaiApiKey: env.OPENAI_API_KEY,
     deepgramApiKey: env.DEEPGRAM_API_KEY,
     dataDir: env.TRIOLINGO_DATA_DIR || join(home, "Library", "Application Support", "Triolingo"),
     port,

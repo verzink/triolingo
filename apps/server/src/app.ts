@@ -6,10 +6,11 @@ import { validator } from "hono/validator";
 import * as z from "zod";
 import type { AnalysisQueue } from "./analysis/queue";
 import type { Config } from "./config";
-import type { ConversationModel } from "./conversation/claude";
+import type { ConversationModel } from "./conversation/model";
 import type { Database } from "./db/client";
 import { createDeepgramRelay } from "./deepgram-relay";
 import { localOnly } from "./local-only";
+import { type ByModel, availableModels } from "./partners";
 import { deletePracticeData } from "./practice-data";
 import type { Phonemizer } from "./pronunciation/g2p";
 import { hasModel } from "./pronunciation/model";
@@ -25,7 +26,7 @@ export type AppDeps = {
   config: Config;
   db: Database;
   voices: VoiceCatalog;
-  conversation: ConversationModel | null;
+  conversations: ByModel<ConversationModel>;
   analysisQueue: AnalysisQueue;
   deepgramUrl: string;
   loadPhonemizer: () => Promise<Phonemizer>;
@@ -36,13 +37,15 @@ const patchBodySchema = z
   .looseObject({})
   .refine((body) => Object.keys(body).length > 0, "Nothing to update");
 
-function health(config: Config): Health {
+function health({ config, conversations }: AppDeps): Health {
   return {
     status: "ok",
     keys: {
       anthropic: config.anthropicApiKey !== null,
+      openai: config.openaiApiKey !== null,
       deepgram: config.deepgramApiKey !== null,
     },
+    models: availableModels(conversations),
     pronunciationModel: hasModel(config.dataDir),
   };
 }
@@ -59,7 +62,7 @@ export function createApp(deps: AppDeps) {
       return context.json({ error: "Something went wrong" }, 500);
     })
     .notFound((context) => context.json({ error: "Not found" }, 404))
-    .get("/api/health", (context) => context.json(health(deps.config)))
+    .get("/api/health", (context) => context.json(health(deps)))
     .get("/api/settings", (context) => context.json(readSettings(deps.db)))
     .patch(
       "/api/settings",

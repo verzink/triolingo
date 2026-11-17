@@ -1,6 +1,6 @@
 import type { Turn } from "../db/schema";
 import type { Settings } from "@triolingo/shared/settings";
-import type { ConversationMessage } from "./claude";
+import type { ConversationMessage } from "./model";
 import { openingInstruction } from "./prompt";
 
 type ConversationTurn = Pick<Turn, "speaker" | "text">;
@@ -9,7 +9,7 @@ function partnerOpens(turns: ConversationTurn[]): boolean {
   return turns.find((turn) => turn.speaker !== "system")?.speaker !== "learner";
 }
 
-export function toClaudeMessages(
+export function toConversationMessages(
   turns: ConversationTurn[],
   settings: Settings,
 ): ConversationMessage[] {

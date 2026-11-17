@@ -1,4 +1,5 @@
 import { expect } from "bun:test";
+import type { PartnerModelId } from "@triolingo/shared/models";
 import { encodeWav, recordingSampleRate } from "@triolingo/shared/wav";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -6,20 +7,29 @@ import { join } from "node:path";
 import type { AnalysisQueue } from "./analysis/queue";
 import { createApp } from "./app";
 import type { Config } from "./config";
-import type { ConversationModel } from "./conversation/claude";
+import type { ConversationModel } from "./conversation/model";
 import type { Database } from "./db/client";
 import { testDb } from "./db/test-db";
 import { deepgramUrl } from "./deepgram-relay";
+import type { ByModel } from "./partners";
 import type { Phonemizer } from "./pronunciation/g2p";
 import type { VoiceCatalog } from "./voices";
 
 const config: Config = {
   anthropicApiKey: "anthropic-test-key",
+  openaiApiKey: null,
   deepgramApiKey: null,
   dataDir: "/tmp/triolingo-test",
   port: 8787,
   webPort: 5180,
 };
+
+export const allAvailable: Record<PartnerModelId, boolean> = {
+  "gpt-6-astra": true,
+  "claude-sonnet-5-5": true,
+};
+
+export const noModels: ByModel<never> = { "gpt-6-astra": null, "claude-sonnet-5-5": null };
 
 const emptyCatalog: VoiceCatalog = { list: () => Promise.resolve([]) };
 
@@ -37,7 +47,7 @@ export const shortRecording = await encodeWav(
 export function testApp({
   db = testDb(),
   voices = emptyCatalog,
-  conversation = null,
+  conversations = {},
   analysisQueue = idleQueue,
   deepgram,
   dataDir = config.dataDir,
@@ -46,7 +56,7 @@ export function testApp({
 }: {
   db?: Database;
   voices?: VoiceCatalog;
-  conversation?: ConversationModel | null;
+  conversations?: Partial<Record<PartnerModelId, ConversationModel>>;
   analysisQueue?: AnalysisQueue;
   deepgram?: { apiKey: string; url: string };
   dataDir?: string;
@@ -57,7 +67,7 @@ export function testApp({
     config: { ...config, deepgramApiKey: deepgram?.apiKey ?? null, dataDir },
     db,
     voices,
-    conversation,
+    conversations: { ...noModels, ...conversations },
     analysisQueue,
     deepgramUrl: deepgram?.url ?? deepgramUrl,
     loadPhonemizer,

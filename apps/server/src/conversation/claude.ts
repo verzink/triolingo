@@ -1,14 +1,5 @@
 import type Anthropic from "@anthropic-ai/sdk";
-
-export type ConversationMessage = Anthropic.Beta.BetaMessageParam;
-
-export type ConversationRequest = {
-  system: string;
-  messages: ConversationMessage[];
-  signal: AbortSignal;
-};
-
-export type ConversationModel = { reply(request: ConversationRequest): AsyncIterable<string> };
+import type { ConversationMessage, ConversationModel } from "./model";
 
 type StopDelta = Anthropic.Beta.BetaRawMessageDeltaEvent["delta"];
 

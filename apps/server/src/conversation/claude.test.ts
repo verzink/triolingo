@@ -1,7 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import Anthropic, { APIUserAbortError } from "@anthropic-ai/sdk";
 import { replayingClient } from "../test-claude";
-import { type ConversationMessage, createClaudeConversation } from "./claude";
+import { createClaudeConversation } from "./claude";
+import type { ConversationMessage } from "./model";
 
 const recordedStream = await Bun.file(new URL("./claude.fixture.sse", import.meta.url)).text();
 

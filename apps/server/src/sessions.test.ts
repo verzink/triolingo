@@ -6,6 +6,7 @@ import { encodeWav, recordingSampleRate } from "@triolingo/shared/wav";
 import { eq } from "drizzle-orm";
 import { findAnalysis } from "./analysis/queue";
 import { sampleReview } from "./analysis/test-review";
+import type { ConversationModel } from "./conversation/model";
 import type { Database } from "./db/client";
 import * as schema from "./db/schema";
 import { addAnalysis, addSession, addTurns, testDb } from "./db/test-db";
@@ -13,7 +14,7 @@ import { recordPatterns } from "./learning/patterns";
 import { ayer, patternNote, reviewWith } from "./learning/test-mistakes";
 import { recordingPath, saveRecording } from "./recording";
 import { abandonLiveSessions, sessionStart } from "./sessions";
-import { writeSettings } from "./settings";
+import { readSettings, writeSettings } from "./settings";
 import {
   expectError,
   get,
@@ -29,6 +30,12 @@ const retryTime = new Date("2026-10-11T13:00:00.000Z");
 
 const ramp = Int16Array.from({ length: recordingSampleRate }, (_, index) => index);
 const rampRecording = await encodeWav([ramp], recordingSampleRate).bytes();
+
+const partner: ConversationModel = {
+  async *reply() {
+    yield "Hi!";
+  },
+};
 
 let db: Database;
 
@@ -121,6 +128,22 @@ describe("POST /api/sessions", () => {
     });
     expect(stored?.startedAt.getTime()).toBeGreaterThanOrEqual(requestedAt);
   });
+
+  test.each([
+    ["Claude Sonnet", "gpt-6-astra", { "claude-sonnet-5-5": partner }, "claude-sonnet-5-5"],
+    ["the smartest model left", "claude-sonnet-5-5", { "gpt-6-astra": partner }, "gpt-6-astra"],
+  ] as const)(
+    "an unavailable saved model gives way to %s",
+    async (_, saved, conversations, partnerModel) => {
+      writeSettings(db, { ...defaultSettings, partnerModel: saved });
+
+      const response = await request("/api/sessions", "POST", { conversations });
+
+      const { id } = sessionStartSchema.parse(await response.json());
+      expect(storedSession(id)?.settings.partnerModel).toBe(partnerModel);
+      expect(readSettings(db).partnerModel).toBe(saved);
+    },
+  );
 
   test.each([
     ["come from earlier conversations in its language", true, [patternNote(3, ayer)]],

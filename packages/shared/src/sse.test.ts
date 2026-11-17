@@ -1,4 +1,4 @@
-import { describe, expect, test, vi } from "vitest";
+import { describe, expect, mock, test } from "bun:test";
 import { readEventData } from "./sse";
 
 const encoder = new TextEncoder();
@@ -24,7 +24,7 @@ describe("readEventData", () => {
       'data: {"type":"delta","text":"¿Qué tal?"}\r\n\r\ndata: {"type":"delta","text":" Café, José."}\n\n';
     const body = bodyOf(Array.from(encoder.encode(wire), (byte) => Uint8Array.of(byte)));
 
-    await expect(Array.fromAsync(readEventData(body))).resolves.toEqual([
+    expect(await Array.fromAsync(readEventData(body))).toEqual([
       '{"type":"delta","text":"¿Qué tal?"}',
       '{"type":"delta","text":" Café, José."}',
     ]);
@@ -35,11 +35,11 @@ describe("readEventData", () => {
     ["skips comments and other fields", ": ping\n\nevent: x\nid: 7\ndata: hello\n\n", ["hello"]],
     ["drops a cut-off event", "data: complete\n\ndata: cut off\n", ["complete"]],
   ])("%s", async (_, wire, events) => {
-    await expect(Array.fromAsync(readEventData(textBody(wire)))).resolves.toEqual(events);
+    expect(await Array.fromAsync(readEventData(textBody(wire)))).toEqual(events);
   });
 
   test("cancels the body when the reader stops early", async () => {
-    const cancel = vi.fn();
+    const cancel = mock();
     const body = new ReadableStream<Uint8Array>({
       start(controller) {
         controller.enqueue(encoder.encode("data: first\n\ndata: second\n\n"));
@@ -48,9 +48,9 @@ describe("readEventData", () => {
     });
     const events = readEventData(body);
 
-    await expect(events.next()).resolves.toEqual({ done: false, value: "first" });
+    expect(await events.next()).toEqual({ done: false, value: "first" });
     await events.return(undefined);
 
-    expect(cancel).toHaveBeenCalledOnce();
+    expect(cancel).toHaveBeenCalledTimes(1);
   });
 });

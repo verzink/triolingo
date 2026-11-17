@@ -1,5 +1,6 @@
 import type { LanguageCode } from "@triolingo/shared/languages";
 import type { MetricKey } from "@triolingo/shared/metrics";
+import { effectivePartnerModel, savedPartnerModelSchema } from "@triolingo/shared/models";
 import type { PatternNote } from "@triolingo/shared/patterns";
 import type { PronunciationState } from "@triolingo/shared/pronunciation";
 import type { Settings } from "@triolingo/shared/settings";
@@ -9,6 +10,7 @@ import type { Database, Transaction } from "../db/client";
 import * as schema from "../db/schema";
 import { knownFacts, saveMemories } from "../learning/memories";
 import { knownPatterns, recordPatterns } from "../learning/patterns";
+import { type ByModel, availableModels } from "../partners";
 import { initialPronunciation, pronunciationMetrics } from "../pronunciation/state";
 import { recordingPath } from "../recording";
 import { fluencyMetrics, per100Words } from "./fluency";
@@ -24,7 +26,7 @@ export type AnalysisDeps = {
   db: Database;
   dataDir: string;
   transcriber: Transcriber | null;
-  reviewer: Reviewer | null;
+  reviewers: ByModel<Reviewer>;
 };
 
 type Conversation = {
@@ -113,8 +115,17 @@ async function transcribeRecording(
   return trimToSpeech(heard, findSilences(wavSamples(recording)));
 }
 
+function reviewerFor(reviewers: ByModel<Reviewer>, settings: Settings): Reviewer {
+  const saved = savedPartnerModelSchema.parse(settings.partnerModel);
+  const reviewer = reviewers[effectivePartnerModel(saved, availableModels(reviewers))];
+  if (reviewer === null) {
+    throw new Error("No model is available to write the feedback");
+  }
+  return reviewer;
+}
+
 export async function analyzeSession(deps: AnalysisDeps, sessionId: string): Promise<void> {
-  const { db, reviewer } = deps;
+  const { db, reviewers } = deps;
   const conversation = findConversation(db, sessionId);
   if (conversation === undefined) {
     return;
@@ -127,9 +138,7 @@ export async function analyzeSession(deps: AnalysisDeps, sessionId: string): Pro
   if (!updateAnalysis(db, sessionId, { status: "reviewing", words, pronunciation })) {
     return;
   }
-  if (reviewer === null) {
-    throw new Error("ANTHROPIC_API_KEY is not set");
-  }
+  const reviewer = reviewerFor(reviewers, settings);
   const fluency = fluencyMetrics(
     turnWords.map((turn) => turn.words),
     language,

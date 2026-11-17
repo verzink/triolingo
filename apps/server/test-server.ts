@@ -9,7 +9,7 @@ import { word } from "./src/analysis/test-speech";
 import type { Transcriber } from "./src/analysis/transcribe";
 import type { Word } from "./src/analysis/words";
 import { createApp } from "./src/app";
-import type { ConversationModel, ConversationRequest } from "./src/conversation/claude";
+import type { ConversationModel, ConversationRequest } from "./src/conversation/model";
 import { openDatabase } from "./src/db/client";
 import { relaySockets } from "./src/deepgram-relay";
 import { createVoiceCatalog } from "./src/voices";
@@ -63,12 +63,21 @@ const reviewer: Reviewer = {
 const dataDir = mkdtempSync(join(tmpdir(), "triolingo-test-server-"));
 const db = openDatabase(join(dataDir, "triolingo.db"));
 const analysisQueue = createAnalysisQueue(db, (sessionId) =>
-  analyzeSession({ db, dataDir, transcriber, reviewer }, sessionId),
+  analyzeSession(
+    {
+      db,
+      dataDir,
+      transcriber,
+      reviewers: { "gpt-6-astra": reviewer, "claude-sonnet-5-5": reviewer },
+    },
+    sessionId,
+  ),
 );
 
 const app = createApp({
   config: {
     anthropicApiKey: "test-key",
+    openaiApiKey: "test-key",
     deepgramApiKey: "test-key",
     dataDir,
     port: 8787,
@@ -76,7 +85,7 @@ const app = createApp({
   },
   db,
   voices: createVoiceCatalog(() => Promise.resolve(voicesFixture)),
-  conversation,
+  conversations: { "gpt-6-astra": conversation, "claude-sonnet-5-5": conversation },
   analysisQueue,
   // Nothing listens on the discard port. The relay never reaches the real Deepgram.
   deepgramUrl: "ws://127.0.0.1:9",

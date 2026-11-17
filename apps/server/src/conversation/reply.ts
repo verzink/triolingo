@@ -1,3 +1,4 @@
+import { partnerModels } from "@triolingo/shared/models";
 import type { PatternNote } from "@triolingo/shared/patterns";
 import type { ReplyEvent, ReplyRequest } from "@triolingo/shared/reply";
 import type { Settings } from "@triolingo/shared/settings";
@@ -11,8 +12,8 @@ import * as schema from "../db/schema";
 import { latestLevel } from "../learning/level";
 import { recentMemories } from "../learning/memories";
 import type { VoiceCatalog } from "../voices";
-import type { ConversationModel } from "./claude";
-import { toClaudeMessages } from "./messages";
+import { toConversationMessages } from "./messages";
+import type { ConversationModel } from "./model";
 import { partnerPrompt, wrapUpInstruction } from "./prompt";
 
 type AcceptedReply = {
@@ -127,14 +128,18 @@ function acceptReply(deps: AppDeps, sessionId: string, request: ReplyRequest): A
       message: "learnerTurns: Must not be empty when the partner has nothing to reply to",
     });
   }
-  if (deps.conversation === null) {
-    throw new HTTPException(503, { message: "Anthropic key is not configured" });
+  const { partnerModel } = session.settings;
+  const conversation = deps.conversations[partnerModel];
+  if (conversation === null) {
+    throw new HTTPException(503, {
+      message: `${partnerModels[partnerModel].name} is not available`,
+    });
   }
   return {
     sessionId,
     settings: session.settings,
     targets: session.targets,
-    conversation: deps.conversation,
+    conversation,
     request,
     atMs: latestAtMs([...storedTurns, ...request.learnerTurns]),
   };
@@ -161,7 +166,7 @@ async function loadPartnerPrompt(
 async function streamReply(stream: SSEStreamingApi, db: Database, run: ReplyRun): Promise<void> {
   const { conversation, signal } = run;
   try {
-    const messages = toClaudeMessages(conversationTurns(db, run.sessionId), run.settings);
+    const messages = toConversationMessages(conversationTurns(db, run.sessionId), run.settings);
     const deltas = conversation.reply({ system: await run.system, messages, signal });
     const text = await relayReply(stream, deltas);
     if (!signal.aborted) {

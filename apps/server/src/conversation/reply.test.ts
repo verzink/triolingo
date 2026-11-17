@@ -13,6 +13,7 @@ import { createSession } from "../sessions";
 import { writeSettings } from "../settings";
 import {
   type TestApp,
+  allAvailable,
   expectError,
   jsonRequest,
   localHeaders,
@@ -23,7 +24,7 @@ import {
 } from "../test-app";
 import { createVoiceCatalog } from "../voices";
 import fixture from "../voices.fixture.json";
-import type { ConversationModel, ConversationRequest } from "./claude";
+import type { ConversationModel, ConversationRequest } from "./model";
 import {
   type PartnerMaterial,
   openingInstruction,
@@ -65,7 +66,7 @@ afterEach(() => {
 
 function liveSession(settings: Settings): string {
   writeSettings(db, settings);
-  return createSession(db).id;
+  return createSession(db, allAvailable).id;
 }
 
 function fakeModel(deltas: string[]) {
@@ -127,7 +128,10 @@ function liveApp(
   { settings = learnerFirst, ...options }: AppOptions & { settings?: Settings } = {},
 ) {
   const sessionId = liveSession(settings);
-  return { sessionId, app: testApp({ db, conversation: model, ...options }) };
+  return {
+    sessionId,
+    app: testApp({ db, conversations: { "claude-sonnet-5-5": model }, ...options }),
+  };
 }
 
 function systemPrompt(
@@ -261,6 +265,27 @@ describe("POST /api/sessions/:id/reply", () => {
     ]);
   });
 
+  test("keeps asking the session's model after the setting changes", async () => {
+    const sonnet = fakeModel(["Hi!"]);
+    const astra = fakeModel(["Nice! ", "Where did you go?"]);
+    const sessionId = liveSession({ ...learnerFirst, partnerModel: "gpt-6-astra" });
+    writeSettings(db, learnerFirst);
+    const app = testApp({
+      db,
+      conversations: { "claude-sonnet-5-5": sonnet.model, "gpt-6-astra": astra.model },
+    });
+
+    const events = await readReply(app, sessionId, { learnerTurns: [hiking] });
+
+    expect(events).toEqual([
+      { type: "delta", text: "Nice! " },
+      { type: "delta", text: "Where did you go?" },
+      { type: "done" },
+    ]);
+    expect(astra.requests).toHaveLength(1);
+    expect(sonnet.requests).toEqual([]);
+  });
+
   describe("system prompt", () => {
     test("carries memories, level, voice and the session's targets", async () => {
       const earlier = addSession(db);
@@ -296,7 +321,11 @@ describe("POST /api/sessions/:id/reply", () => {
       writeSettings(db, { ...dracoVoice, partnerName: "Sam" });
       const fetchCatalog = mock(() => Promise.resolve(fixture)).mockRejectedValueOnce(failure);
       const { model, requests } = fakeModel(["Where did you go?"]);
-      const app = testApp({ db, conversation: model, voices: createVoiceCatalog(fetchCatalog) });
+      const app = testApp({
+        db,
+        conversations: { "claude-sonnet-5-5": model },
+        voices: createVoiceCatalog(fetchCatalog),
+      });
 
       await readReply(app, sessionId, { learnerTurns: [hiking] });
       remember("Fact 2", 60_000);
@@ -321,7 +350,11 @@ describe("POST /api/sessions/:id/reply", () => {
       const catalog = Promise.withResolvers<unknown>();
       const fetchCatalog = mock(() => catalog.promise);
       const { model, requests } = fakeModel(["Where did you go?"]);
-      const app = testApp({ db, conversation: model, voices: createVoiceCatalog(fetchCatalog) });
+      const app = testApp({
+        db,
+        conversations: { "claude-sonnet-5-5": model },
+        voices: createVoiceCatalog(fetchCatalog),
+      });
 
       const started = await app.request("/api/sessions", { method: "POST", headers: localHeaders });
       const { id } = sessionStartSchema.parse(await started.json());
@@ -341,7 +374,7 @@ describe("POST /api/sessions/:id/reply", () => {
       writeSettings(db, learnerFirst);
       db.$client.exec("DROP TABLE memories");
       const { model, requests } = fakeModel(["Where did you go?"]);
-      const app = testApp({ db, conversation: model });
+      const app = testApp({ db, conversations: { "claude-sonnet-5-5": model } });
 
       const started = await app.request("/api/sessions", { method: "POST", headers: localHeaders });
       const { id } = sessionStartSchema.parse(await started.json());
@@ -391,9 +424,13 @@ describe("POST /api/sessions/:id/reply", () => {
     test("404 for an unknown session", async () => {
       const { model, requests } = fakeModel(["Hi!"]);
 
-      const response = await postReply(testApp({ conversation: model }), crypto.randomUUID(), {
-        learnerTurns: [hiking],
-      });
+      const response = await postReply(
+        testApp({ conversations: { "claude-sonnet-5-5": model } }),
+        crypto.randomUUID(),
+        {
+          learnerTurns: [hiking],
+        },
+      );
 
       await expectError(response, 404, "Not found");
       expect(requests).toEqual([]);
@@ -411,13 +448,13 @@ describe("POST /api/sessions/:id/reply", () => {
       expect(transcript(sessionId)).toEqual([]);
     });
 
-    test("503 without an Anthropic key", async () => {
-      const sessionId = liveSession(learnerFirst);
-      const app = testApp({ db, conversation: null });
+    test("503 when the session's model isn't available", async () => {
+      const sessionId = liveSession({ ...learnerFirst, partnerModel: "gpt-6-astra" });
+      const app = testApp({ db, conversations: { "claude-sonnet-5-5": fakeModel(["Hi!"]).model } });
 
       const response = await postReply(app, sessionId, { learnerTurns: [hiking], wrapUp: true });
 
-      await expectError(response, 503, "Anthropic key is not configured");
+      await expectError(response, 503, "GPT-6 Astra is not available");
       expect(transcript(sessionId)).toEqual([]);
     });
 
@@ -550,7 +587,7 @@ describe("POST /api/sessions/:id/interrupt", () => {
     const { app, sessionId } = liveApp(fakeModel(["Where did you go?"]).model);
     await readReply(app, sessionId, { learnerTurns: [hiking] });
     const { model, streaming } = stallingModel("Sure, talk to you");
-    const stalling = testApp({ db, conversation: model });
+    const stalling = testApp({ db, conversations: { "claude-sonnet-5-5": model } });
     const events = readReply(stalling, sessionId, { learnerTurns: [leaving] });
     await streaming;
 

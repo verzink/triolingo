@@ -1,9 +1,12 @@
+import { savedPartnerModelSchema } from "@triolingo/shared/models";
 import { type Settings, settingsSchema } from "@triolingo/shared/settings";
 import type { Database } from "./db/client";
 import * as schema from "./db/schema";
 
+const storedSettingsSchema = settingsSchema.extend({ partnerModel: savedPartnerModelSchema });
+
 export function readSettings(db: Database): Settings {
-  return settingsSchema.parse(db.select().from(schema.settings).get()?.data ?? {});
+  return storedSettingsSchema.parse(db.select().from(schema.settings).get()?.data ?? {});
 }
 
 export function writeSettings(db: Database, settings: Settings): void {

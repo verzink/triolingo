@@ -10,7 +10,14 @@ import { recordPatterns } from "./learning/patterns";
 import { recordingPath, saveRecording } from "./recording";
 import { createSession } from "./sessions";
 import { readSettings, writeSettings } from "./settings";
-import { type TestApp, localHeaders, shortRecording, temporaryDataDir, testApp } from "./test-app";
+import {
+  type TestApp,
+  allAvailable,
+  localHeaders,
+  shortRecording,
+  temporaryDataDir,
+  testApp,
+} from "./test-app";
 
 const practiceTables = [
   schema.sessions,
@@ -27,14 +34,14 @@ function deleteData(app: TestApp) {
 }
 
 function sessionWithLearnerTurn(db: Database) {
-  const id = createSession(db).id;
+  const id = createSession(db, allAvailable).id;
   addTurns(db, id, [{ speaker: "learner", text: "Hi!", atMs: 0 }]);
   return id;
 }
 
 function seedPracticeData(db: Database, dataDir: string) {
   const first = sessionWithLearnerTurn(db);
-  const second = createSession(db).id;
+  const second = createSession(db, allAvailable).id;
   addAnalysis(db, first, { review: sampleReview });
   recordPatterns(db, first, sampleReview);
   recordPatterns(db, second, {

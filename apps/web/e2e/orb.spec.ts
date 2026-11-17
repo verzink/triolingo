@@ -1,18 +1,11 @@
-import { expect, type Locator, test } from "@playwright/test";
+import { expect, test } from "@playwright/test";
+import { expectStill } from "./motion";
 
 const idleOrb = "Partner ready to talk";
 
 test.beforeEach(async ({ page }) => {
   await page.route("**/api/**", (route) => route.abort());
 });
-
-async function expectStill(orb: Locator) {
-  await expect(async () => {
-    const before = await orb.screenshot();
-    await orb.page().waitForTimeout(500);
-    expect(await orb.screenshot()).toEqual(before);
-  }).toPass({ timeout: 5000 });
-}
 
 test("the orb on Home moves on its own", async ({ page }) => {
   await page.goto("/");

@@ -1,4 +1,5 @@
 import { languages } from "@triolingo/shared/languages";
+import { type PartnerModelId, effectivePartnerModel } from "@triolingo/shared/models";
 import type { SessionEnd, SessionStart } from "@triolingo/shared/session";
 import { type Settings, patienceTurnEnd } from "@triolingo/shared/settings";
 import { and, eq } from "drizzle-orm";
@@ -30,8 +31,15 @@ export function sessionStart(id: string, settings: Settings): SessionStart {
   };
 }
 
-export function createSession(db: Database): SessionStart {
-  const settings = readSettings(db);
+export function createSession(
+  db: Database,
+  available: Record<PartnerModelId, boolean>,
+): SessionStart {
+  const saved = readSettings(db);
+  const settings = {
+    ...saved,
+    partnerModel: effectivePartnerModel(saved.partnerModel, available),
+  };
   const id = crypto.randomUUID();
   db.insert(schema.sessions)
     .values({

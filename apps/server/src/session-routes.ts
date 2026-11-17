@@ -10,6 +10,7 @@ import { findAnalysis, retryAnalysis } from "./analysis/queue";
 import { findReport } from "./analysis/report";
 import type { AppDeps } from "./app";
 import { createReplies } from "./conversation/reply";
+import { availableModels } from "./partners";
 import { saveOutcome } from "./pronunciation/checks";
 import { isRecordingWav, readSnippet, snippetQuerySchema } from "./recording";
 import { createSession, endSession, sessionExists } from "./sessions";
@@ -22,7 +23,7 @@ export function sessionRoutes(deps: AppDeps) {
 
   return new Hono<BunServerEnv>()
     .post("/", (context) => {
-      const session = createSession(deps.db);
+      const session = createSession(deps.db, availableModels(deps.conversations));
       replies.preparePrompt(session.id);
       return context.json(session, 201);
     })

@@ -1,7 +1,15 @@
-import { AudioLines, ClipboardCheck, MessagesSquare, SlidersHorizontal, User } from "lucide-react";
+import {
+  AudioLines,
+  ClipboardCheck,
+  MessagesSquare,
+  SlidersHorizontal,
+  Sparkles,
+  User,
+} from "lucide-react";
 import { useEffect, useState } from "react";
 
 const sections = [
+  { id: "model", title: "Model", Icon: Sparkles },
   { id: "about-you", title: "About you", Icon: User },
   { id: "practice", title: "Practice", Icon: MessagesSquare },
   { id: "partner", title: "Partner", Icon: AudioLines },

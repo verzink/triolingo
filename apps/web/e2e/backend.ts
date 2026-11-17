@@ -1,6 +1,5 @@
 import type { Page, WebSocketRoute } from "@playwright/test";
 import type { AnalysisState } from "@triolingo/shared/analysis";
-import type { Health } from "@triolingo/shared/health";
 import { type LanguageCode, languageCodeSchema } from "@triolingo/shared/languages";
 import { type ReplyRequest, replyRequestSchema } from "@triolingo/shared/reply";
 import type { Report } from "@triolingo/shared/report";
@@ -10,6 +9,7 @@ import type { Stats } from "@triolingo/shared/stats";
 import type { Voice, VoiceGender } from "@triolingo/shared/voices";
 import { encodeWav, recordingSampleRate } from "@triolingo/shared/wav";
 import * as z from "zod";
+import { allAvailable, testHealth } from "../src/api/test-health";
 import { sampleReport } from "../src/report/test-report";
 
 type Upload = { method: string; contentType: string | null; body: Buffer | null };
@@ -111,15 +111,9 @@ function turnMessages(text: string): string[] {
   ].map((message) => JSON.stringify(message));
 }
 
-export async function mockHealth(page: Page, pronunciationModel: boolean) {
+export async function mockHealth(page: Page, pronunciationModel: boolean, models = allAvailable) {
   await page.route("**/api/health", (route) =>
-    route.fulfill({
-      json: {
-        status: "ok",
-        keys: { anthropic: true, deepgram: true },
-        pronunciationModel,
-      } satisfies Health,
-    }),
+    route.fulfill({ json: testHealth({ pronunciationModel, models }) }),
   );
 }
 

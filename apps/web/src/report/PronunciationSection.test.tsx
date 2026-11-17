@@ -1,10 +1,10 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, cleanup, render, screen } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
-import type { Health } from "@triolingo/shared/health";
 import type { Report as ReportData } from "@triolingo/shared/report";
 import { afterEach, expect, test, vi } from "vitest";
 import { serve } from "../api/test-fetch";
+import { testHealth } from "../api/test-health";
 import { PronunciationSection } from "./PronunciationSection";
 import { Report } from "./Report";
 import { sampleCheck, sampleReport } from "./test-report";
@@ -40,12 +40,7 @@ function renderSection(pronunciation: Pronunciation) {
 }
 
 function health(pronunciationModel: boolean) {
-  return () =>
-    Response.json({
-      status: "ok",
-      keys: { anthropic: true, deepgram: true },
-      pronunciationModel,
-    } satisfies Health);
+  return () => Response.json(testHealth({ pronunciationModel }));
 }
 
 async function renderWaitingCheck(answer: () => Response) {

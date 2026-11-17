@@ -1,6 +1,6 @@
 import { type ReplyEvent, type ReplyRequest, replyEventSchema } from "@triolingo/shared/reply";
+import { readEventData } from "@triolingo/shared/sse";
 import { fetchOk } from "./client";
-import { readEventData } from "./sse";
 
 export async function* streamReply(
   sessionId: string,

@@ -1,19 +1,29 @@
 import { afterEach, describe, expect, mock, spyOn, test } from "bun:test";
+import type { ConversationModel } from "./conversation/model";
 import { writeSparseModel } from "./pronunciation/test-model";
 import { expectError, get, temporaryDataDir, testApp } from "./test-app";
+
+const partner: ConversationModel = {
+  async *reply() {
+    yield "Hi!";
+  },
+};
 
 afterEach(() => {
   mock.restore();
 });
 
 describe("GET /api/health", () => {
-  test("reports which keys are set, without their values", async () => {
-    const response = await get(testApp(), "/api/health");
+  test("reports which keys are set, without their values, and which models can reply", async () => {
+    const app = testApp({ conversations: { "gpt-6-astra": partner } });
+
+    const response = await get(app, "/api/health");
 
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({
       status: "ok",
-      keys: { anthropic: true, deepgram: false },
+      keys: { anthropic: true, openai: false, deepgram: false },
+      models: { "gpt-6-astra": true, "claude-sonnet-5-5": false },
       pronunciationModel: false,
     });
   });

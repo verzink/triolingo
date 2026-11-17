@@ -45,6 +45,19 @@ describe("PATCH /api/settings", () => {
     expect(readSettings(db)).toEqual(defaultSettings);
   });
 
+  test("400 for a model the app doesn't offer", async () => {
+    const db = testDb();
+
+    const response = await patchSettings(db, { partnerModel: "llama-2" });
+
+    await expectError(
+      response,
+      400,
+      'partnerModel: Invalid option: expected one of "gpt-6-astra"|"claude-sonnet-5-5"',
+    );
+    expect(readSettings(db)).toEqual(defaultSettings);
+  });
+
   test.each([
     ["an empty object", jsonRequest("PATCH", {})],
     ["a body that isn't JSON", { method: "PATCH", headers: localHeaders, body: "partnerName=Sam" }],
@@ -70,6 +83,16 @@ describe("readSettings", () => {
     const db = testDb();
     db.$client.run("INSERT INTO settings (id, data, updated_at) VALUES (1, ?, ?)", [
       JSON.stringify({ name: "Ada", theme: "dark" }),
+      Date.now(),
+    ]);
+
+    expect(readSettings(db)).toEqual({ ...defaultSettings, name: "Ada" });
+  });
+
+  test("reads a model the app no longer offers as Claude Sonnet", () => {
+    const db = testDb();
+    db.$client.run("INSERT INTO settings (id, data, updated_at) VALUES (1, ?, ?)", [
+      JSON.stringify({ name: "Ada", partnerModel: "llama-2" }),
       Date.now(),
     ]);
 

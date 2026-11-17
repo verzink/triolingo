@@ -1,0 +1,12 @@
+data: {"id":"chatcmpl-EkyvTQqFdOk5Q27KliDJJwwWHGqiS","object":"chat.completion.chunk","created":1794865995,"model":"gpt-6-astra","service_tier":"default","system_fingerprint":null,"choices":[{"index":0,"delta":{"role":"assistant","content":"","refusal":null},"finish_reason":null}],"obfuscation":"iKsk0NjIm0HUELU"}
+
+data: {"id":"chatcmpl-EkyvTQqFdOk5Q27KliDJJwwWHGqiS","object":"chat.completion.chunk","created":1794865995,"model":"gpt-6-astra","service_tier":"default","system_fingerprint":null,"choices":[{"index":0,"delta":{"content":"¡"},"finish_reason":null}],"obfuscation":""}
+
+data: {"id":"chatcmpl-EkyvTQqFdOk5Q27KliDJJwwWHGqiS","object":"chat.completion.chunk","created":1794865995,"model":"gpt-6-astra","service_tier":"default","system_fingerprint":null,"choices":[{"index":0,"delta":{"content":"El"},"finish_reason":null}],"obfuscation":"S3tcyWutFRRzyfi"}
+
+data: {"id":"chatcmpl-EkyvTQqFdOk5Q27KliDJJwwWHGqiS","object":"chat.completion.chunk","created":1794865995,"model":"gpt-6-astra","service_tier":"default","system_fingerprint":null,"choices":[{"index":0,"delta":{"content":" sábado"},"finish_reason":null}],"obfuscation":"iZIP2qSRU2"}
+
+data: {"id":"chatcmpl-EkyvTQqFdOk5Q27KliDJJwwWHGqiS","object":"chat.completion.chunk","created":1794865995,"model":"gpt-6-astra","service_tier":"default","system_fingerprint":null,"choices":[{"index":0,"delta":{},"finish_reason":"stop"}],"obfuscation":"SO2kOLWMWIp"}
+
+data: [DONE]
+

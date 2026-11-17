@@ -4,7 +4,7 @@ import type { PronunciationState } from "@triolingo/shared/pronunciation";
 import type { Review } from "@triolingo/shared/review";
 import { type Settings, defaultSettings } from "@triolingo/shared/settings";
 import { encodeWav, recordingSampleRate } from "@triolingo/shared/wav";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import type { Database } from "../db/client";
 import * as schema from "../db/schema";
 import { type TurnRow, addSession, addTurns, pronunciationResult, testDb } from "../db/test-db";
@@ -13,9 +13,10 @@ import { recordPatterns } from "../learning/patterns";
 import { ayer, reviewWith } from "../learning/test-mistakes";
 import { saveRecording } from "../recording";
 import { writeSettings } from "../settings";
-import { temporaryDataDir } from "../test-app";
+import { noModels, temporaryDataDir } from "../test-app";
 import { type AnalysisDeps, analyzeSession } from "./pipeline";
 import { queueAnalysis } from "./queue";
+import type { Reviewer } from "./review";
 import { reviewInstructions, reviewMessage } from "./review-prompt";
 import { sampleReview } from "./test-review";
 import { speech, word } from "./test-speech";
@@ -47,6 +48,8 @@ const silence = await encodeWav(
 ).bytes();
 
 const pronunciationCheckOn: Settings = { ...defaultSettings, pronunciationCheck: true };
+
+const withAstra: Settings = { ...defaultSettings, partnerModel: "gpt-6-astra" };
 
 const checked: PronunciationState = {
   status: "done",
@@ -88,13 +91,22 @@ function fakeReviewer(review: Review = sampleReview) {
   return { review: mock(() => Promise.resolve(review)) };
 }
 
-function analyze(id: string, deps: Partial<AnalysisDeps> = {}) {
+function bothModels() {
+  const astra = fakeReviewer();
+  const sonnet = fakeReviewer();
+  return { astra, sonnet, reviewers: { "gpt-6-astra": astra, "claude-sonnet-5-5": sonnet } };
+}
+
+function analyze(
+  id: string,
+  { reviewer = fakeReviewer(), ...deps }: Partial<AnalysisDeps> & { reviewer?: Reviewer } = {},
+) {
   return analyzeSession(
     {
       db,
       dataDir: dataDir.path,
       transcriber: fakeTranscriber(heard),
-      reviewer: fakeReviewer(),
+      reviewers: { ...noModels, "claude-sonnet-5-5": reviewer },
       ...deps,
     },
     id,
@@ -224,7 +236,13 @@ describe("analyzeSession", () => {
     test.each([
       ["a failing review", { reviewer: failingReviewer() }, "token limit", "reviewing", heard],
       ["no transcriber", { transcriber: null }, "DEEPGRAM_API_KEY", "queued", null],
-      ["no reviewer", { reviewer: null }, "ANTHROPIC_API_KEY", "reviewing", heard],
+      [
+        "no model to write it",
+        { reviewers: noModels },
+        "No model is available to write the feedback",
+        "reviewing",
+        heard,
+      ],
     ])("%s rejects and keeps the progress made", async (_, deps, message, status, words) => {
       const id = keptConversation();
 
@@ -244,6 +262,49 @@ describe("analyzeSession", () => {
 
       expect(storedAnalysis(id)).toMatchObject({ status: "reviewing", words: heard });
       expect(learnedCounts()).toEqual({ patterns: 0, memories: 0 });
+    });
+  });
+
+  describe("the model that writes the feedback", () => {
+    test("is the one the learner talked with", async () => {
+      const id = keptConversation({ settings: withAstra });
+      const { astra, sonnet, reviewers } = bothModels();
+
+      await analyze(id, { reviewers });
+
+      expect(astra.review).toHaveBeenCalledTimes(1);
+      expect(sonnet.review).not.toHaveBeenCalled();
+      expect(storedAnalysis(id)?.status).toBe("done");
+    });
+
+    test.each([
+      [
+        "no model, saved before the setting existed",
+        sql`json_remove(${schema.sessions.settings}, '$.partnerModel')`,
+      ],
+      [
+        "a model the app no longer offers",
+        sql`json_set(${schema.sessions.settings}, '$.partnerModel', 'llama-2')`,
+      ],
+    ])("is Claude for a conversation saved with %s", async (_, settings) => {
+      const id = keptConversation({ settings: withAstra });
+      db.update(schema.sessions).set({ settings }).where(eq(schema.sessions.id, id)).run();
+      const { astra, sonnet, reviewers } = bothModels();
+
+      await analyze(id, { reviewers });
+
+      expect(sonnet.review).toHaveBeenCalledTimes(1);
+      expect(astra.review).not.toHaveBeenCalled();
+    });
+
+    test("is the stand-in when the conversation's model is unavailable", async () => {
+      const id = keptConversation({ settings: withAstra });
+      const sonnet = fakeReviewer();
+
+      await analyze(id, { reviewers: { ...noModels, "claude-sonnet-5-5": sonnet } });
+
+      expect(sonnet.review).toHaveBeenCalledTimes(1);
+      expect(storedAnalysis(id)?.status).toBe("done");
     });
   });
 

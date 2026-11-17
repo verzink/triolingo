@@ -1,9 +1,9 @@
-import type { Health } from "@triolingo/shared/health";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { unavailableOutcome, wordCheck } from "../pronunciation/test-checks";
 import { ApiError } from "./client";
 import { modelInstalled, pendingChecks, savePronunciation } from "./pronunciation";
 import { serve } from "./test-fetch";
+import { testHealth } from "./test-health";
 
 const { sessionId } = wordCheck;
 const savePath = `/api/sessions/${sessionId}/pronunciation`;
@@ -12,12 +12,8 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function health(pronunciationModel: boolean): Health {
-  return { status: "ok", keys: { anthropic: true, deepgram: true }, pronunciationModel };
-}
-
 test.each([true, false])("modelInstalled follows the health check (%s)", async (installed) => {
-  serve({ "/api/health": () => Response.json(health(installed)) });
+  serve({ "/api/health": () => Response.json(testHealth({ pronunciationModel: installed })) });
 
   await expect(modelInstalled()).resolves.toBe(installed);
 });

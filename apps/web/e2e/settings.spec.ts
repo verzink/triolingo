@@ -1,6 +1,8 @@
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import { defaultSettings, type Settings } from "@triolingo/shared/settings";
+import { allAvailable } from "../src/api/test-health";
 import { mockHealth, mockSettings } from "./backend";
+import { expectStill } from "./motion";
 
 const installCommand = /bun run setup:model/;
 const microphoneHelp = "The one you'll talk into.";
@@ -49,6 +51,10 @@ async function openSettings(page: Page, settings?: Partial<Settings>) {
 
 function sectionLink(page: Page, name: string) {
   return page.getByRole("navigation", { name: "Sections" }).getByRole("link", { name });
+}
+
+function modelTile(page: Page, name: string) {
+  return page.locator("label", { has: page.getByRole("radio", { name }) });
 }
 
 test("saves each change right away and keeps it after a reload", async ({ page }) => {
@@ -117,7 +123,7 @@ test("rolls back a failed save without covering a tab stop", async ({ page }) =>
 
 test("jumps to a section and marks the one in view", async ({ page }) => {
   await openSettings(page);
-  await expect(sectionLink(page, "About you")).toHaveAttribute("data-current");
+  await expect(sectionLink(page, "Model")).toHaveAttribute("data-current");
 
   await sectionLink(page, "Partner").click();
 
@@ -127,6 +133,67 @@ test("jumps to a section and marks the one in view", async ({ page }) => {
   await page.keyboard.press("End");
   await expect(sectionLink(page, "App")).toHaveAttribute("data-current");
   await expect(sectionLink(page, "Partner")).not.toHaveAttribute("data-current");
+});
+
+test("saves the partner model and keeps it after a reload", async ({ page }) => {
+  const backend = await openSettings(page);
+  const astra = page.getByRole("radio", { name: "GPT-6 Astra" });
+
+  await expect(page.getByRole("radio", { name: "Claude Sonnet 5.5" })).toBeChecked();
+  await modelTile(page, "GPT-6 Astra").click();
+
+  await expect.poll(() => backend.patches).toEqual([{ partnerModel: "gpt-6-astra" }]);
+  await page.reload();
+  await expect(astra).toBeChecked();
+  await expect(astra).toHaveAccessibleDescription("Optimal");
+});
+
+test("shows Gemini 4 Carbon as coming soon and skips it with the arrow keys", async ({ page }) => {
+  const backend = await openSettings(page);
+  const gemini = page.getByRole("radio", { name: "Gemini 4 Carbon" });
+  const geminiTile = modelTile(page, "Gemini 4 Carbon");
+  const sonnet = page.getByRole("radio", { name: "Claude Sonnet 5.5" });
+
+  await expect(gemini).toBeDisabled();
+  await expect(gemini).toHaveAccessibleDescription("Smartest Coming soon");
+  await expect(geminiTile).toHaveCSS("cursor", "default");
+  await expect(geminiTile.locator("canvas")).toHaveCount(1);
+  await geminiTile.click({ force: true });
+  await expect(gemini).not.toBeChecked();
+  await sonnet.focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(page.getByRole("radio", { name: "GPT-6 Astra" })).toBeChecked();
+  await page.keyboard.press("ArrowLeft");
+
+  await expect(sonnet).toBeChecked();
+  await expect
+    .poll(() => backend.patches)
+    .toEqual([{ partnerModel: "gpt-6-astra" }, { partnerModel: "claude-sonnet-5-5" }]);
+});
+
+test("greys out a model without its key", async ({ page }) => {
+  const backend = await openSettings(page);
+  await mockHealth(page, true, { ...allAvailable, "gpt-6-astra": false });
+  await page.reload();
+  const astra = page.getByRole("radio", { name: "GPT-6 Astra" });
+
+  await expect(astra).toBeDisabled();
+  await expect(astra).toHaveAccessibleDescription("Temporarily unavailable");
+  await expect(modelTile(page, "GPT-6 Astra").locator("canvas")).toHaveCount(0);
+  await modelTile(page, "GPT-6 Astra").click({ force: true });
+
+  await expect(astra).not.toBeChecked();
+  expect(backend.patches).toEqual([]);
+});
+
+test("lets the snow drift and holds it still with reduced motion", async ({ page }) => {
+  await openSettings(page);
+  const astra = modelTile(page, "GPT-6 Astra");
+  const first = await astra.screenshot();
+
+  await expect.poll(() => astra.screenshot()).not.toEqual(first);
+  await page.getByRole("switch", { name: "Reduce motion" }).click();
+  await expectStill(astra);
 });
 
 test("saves the voice for the practice language and plays its sample", async ({ page }) => {
@@ -226,16 +293,25 @@ test("tests the microphone without saving and names the microphones", async ({ p
 test("keeps states visible in forced colors", async ({ page }) => {
   await page.emulateMedia({ forcedColors: "active" });
   await openSettings(page, { memory: true, reduceMotion: false });
+  await expect(page.getByRole("radio", { name: "Gemini 4 Carbon" })).toBeDisabled();
   const on = page.getByRole("switch", { name: "Memory" });
   const off = page.getByRole("switch", { name: "Reduce motion" });
+  const tileBorders = await Promise.all(
+    ["Claude Sonnet 5.5", "GPT-6 Astra", "Gemini 4 Carbon"].map((name) =>
+      borderOf(modelTile(page, name)),
+    ),
+  );
+
+  expect(new Set(tileBorders).size).toBe(3);
+  await expect(modelTile(page, "GPT-6 Astra").locator("canvas")).toBeHidden();
 
   await expect(on).not.toHaveCSS("background-color", await backgroundOf(off));
   await expect(on.locator("span")).not.toHaveCSS(
     "background-color",
     await backgroundOf(off.locator("span")),
   );
-  expect(await borderOf(sectionLink(page, "About you"))).not.toBe(
-    await borderOf(sectionLink(page, "Practice")),
+  expect(await borderOf(sectionLink(page, "Model"))).not.toBe(
+    await borderOf(sectionLink(page, "About you")),
   );
   await page.getByRole("button", { name: "Test the microphone" }).click();
 

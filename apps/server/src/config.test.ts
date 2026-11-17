@@ -7,6 +7,7 @@ describe("loadConfig", () => {
   test("defaults", () => {
     expect(loadConfig({}, home)).toEqual({
       anthropicApiKey: null,
+      openaiApiKey: null,
       deepgramApiKey: null,
       dataDir: "/Users/test/Library/Application Support/Triolingo",
       port: 8787,
@@ -17,6 +18,7 @@ describe("loadConfig", () => {
   test("reads the environment", () => {
     const env = {
       ANTHROPIC_API_KEY: "anthropic-test-key",
+      OPENAI_API_KEY: "openai-test-key",
       DEEPGRAM_API_KEY: "deepgram-test-key",
       TRIOLINGO_DATA_DIR: "/tmp/triolingo",
       TRIOLINGO_WEB_PORT: "5180",
@@ -24,6 +26,7 @@ describe("loadConfig", () => {
 
     expect(loadConfig(env, home)).toEqual({
       anthropicApiKey: "anthropic-test-key",
+      openaiApiKey: "openai-test-key",
       deepgramApiKey: "deepgram-test-key",
       dataDir: "/tmp/triolingo",
       port: 8787,
@@ -32,9 +35,13 @@ describe("loadConfig", () => {
   });
 
   test("empty keys count as missing", () => {
-    const config = loadConfig({ ANTHROPIC_API_KEY: "", DEEPGRAM_API_KEY: "" }, home);
+    const env = { ANTHROPIC_API_KEY: "", OPENAI_API_KEY: "", DEEPGRAM_API_KEY: "" };
 
-    expect(config).toMatchObject({ anthropicApiKey: null, deepgramApiKey: null });
+    expect(loadConfig(env, home)).toMatchObject({
+      anthropicApiKey: null,
+      openaiApiKey: null,
+      deepgramApiKey: null,
+    });
   });
 
   test("an empty web port falls back to 5173", () => {

@@ -4,6 +4,7 @@ import { settingsQuery } from "../api/queries";
 import { AboutYouSection } from "../settings/AboutYouSection";
 import { AppSection } from "../settings/AppSection";
 import { FeedbackSection } from "../settings/FeedbackSection";
+import { ModelSection } from "../settings/ModelSection";
 import { PartnerSection } from "../settings/PartnerSection";
 import { PracticeSection } from "../settings/PracticeSection";
 import { PromoCard } from "../settings/PromoCard";
@@ -27,6 +28,7 @@ function SettingsPage() {
         <div className="mt-8 grid gap-6 lg:grid-cols-[12rem_minmax(0,1fr)] xl:grid-cols-[12.5rem_minmax(0,1fr)_17.5rem]">
           <SectionNav />
           <div className="space-y-6">
+            <ModelSection settings={settings} save={save} />
             <AboutYouSection settings={settings} save={save} />
             <PracticeSection settings={settings} save={save} />
             <PartnerSection settings={settings} save={save} />

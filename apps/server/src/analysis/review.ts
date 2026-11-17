@@ -6,16 +6,18 @@ export type ReviewRequest = { system: string; message: string };
 
 export type Reviewer = { review(request: ReviewRequest): Promise<Review> };
 
+export const reviewJsonSchema = z.toJSONSchema(reviewSchema, {
+  override: ({ jsonSchema }) => {
+    if (jsonSchema.type === "integer") {
+      delete jsonSchema.minimum;
+      delete jsonSchema.maximum;
+    }
+  },
+});
+
 const reviewFormat = {
   type: "json_schema",
-  schema: z.toJSONSchema(reviewSchema, {
-    override: ({ jsonSchema }) => {
-      if (jsonSchema.type === "integer") {
-        delete jsonSchema.minimum;
-        delete jsonSchema.maximum;
-      }
-    },
-  }),
+  schema: reviewJsonSchema,
 } satisfies Anthropic.Beta.BetaJSONOutputFormat;
 
 function reviewParams(system: string, message: string) {

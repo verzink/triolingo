@@ -7,22 +7,24 @@ partner in English, Spanish, French, German, Italian or Dutch, then get feedback
 actually said. Stats tracks your progress, and for English there's a pronunciation check that runs
 on the device.
 
-Claude (Anthropic) plays the partner and writes the feedback, and Deepgram handles the speech.
-GPT-6 Astra (OpenAI) can do both instead. Everything else runs locally. There are no accounts.
+GPT-6.2 Astra (OpenAI) plays the partner and writes the feedback, and Deepgram handles the speech.
+Claude (Anthropic) can do both instead. Everything else runs locally. There are no accounts.
 
 ## Quick start
 
 It needs macOS, Bun 1.4, Google Chrome, a Deepgram API key and a key for at least one model:
-Anthropic for Claude or OpenAI for GPT-6 Astra.
+OpenAI for GPT-6.2 Astra or Anthropic for Claude.
 
 ```sh
 bun install
-cp .env.example .env   # fill in DEEPGRAM_API_KEY and ANTHROPIC_API_KEY or OPENAI_API_KEY
+cp .env.example .env   # fill in DEEPGRAM_API_KEY and OPENAI_API_KEY or ANTHROPIC_API_KEY
 bun start
 ```
 
 `bun start` builds the web app and serves it at http://localhost:8787. Open it in Chrome and press
 Start practice. Wear headphones if you can, or the partner may hear itself and stop mid-sentence.
+On its first start the server also downloads the 632 MB pronunciation model in the background (see
+[Pronunciation check](#pronunciation-check)).
 
 Stick to `localhost` rather than the `127.0.0.1` in the server log. Chrome keeps the microphone
 permission and the installed app separately for each. Your data goes to
@@ -51,27 +53,31 @@ absolute path.
 
 ## Models
 
-Settings lists the models smartest first: Gemini 4 Carbon, which is coming soon, GPT-6 Astra and
-Claude Sonnet 5.5, the default. The model you pick talks with you and then writes the feedback.
-With Claude, Sonnet 5.5 talks and Opus 5.5 writes the feedback. GPT-6 Astra needs `OPENAI_API_KEY`
+Settings lists the models smartest first: Gemini 4 Carbon, which is coming soon, GPT-6.2 Astra, the
+default, and Claude Sonnet 5.5. The model you pick talks with you and then writes the feedback.
+With Claude, Sonnet 5.5 talks and Opus 5.5 writes the feedback. GPT-6.2 Astra needs `OPENAI_API_KEY`
 in `.env`, and Claude needs `ANTHROPIC_API_KEY`.
 
 A model without its key shows as temporarily unavailable, so to take one away on this computer,
-leave its key out. If it's the one you picked, Claude Sonnet 5.5 takes its place, or the smartest
-model left if Claude is unavailable too, and your pick comes back with the key. A conversation
+leave its key out. If it's the one you picked, GPT-6.2 Astra takes its place, or the smartest model
+left if GPT-6.2 Astra is unavailable too, and your pick comes back with the key. A conversation
 keeps its model to the end, and the same model writes its feedback unless it's gone by then.
 
 ## Pronunciation check
 
-The check runs in Chrome and needs WebGPU with the `shader-f16` feature. The phoneme model is a
-one-time 632 MB download into the data folder:
+The check runs in Chrome and needs WebGPU with the `shader-f16` feature. It's on by default: "Check
+my pronunciation" in Settings, under Feedback. Its phoneme model is a one-time 632 MB download into
+the data folder, and the server fetches it in the background, at startup while the check is on and
+as soon as you turn the check on. Settings and the report show the progress, and a check that waits
+for the model runs once it's in. If the download fails, press Try again there or download the model
+from the terminal:
 
 ```sh
 bun run setup:model
 ```
 
-Then turn on "Check my pronunciation" in Settings, under Feedback. After each English conversation,
-the report lists the sounds that came out differently, with your audio, and Stats tracks them.
+After each English conversation, the report lists the sounds that came out differently, with your
+audio, and Stats tracks them.
 
 [ADR-0002](docs/adr/0002-phoneme-model-on-webgpu.md) explains why the model runs on WebGPU. The
 thresholds and the American variants the check accepts are in
@@ -113,7 +119,7 @@ The live conversation runs in the browser. An audio worklet streams the micropho
 Flux, which transcribes it and decides when your turn ends. The browser talks to Deepgram through a
 WebSocket relay on the local server that keeps the API key out of the page
 ([ADR-0001](docs/adr/0001-deepgram-through-a-local-relay.md)). An XState machine then asks the
-server for a reply from the partner model: Claude Sonnet 5.5 through the Anthropic SDK or GPT-6
+server for a reply from the partner model: Claude Sonnet 5.5 through the Anthropic SDK or GPT-6.2
 Astra through the OpenAI Chat Completions API. Each sentence goes to Aura-2 as soon as it has
 streamed in, and the partner starts speaking before the rest of the reply arrives.
 
@@ -127,8 +133,8 @@ then runs the phoneme model on WebGPU ([ADR-0002](docs/adr/0002-phoneme-model-on
 ## Limitations
 
 - The partner answers about 3.4 s after you stop talking (median of three test conversations,
-  through a VPN). About half of that is Flux deciding your turn is over. GPT-6 Astra is slower to
-  start a reply: its first words take a median of 2.4 s (three test replies).
+  through a VPN). About half of that is Flux deciding your turn is over. GPT-6.2 Astra is slower to
+  start a reply: its first words take a median of 2.0 s (three test replies).
 - Chrome only. The server doesn't answer range requests, and Safari needs them to play the mistake
   clips.
 - The feedback only sees what speech recognition heard. Recognition sometimes fixes a mistake

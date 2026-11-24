@@ -2,7 +2,8 @@ import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-quer
 import { act, cleanup, renderHook } from "@testing-library/react";
 import { defaultSettings, type Settings, settingsSchema } from "@triolingo/shared/settings";
 import { afterEach, assert, beforeEach, expect, test, vi } from "vitest";
-import { settingsQuery } from "../api/queries";
+import { healthQuery, settingsQuery } from "../api/queries";
+import { testHealth } from "../api/test-health";
 import { useSaveSettings } from "./save-settings";
 
 type Method = "GET" | "PATCH";
@@ -67,11 +68,26 @@ async function renderSaveSettings() {
   await server.answer("GET");
   return {
     server,
+    client,
     settings: () => result.current.settings,
     failed: () => result.current.failed,
     save: (patch: Partial<Settings>) => act(() => result.current.save(patch)),
   };
 }
+
+test("checks on the pronunciation model again once the check is turned on", async () => {
+  const { server, client, save } = await renderSaveSettings();
+  client.setQueryData(healthQuery.queryKey, testHealth({ pronunciationModel: false }));
+  const healthInvalidated = () => client.getQueryState(healthQuery.queryKey)?.isInvalidated;
+
+  save({ level: "C1" });
+  await server.answer("PATCH");
+  expect(healthInvalidated()).toBe(false);
+
+  save({ pronunciationCheck: true });
+  await server.answer("PATCH");
+  expect(healthInvalidated()).toBe(true);
+});
 
 test("shows a change before the server saves it", async () => {
   const { save, settings } = await renderSaveSettings();

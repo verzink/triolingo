@@ -16,6 +16,10 @@ export async function modelInstalled(): Promise<boolean> {
   return health.pronunciationModel;
 }
 
+export async function startModelDownload(): Promise<void> {
+  await fetchOk("/api/pronunciation/model", { method: "POST" });
+}
+
 export function pendingChecks(): Promise<PendingCheck[]> {
   return fetchJson("/api/pronunciation/pending", pendingCheckListSchema);
 }

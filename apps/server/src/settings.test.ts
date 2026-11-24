@@ -1,11 +1,11 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, mock, test } from "bun:test";
 import { type Settings, defaultSettings } from "@triolingo/shared/settings";
 import { sql } from "drizzle-orm";
 import type { Database } from "./db/client";
 import * as schema from "./db/schema";
 import { testDb } from "./db/test-db";
 import { readSettings, writeSettings } from "./settings";
-import { expectError, get, jsonRequest, localHeaders, testApp } from "./test-app";
+import { expectError, get, idleDownloader, jsonRequest, localHeaders, testApp } from "./test-app";
 
 function patchSettings(db: Database, body: unknown) {
   return testApp({ db }).request("/api/settings", jsonRequest("PATCH", body));
@@ -34,6 +34,21 @@ describe("PATCH /api/settings", () => {
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual(merged);
     expect(readSettings(db)).toEqual(merged);
+  });
+
+  test("turning the pronunciation check on starts the model download", async () => {
+    const start = mock(() => Promise.resolve());
+    const app = testApp({ modelDownloader: { ...idleDownloader, start } });
+    const patch = (body: Partial<Settings>) =>
+      app.request("/api/settings", jsonRequest("PATCH", body));
+
+    await patch({ pronunciationCheck: false });
+    await patch({ name: "Ada" });
+    expect(start).not.toHaveBeenCalled();
+
+    await patch({ pronunciationCheck: true });
+    await patch({ name: "Bo" });
+    expect(start).toHaveBeenCalledTimes(1);
   });
 
   test("400 names the invalid field and saves nothing", async () => {
@@ -89,7 +104,7 @@ describe("readSettings", () => {
     expect(readSettings(db)).toEqual({ ...defaultSettings, name: "Ada" });
   });
 
-  test("reads a model the app no longer offers as Claude Sonnet", () => {
+  test("reads a model the app no longer offers as the default", () => {
     const db = testDb();
     db.$client.run("INSERT INTO settings (id, data, updated_at) VALUES (1, ?, ?)", [
       JSON.stringify({ name: "Ada", partnerModel: "llama-2" }),

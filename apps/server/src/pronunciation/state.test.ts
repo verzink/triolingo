@@ -8,6 +8,8 @@ import { initialPronunciation, pronunciationMetrics } from "./state";
 
 const checkOn: Settings = { ...defaultSettings, pronunciationCheck: true };
 
+const checkOff: Settings = { ...defaultSettings, pronunciationCheck: false };
+
 const result = pronunciationResult({ correctPct: 92.5, unreducedWords: 3 });
 
 const noMetrics = { correctSounds: null, unreducedVowels: null };
@@ -24,7 +26,7 @@ describe("initialPronunciation", () => {
   });
 
   test.each([
-    ["the check is off", "en", defaultSettings, ["I", "went"]],
+    ["the check is off", "en", checkOff, ["I", "went"]],
     ["the language is Spanish", "es", checkOn, ["Fui", "a", "casa."]],
     ["the learner said only fillers", "en", checkOn, ["Um,", "uh"]],
     ["the learner said nothing", "en", checkOn, []],

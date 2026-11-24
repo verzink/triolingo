@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import type { Settings } from "@triolingo/shared/settings";
-import { settingsQuery } from "../api/queries";
+import { healthQuery, settingsQuery } from "../api/queries";
 import { saveSettings } from "../api/settings";
 
 const mutationKey = ["settings"];
@@ -23,6 +23,11 @@ export function useSaveSettings(): { save: (patch: Partial<Settings>) => void; f
     onError: (_error, _patch, previous) => {
       if (isLastSave()) {
         queryClient.setQueryData(settingsQuery.queryKey, previous);
+      }
+    },
+    onSuccess: (_settings, patch) => {
+      if (patch.pronunciationCheck === true) {
+        void queryClient.invalidateQueries({ queryKey: healthQuery.queryKey });
       }
     },
     onSettled: () => {

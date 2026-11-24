@@ -15,7 +15,7 @@ vi.mock("../motion", () => ({ useReducedMotion: () => false }));
 
 const tiles = [
   ["Gemini 4 Carbon", "Smartest Coming soon"],
-  ["GPT-6 Astra", "Optimal"],
+  ["GPT-6.2 Astra", "Optimal"],
   ["Claude Sonnet 5.5", "Fastest"],
 ] as const;
 
@@ -59,7 +59,7 @@ test("lists the models smartest first, each with its note", () => {
   for (const [name, description] of tiles) {
     expect(screen.queryByRole("radio", { name, description })).not.toBeNull();
   }
-  expect(screen.getByRole("radio", { checked: true })).toBe(radio("Claude Sonnet 5.5"));
+  expect(screen.getByRole("radio", { checked: true })).toBe(radio("GPT-6.2 Astra"));
 });
 
 test("shows Gemini 4 Carbon as coming soon, and it can't be picked", async () => {
@@ -78,18 +78,18 @@ test("saves the model picked", async () => {
   serveModels(allAvailable);
   const { save } = renderSection();
 
-  await userEvent.click(screen.getByText("GPT-6 Astra"));
+  await userEvent.click(screen.getByText("Claude Sonnet 5.5"));
 
-  expect(save).toHaveBeenCalledExactlyOnceWith({ partnerModel: "gpt-6-astra" });
+  expect(save).toHaveBeenCalledExactlyOnceWith({ partnerModel: "claude-sonnet-5-5" });
 });
 
 test("greys out a model without its key", async () => {
   serveModels(withoutAstra);
   const { save } = renderSection();
-  const astra = radio("GPT-6 Astra");
+  const astra = radio("GPT-6.2 Astra");
 
   await vi.waitFor(() => expect(astra).toHaveProperty("disabled", true));
-  await userEvent.click(screen.getByText("GPT-6 Astra"));
+  await userEvent.click(screen.getByText("GPT-6.2 Astra"));
 
   expect(screen.queryByRole("radio", { description: "Temporarily unavailable" })).toBe(astra);
   expect(save).not.toHaveBeenCalled();
@@ -98,7 +98,7 @@ test("greys out a model without its key", async () => {
 test("checks the stand-in for an unavailable saved model and says why", async () => {
   serveModels(withoutAstra);
   renderSection({ partnerModel: "gpt-6-astra" });
-  const note = "GPT-6 Astra is temporarily unavailable, so Claude Sonnet 5.5 takes its place.";
+  const note = "GPT-6.2 Astra is temporarily unavailable, so Claude Sonnet 5.5 takes its place.";
 
   await screen.findByText(note);
 
@@ -117,5 +117,5 @@ test("keeps every model open while the health check fails", async () => {
   expect(screen.getAllByRole("radio").filter((input) => input.hasAttribute("disabled"))).toEqual([
     radio("Gemini 4 Carbon"),
   ]);
-  expect(screen.getByRole("radio", { checked: true })).toBe(radio("GPT-6 Astra"));
+  expect(screen.getByRole("radio", { checked: true })).toBe(radio("GPT-6.2 Astra"));
 });

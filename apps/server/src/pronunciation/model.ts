@@ -18,8 +18,8 @@ function hasSize(path: string, size: number): boolean {
   return statSync(path, { throwIfNoEntry: false })?.size === size;
 }
 
-export function hasModel(dataDir: string): boolean {
-  return hasSize(modelPath(dataDir), phonemeModel.size);
+export function hasModel(dataDir: string, pin: ModelPin = phonemeModel): boolean {
+  return hasSize(modelPath(dataDir), pin.size);
 }
 
 async function fileSha256(path: string): Promise<string> {

@@ -30,7 +30,7 @@ describe("createPartners", () => {
     });
   });
 
-  test("GPT-6 Astra replies and writes the feedback through the OpenAI API", async () => {
+  test("GPT-6.2 Astra replies and writes the feedback through the OpenAI API", async () => {
     const { fetchChat, requests } = replayingStream(
       chatStream(textDeltas(JSON.stringify(sampleReview))),
     );
@@ -38,7 +38,7 @@ describe("createPartners", () => {
     const conversation = conversations["gpt-6-astra"];
     const reviewer = reviewers["gpt-6-astra"];
     if (conversation === null || reviewer === null) {
-      throw new Error("GPT-6 Astra is missing");
+      throw new Error("GPT-6.2 Astra is missing");
     }
 
     const signal = new AbortController().signal;
@@ -50,8 +50,8 @@ describe("createPartners", () => {
       ["https://api.openai.com/v1/chat/completions", "Bearer openai-test-key"],
     ]);
     expect(await Promise.all(requests.map((request) => request.json()))).toMatchObject([
-      { model: "gpt-6-astra", reasoning_effort: "low" },
-      { model: "gpt-6-astra", reasoning_effort: "high" },
+      { model: "gpt-6.2-astra", reasoning_effort: "low" },
+      { model: "gpt-6.2-astra", reasoning_effort: "high" },
     ]);
   });
 });

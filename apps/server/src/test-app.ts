@@ -12,6 +12,7 @@ import type { Database } from "./db/client";
 import { testDb } from "./db/test-db";
 import { deepgramUrl } from "./deepgram-relay";
 import type { ByModel } from "./partners";
+import type { ModelDownloader } from "./pronunciation/download";
 import type { Phonemizer } from "./pronunciation/g2p";
 import type { VoiceCatalog } from "./voices";
 
@@ -37,6 +38,11 @@ const idleQueue: AnalysisQueue = { wake: () => Promise.resolve() };
 
 const noPhones: Phonemizer = () => [];
 
+export const idleDownloader: ModelDownloader = {
+  state: () => null,
+  start: () => Promise.resolve(),
+};
+
 export const localHeaders = { Host: `127.0.0.1:${config.port}` };
 
 export const shortRecording = await encodeWav(
@@ -52,6 +58,7 @@ export function testApp({
   deepgram,
   dataDir = config.dataDir,
   loadPhonemizer = () => Promise.resolve(noPhones),
+  modelDownloader = idleDownloader,
   webDir = null,
 }: {
   db?: Database;
@@ -61,6 +68,7 @@ export function testApp({
   deepgram?: { apiKey: string; url: string };
   dataDir?: string;
   loadPhonemizer?: () => Promise<Phonemizer>;
+  modelDownloader?: ModelDownloader;
   webDir?: string | null;
 } = {}) {
   return createApp({
@@ -71,6 +79,7 @@ export function testApp({
     analysisQueue,
     deepgramUrl: deepgram?.url ?? deepgramUrl,
     loadPhonemizer,
+    modelDownloader,
     webDir,
   });
 }

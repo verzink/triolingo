@@ -1,7 +1,12 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { unavailableOutcome, wordCheck } from "../pronunciation/test-checks";
 import { ApiError } from "./client";
-import { modelInstalled, pendingChecks, savePronunciation } from "./pronunciation";
+import {
+  modelInstalled,
+  pendingChecks,
+  savePronunciation,
+  startModelDownload,
+} from "./pronunciation";
 import { serve } from "./test-fetch";
 import { testHealth } from "./test-health";
 
@@ -16,6 +21,15 @@ test.each([true, false])("modelInstalled follows the health check (%s)", async (
   serve({ "/api/health": () => Response.json(testHealth({ pronunciationModel: installed })) });
 
   await expect(modelInstalled()).resolves.toBe(installed);
+});
+
+test("startModelDownload asks the server to download the model", async () => {
+  const fetchMock = serve({
+    "/api/pronunciation/model": () => new Response(null, { status: 202 }),
+  });
+
+  await expect(startModelDownload()).resolves.toBeUndefined();
+  expect(fetchMock).toHaveBeenCalledWith("/api/pronunciation/model", { method: "POST" });
 });
 
 test("pendingChecks lists the conversations waiting for a check", async () => {

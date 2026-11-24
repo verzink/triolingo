@@ -19,7 +19,7 @@ export function createPartners(
   fetchChat: Fetch = fetch,
 ): Partners {
   const claude = anthropicApiKey === null ? null : new Anthropic({ apiKey: anthropicApiKey });
-  const astra = openaiApiKey === null ? null : { apiKey: openaiApiKey, model: "gpt-6-astra" };
+  const astra = openaiApiKey === null ? null : { apiKey: openaiApiKey, model: "gpt-6.2-astra" };
   return {
     conversations: {
       "gpt-6-astra": astra === null ? null : createChatConversation(astra, fetchChat),

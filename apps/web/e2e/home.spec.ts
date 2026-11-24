@@ -184,6 +184,7 @@ test("draws an edge around the Start button in forced colors", async ({ page }) 
 
 test("answers out loud, with subtitles in the practice language", async ({ page }) => {
   const backend = await startTalking(page, {
+    settings: { subtitles: true },
     practiceLanguage: "es",
     replies: ["Qué bien. ¿Adónde fuiste?"],
   });
@@ -228,7 +229,10 @@ test("subtitles follow the setting and the toggle", async ({ page }) => {
 });
 
 test("holding Space holds the reply until release", async ({ page }) => {
-  const backend = await startTalking(page, { replies: ["Nice to meet you. What do you design?"] });
+  const backend = await startTalking(page, {
+    settings: { subtitles: true },
+    replies: ["Nice to meet you. What do you design?"],
+  });
   await expect(page.getByRole("button", { name: "End" })).toBeFocused();
 
   await page.keyboard.down("Space");

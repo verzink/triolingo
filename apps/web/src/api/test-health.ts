@@ -11,6 +11,7 @@ export function testHealth(patch: Partial<Health> = {}): Health {
     keys: { anthropic: true, openai: true, deepgram: true },
     models: allAvailable,
     pronunciationModel: true,
+    pronunciationModelDownload: null,
     ...patch,
   };
 }

@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, mock, spyOn, test } from "bun:test";
+import type { ModelDownload } from "@triolingo/shared/health";
 import type { ConversationModel } from "./conversation/model";
 import { writeSparseModel } from "./pronunciation/test-model";
-import { expectError, get, temporaryDataDir, testApp } from "./test-app";
+import { expectError, get, idleDownloader, temporaryDataDir, testApp } from "./test-app";
 
 const partner: ConversationModel = {
   async *reply() {
@@ -25,6 +26,7 @@ describe("GET /api/health", () => {
       keys: { anthropic: true, openai: false, deepgram: false },
       models: { "gpt-6-astra": true, "claude-sonnet-5-5": false },
       pronunciationModel: false,
+      pronunciationModelDownload: null,
     });
   });
 
@@ -35,6 +37,18 @@ describe("GET /api/health", () => {
     const response = await get(testApp({ dataDir: dataDir.path }), "/api/health");
 
     expect(await response.json()).toMatchObject({ pronunciationModel: true });
+  });
+
+  test("reports how far the model download has got", async () => {
+    const downloading: ModelDownload = { status: "downloading", percent: 40 };
+    const app = testApp({ modelDownloader: { ...idleDownloader, state: () => downloading } });
+
+    const response = await get(app, "/api/health");
+
+    expect(await response.json()).toMatchObject({
+      pronunciationModel: false,
+      pronunciationModelDownload: downloading,
+    });
   });
 });
 

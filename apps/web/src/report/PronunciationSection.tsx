@@ -1,11 +1,9 @@
-import { useQuery } from "@tanstack/react-query";
 import { metrics } from "@triolingo/shared/metrics";
 import type { Report } from "@triolingo/shared/report";
 import type { ReactNode } from "react";
-import { healthQuery } from "../api/queries";
 import { snippetUrl } from "../api/sessions";
 import type { ClipPlayer } from "../audio/clip-player";
-import { Command } from "../ui/Command";
+import { ModelDownloadButton, useModelState } from "../pronunciation/ModelDownload";
 import { Section } from "../ui/Section";
 import { metricValue, timesText } from "./format";
 import { SnippetButton } from "./SnippetButton";
@@ -17,15 +15,11 @@ type DoneCheck = Extract<Pronunciation, { status: "done" }>;
 
 type HeardWord = DoneCheck["unclear"][number] & { stressed?: string | null };
 
-const missingModelLine = (
-  <>
-    The check starts once the pronunciation model is installed. Run{" "}
-    <Command>bun run setup:model</Command> in the project folder, then reload this page.
-  </>
-);
 const backgroundLine =
   "The check runs in the background on this computer and shows up here when it's done.";
 const unavailableLine = "The pronunciation check needs a browser with WebGPU, such as Chrome.";
+const progressBar =
+  "mt-3 block h-1.5 w-full max-w-sm appearance-none overflow-hidden rounded-full bg-raised forced-colors:appearance-auto [&::-webkit-progress-bar]:bg-raised [&::-webkit-progress-value]:bg-accent-bright";
 const stressTip =
   "Say the vowel in capitals loudest and longest, and let the other vowels shrink to a quick, relaxed uh.";
 
@@ -61,8 +55,37 @@ function StatusLine({ status }: { status: Pronunciation["status"] }) {
 }
 
 function PendingLine() {
-  const { data: health } = useQuery(healthQuery);
-  return <p>{health?.pronunciationModel === false ? missingModelLine : backgroundLine}</p>;
+  const model = useModelState();
+  if (model.status === "downloading") {
+    return (
+      <>
+        <p>Downloading the pronunciation model. The check starts when it's done.</p>
+        <progress
+          aria-label="Pronunciation model"
+          max={100}
+          value={model.percent}
+          className={progressBar}
+        />
+      </>
+    );
+  }
+  if (model.status === "failed") {
+    return (
+      <>
+        <p>The pronunciation model didn't download, so the check can't start.</p>
+        <ModelDownloadButton label="Try again" />
+      </>
+    );
+  }
+  if (model.status === "missing") {
+    return (
+      <>
+        <p>The check starts once the pronunciation model is installed.</p>
+        <ModelDownloadButton label="Download it now" />
+      </>
+    );
+  }
+  return <p>{backgroundLine}</p>;
 }
 
 function Findings({

@@ -1,7 +1,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { modelInstalled, pendingChecks, savePronunciation } from "../api/pronunciation";
-import { analysisQuery } from "../api/queries";
+import { analysisQuery, healthQuery } from "../api/queries";
 import { Conversation } from "../conversation/context";
 import { conversationStatus } from "../conversation/machine";
 import { checkPronunciation } from "./check";
@@ -33,6 +33,8 @@ export function useBackgroundChecks(busy: boolean): void {
     enabled: savedSessionId !== undefined,
   });
   const analysisStatus = analysis?.status;
+  const { data: health } = useQuery(healthQuery);
+  const modelReady = health?.pronunciationModel === true;
 
   useEffect(() => {
     if (busy) {
@@ -47,4 +49,10 @@ export function useBackgroundChecks(busy: boolean): void {
       void runner.wake();
     }
   }, [analysisStatus, runner]);
+
+  useEffect(() => {
+    if (modelReady && !busy) {
+      void runner.wake();
+    }
+  }, [modelReady, busy, runner]);
 }

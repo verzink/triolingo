@@ -5,11 +5,11 @@ export const partnerModelIds = ["gpt-6-astra", "claude-sonnet-5-5"] as const;
 export type PartnerModelId = (typeof partnerModelIds)[number];
 
 export const partnerModels: Record<PartnerModelId, { name: string; blurb: string }> = {
-  "gpt-6-astra": { name: "GPT-6 Astra", blurb: "Optimal" },
+  "gpt-6-astra": { name: "GPT-6.2 Astra", blurb: "Optimal" },
   "claude-sonnet-5-5": { name: "Claude Sonnet 5.5", blurb: "Fastest" },
 };
 
-export const defaultPartnerModel: PartnerModelId = "claude-sonnet-5-5";
+export const defaultPartnerModel: PartnerModelId = "gpt-6-astra";
 
 export const partnerModelSchema = z.enum(partnerModelIds);
 

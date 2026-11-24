@@ -1,7 +1,9 @@
-import { useQuery } from "@tanstack/react-query";
 import { explanationLanguages, type Settings, settingsSchema } from "@triolingo/shared/settings";
-import { healthQuery } from "../api/queries";
-import { Command } from "../ui/Command";
+import {
+  type ModelState,
+  ModelDownloadButton,
+  useModelState,
+} from "../pronunciation/ModelDownload";
 import { ChoiceField, SelectField, SwitchField } from "./fields";
 import { SettingsSection } from "./SettingsSection";
 
@@ -17,12 +19,6 @@ const strictnessHints: Record<Settings["strictness"], string> = {
 
 const pronunciationHelp =
   "After English conversations, this computer listens again for sounds that came out differently. Needs a browser with WebGPU, like Chrome.";
-const missingModelHelp = (
-  <>
-    {pronunciationHelp} Its 632 MB model isn't installed yet. Run{" "}
-    <Command>bun run setup:model</Command> in the project folder, then reload this page.
-  </>
-);
 
 const languageOptions = settingsSchema.shape.explanationLanguage
   .unwrap()
@@ -34,6 +30,21 @@ const strictnessOptions = settingsSchema.shape.strictness.unwrap().options.map((
   hint: strictnessHints[strictness],
 }));
 
+function modelNote(model: ModelState, checkOn: boolean): string | null {
+  if (model.status === "downloading") {
+    return `Downloading its 632 MB model: ${model.percent}%.`;
+  }
+  if (model.status === "failed") {
+    return `Its 632 MB model didn't download (${model.message}).`;
+  }
+  if (model.status === "missing") {
+    return checkOn
+      ? "Its 632 MB model isn't installed yet."
+      : "Turning it on downloads its 632 MB model once.";
+  }
+  return null;
+}
+
 export function FeedbackSection({
   settings,
   save,
@@ -41,7 +52,10 @@ export function FeedbackSection({
   settings: Settings;
   save: (patch: Partial<Settings>) => void;
 }) {
-  const { data: health } = useQuery(healthQuery);
+  const model = useModelState();
+  const note = modelNote(model, settings.pronunciationCheck);
+  const canStart =
+    model.status === "failed" || (model.status === "missing" && settings.pronunciationCheck);
 
   return (
     <SettingsSection id="feedback" title="Feedback">
@@ -58,12 +72,19 @@ export function FeedbackSection({
         value={settings.strictness}
         onChange={(strictness) => save({ strictness })}
       />
-      <SwitchField
-        label="Check my pronunciation"
-        help={health?.pronunciationModel === false ? missingModelHelp : pronunciationHelp}
-        checked={settings.pronunciationCheck}
-        onChange={(pronunciationCheck) => save({ pronunciationCheck })}
-      />
+      <div>
+        <SwitchField
+          label="Check my pronunciation"
+          help={note === null ? pronunciationHelp : `${pronunciationHelp} ${note}`}
+          checked={settings.pronunciationCheck}
+          onChange={(pronunciationCheck) => save({ pronunciationCheck })}
+        />
+        {canStart && (
+          <ModelDownloadButton
+            label={model.status === "failed" ? "Try again" : "Download it now"}
+          />
+        )}
+      </div>
     </SettingsSection>
   );
 }

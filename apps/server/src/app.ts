@@ -12,6 +12,7 @@ import { createDeepgramRelay } from "./deepgram-relay";
 import { localOnly } from "./local-only";
 import { type ByModel, availableModels } from "./partners";
 import { deletePracticeData } from "./practice-data";
+import type { ModelDownloader } from "./pronunciation/download";
 import type { Phonemizer } from "./pronunciation/g2p";
 import { hasModel } from "./pronunciation/model";
 import { pronunciationRoutes } from "./pronunciation/routes";
@@ -30,6 +31,7 @@ export type AppDeps = {
   analysisQueue: AnalysisQueue;
   deepgramUrl: string;
   loadPhonemizer: () => Promise<Phonemizer>;
+  modelDownloader: ModelDownloader;
   webDir: string | null;
 };
 
@@ -37,7 +39,7 @@ const patchBodySchema = z
   .looseObject({})
   .refine((body) => Object.keys(body).length > 0, "Nothing to update");
 
-function health({ config, conversations }: AppDeps): Health {
+function health({ config, conversations, modelDownloader }: AppDeps): Health {
   return {
     status: "ok",
     keys: {
@@ -47,6 +49,7 @@ function health({ config, conversations }: AppDeps): Health {
     },
     models: availableModels(conversations),
     pronunciationModel: hasModel(config.dataDir),
+    pronunciationModelDownload: modelDownloader.state(),
   };
 }
 
@@ -68,11 +71,12 @@ export function createApp(deps: AppDeps) {
       "/api/settings",
       validator("json", (body) => validate(patchBodySchema, body)),
       (context) => {
-        const settings = validate(settingsSchema, {
-          ...readSettings(deps.db),
-          ...context.req.valid("json"),
-        });
+        const patch = context.req.valid("json");
+        const settings = validate(settingsSchema, { ...readSettings(deps.db), ...patch });
         writeSettings(deps.db, settings);
+        if (patch.pronunciationCheck === true) {
+          void deps.modelDownloader.start();
+        }
         return context.json(settings);
       },
     )

@@ -1,6 +1,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, cleanup, render, screen } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
+import type { Health } from "@triolingo/shared/health";
 import type { Report as ReportData } from "@triolingo/shared/report";
 import { afterEach, expect, test, vi } from "vitest";
 import { serve } from "../api/test-fetch";
@@ -41,6 +42,11 @@ function renderSection(pronunciation: Pronunciation) {
 
 function health(pronunciationModel: boolean) {
   return () => Response.json(testHealth({ pronunciationModel }));
+}
+
+function download(state: NonNullable<Health["pronunciationModelDownload"]>) {
+  return () =>
+    Response.json(testHealth({ pronunciationModel: false, pronunciationModelDownload: state }));
 }
 
 async function renderWaitingCheck(answer: () => Response) {
@@ -108,11 +114,36 @@ test("says nothing stood out when every sound came out right", () => {
   expect(screen.queryAllByRole("heading", { level: 3 })).toEqual([]);
 });
 
-test("tells how to install the model while a check waits for it", async () => {
+test("offers to download a missing model while a check waits for it", async () => {
   await renderWaitingCheck(health(false));
 
-  expect(screen.getByRole("code").textContent).toBe("bun run setup:model");
+  expect(
+    screen.queryByText("The check starts once the pronunciation model is installed."),
+  ).not.toBeNull();
+  expect(screen.queryByRole("button", { name: "Download it now" })).not.toBeNull();
   expect(screen.queryByText(background)).toBeNull();
+});
+
+test("shows how far the model download has got while a check waits for it", async () => {
+  await renderWaitingCheck(download({ status: "downloading", percent: 40 }));
+
+  expect(
+    screen.queryByText("Downloading the pronunciation model. The check starts when it's done."),
+  ).not.toBeNull();
+  expect(screen.getByRole("progressbar", { name: "Pronunciation model" })).toHaveProperty(
+    "value",
+    40,
+  );
+  expect(screen.queryByRole("button")).toBeNull();
+});
+
+test("offers another try after the model download failed", async () => {
+  await renderWaitingCheck(download({ status: "failed", message: "fetch failed" }));
+
+  expect(
+    screen.queryByText("The pronunciation model didn't download, so the check can't start."),
+  ).not.toBeNull();
+  expect(screen.queryByRole("button", { name: "Try again" })).not.toBeNull();
 });
 
 test.each([

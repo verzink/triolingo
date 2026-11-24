@@ -18,6 +18,10 @@ export function pronunciationRoutes(deps: AppDeps) {
         headers: { "content-type": "application/octet-stream" },
       });
     })
+    .post("/model", (context) => {
+      void deps.modelDownloader.start();
+      return context.body(null, 202);
+    })
     .get("/pending", async (context) =>
       context.json(await pendingChecks(deps.db, dataDir, deps.loadPhonemizer)),
     );

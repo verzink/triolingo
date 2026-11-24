@@ -16,6 +16,7 @@ import { ApiError, fetchJson } from "./client";
 const defaultRetries = 3;
 const analysisPollInterval = 2_000;
 const statsPollInterval = 5_000;
+const modelDownloadPollInterval = 1_000;
 
 const unfinished: ReadonlySet<AnalysisState["status"]> = new Set(unfinishedStatuses);
 
@@ -37,6 +38,10 @@ export const settingsQuery = queryOptions({
 export const healthQuery = queryOptions({
   queryKey: ["health"],
   queryFn: ({ signal }) => fetchJson("/api/health", healthSchema, { signal }),
+  refetchInterval: ({ state }) =>
+    state.data?.pronunciationModelDownload?.status === "downloading"
+      ? modelDownloadPollInterval
+      : false,
 });
 
 export function voicesQuery(language: LanguageCode) {

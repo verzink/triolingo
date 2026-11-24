@@ -36,6 +36,7 @@ type AppOptions = NonNullable<Parameters<typeof testApp>[0]>;
 
 const learnerFirst: Settings = {
   ...defaultSettings,
+  partnerModel: "claude-sonnet-5-5",
   firstSpeaker: "learner",
   partnerName: "Marta",
 };
@@ -252,7 +253,7 @@ describe("POST /api/sessions/:id/reply", () => {
   });
 
   test("the partner opens an empty conversation", async () => {
-    const marta: Settings = { ...defaultSettings, partnerName: "Marta" };
+    const marta: Settings = { ...learnerFirst, firstSpeaker: "partner" };
     const { model, requests } = fakeModel(["Hi! How was your day?"]);
     const { app, sessionId } = liveApp(model, { settings: marta });
 
@@ -454,7 +455,7 @@ describe("POST /api/sessions/:id/reply", () => {
 
       const response = await postReply(app, sessionId, { learnerTurns: [hiking], wrapUp: true });
 
-      await expectError(response, 503, "GPT-6 Astra is not available");
+      await expectError(response, 503, "GPT-6.2 Astra is not available");
       expect(transcript(sessionId)).toEqual([]);
     });
 

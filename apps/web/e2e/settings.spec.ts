@@ -4,7 +4,6 @@ import { allAvailable } from "../src/api/test-health";
 import { mockHealth, mockSettings } from "./backend";
 import { expectStill } from "./motion";
 
-const installCommand = /bun run setup:model/;
 const microphoneHelp = "The one you'll talk into.";
 const hiddenMicrophonesHelp = `${microphoneHelp} Others show up once you allow microphone access.`;
 const hideMicrophonesUntilOneOpens = `{
@@ -137,22 +136,22 @@ test("jumps to a section and marks the one in view", async ({ page }) => {
 
 test("saves the partner model and keeps it after a reload", async ({ page }) => {
   const backend = await openSettings(page);
-  const astra = page.getByRole("radio", { name: "GPT-6 Astra" });
+  const sonnet = page.getByRole("radio", { name: "Claude Sonnet 5.5" });
 
-  await expect(page.getByRole("radio", { name: "Claude Sonnet 5.5" })).toBeChecked();
-  await modelTile(page, "GPT-6 Astra").click();
+  await expect(page.getByRole("radio", { name: "GPT-6.2 Astra" })).toBeChecked();
+  await modelTile(page, "Claude Sonnet 5.5").click();
 
-  await expect.poll(() => backend.patches).toEqual([{ partnerModel: "gpt-6-astra" }]);
+  await expect.poll(() => backend.patches).toEqual([{ partnerModel: "claude-sonnet-5-5" }]);
   await page.reload();
-  await expect(astra).toBeChecked();
-  await expect(astra).toHaveAccessibleDescription("Optimal");
+  await expect(sonnet).toBeChecked();
+  await expect(sonnet).toHaveAccessibleDescription("Fastest");
 });
 
 test("shows Gemini 4 Carbon as coming soon and skips it with the arrow keys", async ({ page }) => {
   const backend = await openSettings(page);
   const gemini = page.getByRole("radio", { name: "Gemini 4 Carbon" });
   const geminiTile = modelTile(page, "Gemini 4 Carbon");
-  const sonnet = page.getByRole("radio", { name: "Claude Sonnet 5.5" });
+  const astra = page.getByRole("radio", { name: "GPT-6.2 Astra" });
 
   await expect(gemini).toBeDisabled();
   await expect(gemini).toHaveAccessibleDescription("Smartest Coming soon");
@@ -160,27 +159,27 @@ test("shows Gemini 4 Carbon as coming soon and skips it with the arrow keys", as
   await expect(geminiTile.locator("canvas")).toHaveCount(1);
   await geminiTile.click({ force: true });
   await expect(gemini).not.toBeChecked();
-  await sonnet.focus();
-  await page.keyboard.press("ArrowRight");
-  await expect(page.getByRole("radio", { name: "GPT-6 Astra" })).toBeChecked();
+  await astra.focus();
   await page.keyboard.press("ArrowLeft");
+  await expect(page.getByRole("radio", { name: "Claude Sonnet 5.5" })).toBeChecked();
+  await page.keyboard.press("ArrowRight");
 
-  await expect(sonnet).toBeChecked();
+  await expect(astra).toBeChecked();
   await expect
     .poll(() => backend.patches)
-    .toEqual([{ partnerModel: "gpt-6-astra" }, { partnerModel: "claude-sonnet-5-5" }]);
+    .toEqual([{ partnerModel: "claude-sonnet-5-5" }, { partnerModel: "gpt-6-astra" }]);
 });
 
 test("greys out a model without its key", async ({ page }) => {
   const backend = await openSettings(page);
   await mockHealth(page, true, { ...allAvailable, "gpt-6-astra": false });
   await page.reload();
-  const astra = page.getByRole("radio", { name: "GPT-6 Astra" });
+  const astra = page.getByRole("radio", { name: "GPT-6.2 Astra" });
 
   await expect(astra).toBeDisabled();
   await expect(astra).toHaveAccessibleDescription("Temporarily unavailable");
-  await expect(modelTile(page, "GPT-6 Astra").locator("canvas")).toHaveCount(0);
-  await modelTile(page, "GPT-6 Astra").click({ force: true });
+  await expect(modelTile(page, "GPT-6.2 Astra").locator("canvas")).toHaveCount(0);
+  await modelTile(page, "GPT-6.2 Astra").click({ force: true });
 
   await expect(astra).not.toBeChecked();
   expect(backend.patches).toEqual([]);
@@ -188,7 +187,7 @@ test("greys out a model without its key", async ({ page }) => {
 
 test("lets the snow drift and holds it still with reduced motion", async ({ page }) => {
   await openSettings(page);
-  const astra = modelTile(page, "GPT-6 Astra");
+  const astra = modelTile(page, "GPT-6.2 Astra");
   const first = await astra.screenshot();
 
   await expect.poll(() => astra.screenshot()).not.toEqual(first);
@@ -223,20 +222,24 @@ test("saves the speaking speed and hides it for French", async ({ page }) => {
   await expect(page.getByRole("combobox", { name: "Voice" })).toHaveValue("aura-2-agathe-fr");
 });
 
-test("explains how to install the model only while it's missing", async ({ page }) => {
+test("offers to download the model only while it's missing", async ({ page }) => {
   await openSettings(page);
   const pronunciation = page.getByRole("switch", { name: "Check my pronunciation" });
+  const download = page.getByRole("button", { name: "Download it now" });
+  await expect(pronunciation).toBeChecked();
   await expect(pronunciation).toHaveAccessibleDescription(/like Chrome\.$/);
 
   await mockHealth(page, false);
   await page.reload();
-  await expect(pronunciation).toHaveAccessibleDescription(installCommand);
+  await expect(pronunciation).toHaveAccessibleDescription(/model isn't installed yet\.$/);
+  await expect(download).toBeVisible();
 
   await mockHealth(page, true);
   await page.getByRole("link", { name: "Home" }).click();
   await expect(pronunciation).toBeHidden();
   await page.getByRole("link", { name: "Settings" }).click();
-  await expect(pronunciation).not.toHaveAccessibleDescription(installCommand);
+  await expect(pronunciation).toHaveAccessibleDescription(/like Chrome\.$/);
+  await expect(download).toBeHidden();
 });
 
 test("applies reduced motion right away and saves the app switches", async ({ page }) => {
@@ -246,7 +249,7 @@ test("applies reduced motion right away and saves the app switches", async ({ pa
   await expect(page.locator("html")).toHaveAttribute("data-motion", "reduce");
   await page.getByRole("switch", { name: "Subtitles" }).click();
 
-  await expect.poll(() => backend.patches).toEqual([{ reduceMotion: true }, { subtitles: false }]);
+  await expect.poll(() => backend.patches).toEqual([{ reduceMotion: true }, { subtitles: true }]);
 });
 
 test("lists the microphones and keeps the chosen one", async ({ page }) => {
@@ -297,13 +300,13 @@ test("keeps states visible in forced colors", async ({ page }) => {
   const on = page.getByRole("switch", { name: "Memory" });
   const off = page.getByRole("switch", { name: "Reduce motion" });
   const tileBorders = await Promise.all(
-    ["Claude Sonnet 5.5", "GPT-6 Astra", "Gemini 4 Carbon"].map((name) =>
+    ["Claude Sonnet 5.5", "GPT-6.2 Astra", "Gemini 4 Carbon"].map((name) =>
       borderOf(modelTile(page, name)),
     ),
   );
 
   expect(new Set(tileBorders).size).toBe(3);
-  await expect(modelTile(page, "GPT-6 Astra").locator("canvas")).toBeHidden();
+  await expect(modelTile(page, "GPT-6.2 Astra").locator("canvas")).toBeHidden();
 
   await expect(on).not.toHaveCSS("background-color", await backgroundOf(off));
   await expect(on.locator("span")).not.toHaveCSS(

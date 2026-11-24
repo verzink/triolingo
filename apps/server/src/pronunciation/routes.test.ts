@@ -1,5 +1,12 @@
-import { describe, expect, test } from "bun:test";
-import { expectError, get, localHeaders, temporaryDataDir, testApp } from "../test-app";
+import { describe, expect, mock, test } from "bun:test";
+import {
+  expectError,
+  get,
+  idleDownloader,
+  localHeaders,
+  temporaryDataDir,
+  testApp,
+} from "../test-app";
 import { phonemeModel } from "./model";
 import { writeSparseModel } from "./test-model";
 
@@ -37,5 +44,20 @@ describe("GET /api/pronunciation/model", () => {
     expect(response.status).toBe(200);
     expect(response.headers.get("content-type")).toBe("application/octet-stream");
     expect(response.headers.get("content-length")).toBe(String(phonemeModel.size));
+  });
+});
+
+describe("POST /api/pronunciation/model", () => {
+  test("starts the download and answers without waiting for it", async () => {
+    const start = mock(() => new Promise<void>(() => undefined));
+    const app = testApp({ modelDownloader: { ...idleDownloader, start } });
+
+    const response = await app.request("/api/pronunciation/model", {
+      method: "POST",
+      headers: localHeaders,
+    });
+
+    expect(response.status).toBe(202);
+    expect(start).toHaveBeenCalledTimes(1);
   });
 });

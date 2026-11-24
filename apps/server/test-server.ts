@@ -90,6 +90,8 @@ const app = createApp({
   // Nothing listens on the discard port. The relay never reaches the real Deepgram.
   deepgramUrl: "ws://127.0.0.1:9",
   loadPhonemizer: () => Promise.resolve(() => []),
+  // The real model is a 632 MB download, so pronunciation checks wait for it here.
+  modelDownloader: { state: () => null, start: () => Promise.resolve() },
   webDir: join(import.meta.dirname, "..", "web", "dist"),
 });
 

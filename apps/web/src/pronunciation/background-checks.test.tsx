@@ -4,6 +4,9 @@ import type { PronunciationOutcome } from "@triolingo/shared/pronunciation";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { modelInstalled, pendingChecks, savePronunciation } from "../api/pronunciation";
+import { healthQuery } from "../api/queries";
+import { serve } from "../api/test-fetch";
+import { testHealth } from "../api/test-health";
 import { Conversation } from "../conversation/context";
 import { useBackgroundChecks } from "./background-checks";
 import type { checkPronunciation } from "./check";
@@ -28,11 +31,15 @@ vi.mock("./check", () => ({ checkPronunciation: fakes.checkPronunciation }));
 const first = "5b1e9c3a-7d24-4f68-8a0b-2c6e1f9d4a37";
 const second = "9e4c2a71-3b8d-4f05-b6e2-7a1d0c5f8b93";
 
-beforeEach(grantLocks);
+beforeEach(() => {
+  grantLocks();
+  serve({ "/api/health": () => Response.json(testHealth()) });
+});
 
 afterEach(() => {
   cleanup();
   vi.resetAllMocks();
+  vi.unstubAllGlobals();
 });
 
 function serverWaitingFor(...sessionIds: string[]) {
@@ -86,4 +93,25 @@ test("invalidates the session queries once a check is saved", async () => {
 
   await vi.waitFor(() => expect(queryClient.getQueryState(reportKey)?.isInvalidated).toBe(true));
   expect(fakes.savePronunciation).toHaveBeenCalledExactlyOnceWith(first, doneOutcome);
+});
+
+test("checks the waiting conversations once the model has downloaded", async () => {
+  serverWaitingFor(first);
+  fakes.modelInstalled.mockResolvedValue(false);
+  let health = testHealth({
+    pronunciationModel: false,
+    pronunciationModelDownload: { status: "downloading", percent: 99 },
+  });
+  serve({ "/api/health": () => Response.json(health) });
+  const queryClient = new QueryClient();
+  renderBackgroundChecks(queryClient);
+  await vi.waitFor(() => expect(queryClient.getQueryData(healthQuery.queryKey)).toEqual(health));
+  await vi.waitFor(() => expect(fakes.modelInstalled).toHaveBeenCalled());
+  expect(fakes.checkPronunciation).not.toHaveBeenCalled();
+
+  health = testHealth();
+  fakes.modelInstalled.mockResolvedValue(true);
+  await act(() => queryClient.refetchQueries({ queryKey: healthQuery.queryKey }));
+
+  await vi.waitFor(() => expect(fakes.checkPronunciation).toHaveBeenCalledOnce());
 });

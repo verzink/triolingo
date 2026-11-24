@@ -51,6 +51,8 @@ const pronunciationCheckOn: Settings = { ...defaultSettings, pronunciationCheck:
 
 const withAstra: Settings = { ...defaultSettings, partnerModel: "gpt-6-astra" };
 
+const withSonnet: Settings = { ...defaultSettings, partnerModel: "claude-sonnet-5-5" };
+
 const checked: PronunciationState = {
   status: "done",
   result: pronunciationResult({ correctPct: 92.5, unreducedWords: 3 }),
@@ -140,7 +142,7 @@ describe("analyzeSession", () => {
       speakingMs: 3900,
       metrics: { wpm: 154, fillers: 10, errors: 20 },
       review: sampleReview,
-      pronunciation: { status: "skipped" },
+      pronunciation: { status: "pending" },
     });
     expect(learnedCounts()).toEqual({ patterns: 2, memories: 2 });
   });
@@ -286,15 +288,15 @@ describe("analyzeSession", () => {
         "a model the app no longer offers",
         sql`json_set(${schema.sessions.settings}, '$.partnerModel', 'llama-2')`,
       ],
-    ])("is Claude for a conversation saved with %s", async (_, settings) => {
-      const id = keptConversation({ settings: withAstra });
+    ])("is the default model for a conversation saved with %s", async (_, settings) => {
+      const id = keptConversation({ settings: withSonnet });
       db.update(schema.sessions).set({ settings }).where(eq(schema.sessions.id, id)).run();
       const { astra, sonnet, reviewers } = bothModels();
 
       await analyze(id, { reviewers });
 
-      expect(sonnet.review).toHaveBeenCalledTimes(1);
-      expect(astra.review).not.toHaveBeenCalled();
+      expect(astra.review).toHaveBeenCalledTimes(1);
+      expect(sonnet.review).not.toHaveBeenCalled();
     });
 
     test("is the stand-in when the conversation's model is unavailable", async () => {

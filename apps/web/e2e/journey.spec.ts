@@ -33,7 +33,9 @@ function subtitle(page: Page, speaker: string) {
 
 async function startFresh(request: APIRequestContext) {
   await expect(await request.delete("/api/data")).toBeOK();
-  await expect(await request.patch("/api/settings", { data: defaultSettings })).toBeOK();
+  await expect(
+    await request.patch("/api/settings", { data: { ...defaultSettings, subtitles: true } }),
+  ).toBeOK();
 }
 
 test("conversation, report, stats and a renamed partner", async ({ page, request }) => {

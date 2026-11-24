@@ -9,8 +9,10 @@ import { loadConfig } from "./config";
 import { openDatabase } from "./db/client";
 import { deepgramUrl, relaySockets } from "./deepgram-relay";
 import { createPartners } from "./partners";
+import { createModelDownloader } from "./pronunciation/download";
 import { lazyPhonemizer } from "./pronunciation/g2p";
 import { abandonLiveSessions } from "./sessions";
+import { readSettings } from "./settings";
 import { createVoiceCatalog, fetchDeepgramModels } from "./voices";
 
 const config = loadConfig(Bun.env, homedir());
@@ -18,6 +20,7 @@ await mkdir(config.dataDir, { recursive: true });
 const db = openDatabase(join(config.dataDir, "triolingo.db"));
 const voices = createVoiceCatalog(fetchDeepgramModels);
 const loadPhonemizer = lazyPhonemizer();
+const modelDownloader = createModelDownloader(config.dataDir, fetch);
 const { conversations, reviewers } = createPartners(config);
 const transcriber =
   config.deepgramApiKey === null ? null : createTranscriber(config.deepgramApiKey);
@@ -33,6 +36,7 @@ const app = createApp({
   analysisQueue,
   deepgramUrl,
   loadPhonemizer,
+  modelDownloader,
   webDir: join(import.meta.dirname, "..", "..", "web", "dist"),
 });
 
@@ -46,3 +50,6 @@ abandonLiveSessions(db);
 
 console.log(`Server listening on ${server.url.href}`);
 void analysisQueue.wake();
+if (readSettings(db).pronunciationCheck) {
+  void modelDownloader.start();
+}

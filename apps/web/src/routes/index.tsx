@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
+import { defaultSettings } from "@triolingo/shared/settings";
 import { CircleAlert } from "lucide-react";
 import { useState } from "react";
 import { settingsQuery } from "../api/queries";
@@ -88,7 +89,7 @@ function HomePage() {
   const conversation = Conversation.useActorRef();
   const { data: settings } = useQuery(settingsQuery);
   const [subtitlesChoice, setSubtitlesChoice] = useState<boolean | null>(null);
-  const subtitlesOn = subtitlesChoice ?? settings?.subtitles ?? true;
+  const subtitlesOn = subtitlesChoice ?? settings?.subtitles ?? defaultSettings.subtitles;
   const talking = talkStatuses.has(status);
   const shownNotice = talking || notice !== "replyFailed" ? notice : null;
   const endedLine = kept ? "Conversation saved" : "Nothing to save";

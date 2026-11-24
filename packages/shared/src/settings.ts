@@ -74,14 +74,14 @@ export const settingsSchema = z.object({
   speed: z.number().min(0.8).max(1.2).default(1),
   personality: z.enum(["friendly", "curious", "playful", "direct"]).default("friendly"),
   patience: z.enum(["normal", "patient", "veryPatient"]).default("patient"),
-  corrections: z.enum(["off", "rare", "often"]).default("rare"),
+  corrections: z.enum(["off", "rare", "often"]).default("often"),
   practiceTargets: z.boolean().default(true),
   memory: z.boolean().default(true),
   explanationLanguage: z.enum(explanationLanguageCodes).default("en"),
-  strictness: z.enum(["essentials", "everything"]).default("essentials"),
-  pronunciationCheck: z.boolean().default(false),
+  strictness: z.enum(["essentials", "everything"]).default("everything"),
+  pronunciationCheck: z.boolean().default(true),
   microphoneId: z.string().min(1).nullable().default(null),
-  subtitles: z.boolean().default(true),
+  subtitles: z.boolean().default(false),
   reduceMotion: z.boolean().default(false),
 });
 

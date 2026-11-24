@@ -130,8 +130,13 @@ describe("POST /api/sessions", () => {
   });
 
   test.each([
-    ["Claude Sonnet", "gpt-6-astra", { "claude-sonnet-5-5": partner }, "claude-sonnet-5-5"],
-    ["the smartest model left", "claude-sonnet-5-5", { "gpt-6-astra": partner }, "gpt-6-astra"],
+    ["the default, GPT-6.2 Astra", "claude-sonnet-5-5", { "gpt-6-astra": partner }, "gpt-6-astra"],
+    [
+      "the smartest model left",
+      "gpt-6-astra",
+      { "claude-sonnet-5-5": partner },
+      "claude-sonnet-5-5",
+    ],
   ] as const)(
     "an unavailable saved model gives way to %s",
     async (_, saved, conversations, partnerModel) => {

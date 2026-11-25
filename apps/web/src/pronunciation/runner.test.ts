@@ -1,6 +1,6 @@
 import type { PendingCheck, PronunciationOutcome } from "@triolingo/shared/pronunciation";
 import { afterEach, describe, expect, test, vi } from "vitest";
-import { createPronunciationRunner } from "./runner";
+import { checkAttempts, createPronunciationRunner } from "./runner";
 import { doneOutcome, unavailableOutcome, waitingCheck } from "./test-checks";
 
 const callLimit = 50;
@@ -101,26 +101,63 @@ test("checks waiting conversations one at a time, oldest first", async () => {
   );
 });
 
-test("a failed check is logged and left for a new runner", async () => {
+test("a failed check is logged and tried again on a later look", async () => {
   const consoleError = vi.spyOn(console, "error").mockImplementation(() => undefined);
   const lostDevice = new Error("The GPU device was lost");
   const server = fakeServer("old", "new");
   server.answers.check.mockImplementation(({ sessionId }) =>
     sessionId === "old" ? Promise.reject(lostDevice) : Promise.resolve(doneOutcome),
   );
-  const runner = createPronunciationRunner(server.deps);
+  const looks: (() => void)[] = [];
+  const runner = createPronunciationRunner({ ...server.deps, later: (look) => looks.push(look) });
 
   await runner.wake();
 
   expect(consoleError).toHaveBeenCalledWith("Pronunciation check of old failed", lostDevice);
   expect(server.log()).toBe("model, list, check old, list, check new, save done new, saved, list");
+  expect(looks).toHaveLength(1);
 
   server.answers.check.mockResolvedValue(doneOutcome);
-  await runner.wake();
-  expect(server.waiting).toEqual(new Set(["old"]));
+  looks[0]?.();
+  await vi.waitFor(() => expect(server.waiting.size).toBe(0));
+  expect(looks).toHaveLength(1);
+});
 
+test(`a check that fails ${checkAttempts} times is left for a new runner`, async () => {
+  vi.spyOn(console, "error").mockImplementation(() => undefined);
+  const server = fakeServer("old");
+  server.answers.check.mockRejectedValue(new Error("The download dropped"));
+  const looks: (() => void)[] = [];
+  const runner = createPronunciationRunner({ ...server.deps, later: (look) => looks.push(look) });
+
+  await runner.wake();
+  for (let look = 1; look < checkAttempts; look += 1) {
+    looks[look - 1]?.();
+    await vi.waitFor(() => expect(server.answers.check).toHaveBeenCalledTimes(look + 1));
+  }
+  await runner.wake();
+
+  expect(server.answers.check).toHaveBeenCalledTimes(checkAttempts);
+  expect(looks).toHaveLength(checkAttempts - 1);
+
+  server.answers.check.mockResolvedValue(doneOutcome);
   await createPronunciationRunner(server.deps).wake();
   expect(server.waiting.size).toBe(0);
+});
+
+test("a later look while a conversation keeps the runner stopped starts nothing", async () => {
+  vi.spyOn(console, "error").mockImplementation(() => undefined);
+  const server = fakeServer("old");
+  server.answers.check.mockRejectedValueOnce(new Error("The download dropped"));
+  const looks: (() => void)[] = [];
+  const runner = createPronunciationRunner({ ...server.deps, later: (look) => looks.push(look) });
+  await runner.wake();
+
+  runner.stop();
+  looks[0]?.();
+
+  await Promise.resolve();
+  expect(server.answers.check).toHaveBeenCalledOnce();
 });
 
 test.each([

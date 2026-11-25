@@ -7,12 +7,24 @@ type RunnerDeps = {
   save: (sessionId: string, outcome: PronunciationOutcome) => Promise<void>;
   saved: () => void;
   exclusively: (work: () => Promise<void>) => Promise<void>;
+  // Schedules the next look after a failed check: a minute later, or when a test says.
+  later?: (look: () => void) => void;
 };
 
 type PronunciationRunner = { wake(): Promise<void>; stop(): void };
 
+// A failed check, say after a dropped connection or a lost GPU device, gets two more tries a
+// minute apart. A new runner, after a page load, starts counting again.
+export const checkAttempts = 3;
+const retryAfterMs = 60_000;
+
+function inAMinute(look: () => void): void {
+  setTimeout(look, retryAfterMs);
+}
+
 export function createPronunciationRunner(deps: RunnerDeps): PronunciationRunner {
-  const failed = new Set<string>();
+  const attempts = new Map<string, number>();
+  let failedThisLook = new Set<string>();
   let running = false;
   let lookAgain = false;
   let stopped = false;
@@ -23,7 +35,12 @@ export function createPronunciationRunner(deps: RunnerDeps): PronunciationRunner
       return undefined;
     }
     const waiting = await deps.pendingChecks();
-    return stopped ? undefined : waiting.find(({ sessionId }) => !failed.has(sessionId));
+    return stopped
+      ? undefined
+      : waiting.find(
+          ({ sessionId }) =>
+            !failedThisLook.has(sessionId) && (attempts.get(sessionId) ?? 0) < checkAttempts,
+        );
   };
 
   const outcomeOf = async (check: PendingCheck): Promise<PronunciationOutcome | null> => {
@@ -40,7 +57,8 @@ export function createPronunciationRunner(deps: RunnerDeps): PronunciationRunner
     while (next !== undefined) {
       const outcome = await outcomeOf(next);
       if (outcome === null) {
-        failed.add(next.sessionId);
+        failedThisLook.add(next.sessionId);
+        attempts.set(next.sessionId, (attempts.get(next.sessionId) ?? 0) + 1);
       } else {
         await deps.save(next.sessionId, outcome);
         deps.saved();
@@ -49,7 +67,20 @@ export function createPronunciationRunner(deps: RunnerDeps): PronunciationRunner
     }
   };
 
+  const retryLater = () => {
+    const triesLeft = [...failedThisLook].some((id) => (attempts.get(id) ?? 0) < checkAttempts);
+    if (triesLeft) {
+      // Not while a conversation keeps the runner stopped. Its end wakes the runner anyway.
+      (deps.later ?? inAMinute)(() => {
+        if (!stopped) {
+          void runner.wake();
+        }
+      });
+    }
+  };
+
   const drain = async () => {
+    failedThisLook = new Set();
     try {
       do {
         lookAgain = false;
@@ -59,10 +90,11 @@ export function createPronunciationRunner(deps: RunnerDeps): PronunciationRunner
       } while (lookAgain);
     } finally {
       running = false;
+      retryLater();
     }
   };
 
-  return {
+  const runner: PronunciationRunner = {
     wake() {
       stopped = false;
       if (running) {
@@ -77,4 +109,5 @@ export function createPronunciationRunner(deps: RunnerDeps): PronunciationRunner
       stopped = true;
     },
   };
+  return runner;
 }

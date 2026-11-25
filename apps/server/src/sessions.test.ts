@@ -130,7 +130,7 @@ describe("POST /api/sessions", () => {
   });
 
   test.each([
-    ["the default, GPT-6.2 Astra", "claude-sonnet-5-5", { "gpt-6-astra": partner }, "gpt-6-astra"],
+    ["the default, GPT-6.2 Sol", "claude-sonnet-5-5", { "gpt-6-astra": partner }, "gpt-6-astra"],
     [
       "the smartest model left",
       "gpt-6-astra",

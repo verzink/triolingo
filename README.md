@@ -7,13 +7,14 @@ partner in English, Spanish, French, German, Italian or Dutch, then get feedback
 actually said. Stats tracks your progress, and for English there's a pronunciation check that runs
 on the device.
 
-GPT-6.2 Astra (OpenAI) plays the partner and writes the feedback, and Deepgram handles the speech.
-Claude (Anthropic) can do both instead. Everything else runs locally. There are no accounts.
+GPT-6.2 Sol (OpenAI) plays the partner, GPT-6.2 Astra writes the feedback, and Deepgram handles
+the speech. Claude (Anthropic) can do both instead. Everything else runs locally. There are no
+accounts.
 
 ## Quick start
 
 It needs macOS, Bun 1.4, Google Chrome, a Deepgram API key and a key for at least one model:
-OpenAI for GPT-6.2 Astra or Anthropic for Claude.
+OpenAI for GPT-6.2 or Anthropic for Claude.
 
 ```sh
 bun install
@@ -53,14 +54,14 @@ absolute path.
 
 ## Models
 
-Settings lists the models smartest first: Gemini 4 Carbon, which is coming soon, GPT-6.2 Astra, the
-default, and Claude Sonnet 5.5. The model you pick talks with you and then writes the feedback.
-With Claude, Sonnet 5.5 talks and Opus 5.5 writes the feedback. GPT-6.2 Astra needs `OPENAI_API_KEY`
-in `.env`, and Claude needs `ANTHROPIC_API_KEY`.
+Settings lists the models smartest first: Gemini 4 Carbon, which is coming soon, GPT-6.2 Sol, the
+default, and Claude Sonnet 5.5. The model you pick talks with you, and a bigger one from the same
+family writes the feedback: GPT-6.2 Astra at medium effort for Sol, Opus 5.5 for Sonnet 5.5.
+GPT-6.2 needs `OPENAI_API_KEY` in `.env`, and Claude needs `ANTHROPIC_API_KEY`.
 
 A model without its key shows as temporarily unavailable, so to take one away on this computer,
-leave its key out. If it's the one you picked, GPT-6.2 Astra takes its place, or the smartest model
-left if GPT-6.2 Astra is unavailable too, and your pick comes back with the key. A conversation
+leave its key out. If it's the one you picked, GPT-6.2 Sol takes its place, or the smartest model
+left if GPT-6.2 Sol is unavailable too, and your pick comes back with the key. A conversation
 keeps its model to the end, and the same model writes its feedback unless it's gone by then.
 
 ## Pronunciation check
@@ -120,21 +121,21 @@ Flux, which transcribes it and decides when your turn ends. The browser talks to
 WebSocket relay on the local server that keeps the API key out of the page
 ([ADR-0001](docs/adr/0001-deepgram-through-a-local-relay.md)). An XState machine then asks the
 server for a reply from the partner model: Claude Sonnet 5.5 through the Anthropic SDK or GPT-6.2
-Astra through the OpenAI Chat Completions API. Each sentence goes to Aura-2 as soon as it has
+Sol through the OpenAI Chat Completions API. Each sentence goes to Aura-2 as soon as it has
 streamed in, and the partner starts speaking before the rest of the reply arrives.
 
 When the conversation ends, the browser uploads the recording and the server queues an analysis job
 in SQLite, where it survives a restart. Deepgram nova-3 transcribes the recording again with word
 timings. Then the conversation's model writes the feedback as structured output against the shared
-Zod schema. For Claude that's Opus 5.5 rather than Sonnet. The same job computes the fluency
+Zod schema. That's Astra for GPT-6.2 and Opus 5.5 for Claude. The same job computes the fluency
 numbers and updates your mistake patterns and the partner's memory. For English, a browser worker
 then runs the phoneme model on WebGPU ([ADR-0002](docs/adr/0002-phoneme-model-on-webgpu.md)).
 
 ## Limitations
 
 - The partner answers about 3.4 s after you stop talking (median of three test conversations,
-  through a VPN). About half of that is Flux deciding your turn is over. GPT-6.2 Astra is slower to
-  start a reply: its first words take a median of 2.0 s (three test replies).
+  through a VPN). About half of that is Flux deciding your turn is over. GPT-6.2 Sol's first words
+  take a median of 1.2 s (three test replies).
 - Chrome only. The server doesn't answer range requests, and Safari needs them to play the mistake
   clips.
 - The feedback only sees what speech recognition heard. Recognition sometimes fixes a mistake

@@ -22,7 +22,7 @@ describe("effectivePartnerModel", () => {
   });
 
   test.each([
-    ["the default, GPT-6.2 Astra", "claude-sonnet-5-5", "gpt-6-astra"],
+    ["the default, GPT-6.2 Sol", "claude-sonnet-5-5", "gpt-6-astra"],
     ["the smartest model left", "gpt-6-astra", "claude-sonnet-5-5"],
   ] as const)("an unavailable choice falls back to %s", (_, chosen, effective) => {
     expect(effectivePartnerModel(chosen, availableExcept(chosen))).toBe(effective);
@@ -43,7 +43,7 @@ describe("savedPartnerModelSchema", () => {
   test.each([
     ["a model the app no longer offers", "llama-2"],
     ["no model at all", undefined],
-  ])("reads %s as the default, GPT-6.2 Astra", (_, saved) => {
+  ])("reads %s as the default, GPT-6.2 Sol", (_, saved) => {
     expect(savedPartnerModelSchema.parse(saved)).toBe("gpt-6-astra");
   });
 });

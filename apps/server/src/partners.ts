@@ -19,10 +19,12 @@ export function createPartners(
   fetchChat: Fetch = fetch,
 ): Partners {
   const claude = anthropicApiKey === null ? null : new Anthropic({ apiKey: anthropicApiKey });
+  // Sol talks and Astra writes the feedback, the way Sonnet and Opus split the work for Claude.
+  const sol = openaiApiKey === null ? null : { apiKey: openaiApiKey, model: "gpt-6.2-sol" };
   const astra = openaiApiKey === null ? null : { apiKey: openaiApiKey, model: "gpt-6.2-astra" };
   return {
     conversations: {
-      "gpt-6-astra": astra === null ? null : createChatConversation(astra, fetchChat),
+      "gpt-6-astra": sol === null ? null : createChatConversation(sol, fetchChat),
       "claude-sonnet-5-5": claude === null ? null : createClaudeConversation(claude),
     },
     reviewers: {

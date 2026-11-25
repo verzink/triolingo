@@ -29,7 +29,7 @@ describe("createChatReviewer", () => {
     expect(await reviewOf(fetchChat)).toEqual(sampleReview);
   });
 
-  test("streams one high-effort request with the strict review schema", async () => {
+  test("streams one medium-effort request with the strict review schema", async () => {
     const { fetchChat, requests } = replayingStream(chatStream(textDeltas(reviewJson)));
 
     await reviewOf(fetchChat);
@@ -44,7 +44,7 @@ describe("createChatReviewer", () => {
         { role: "user", content: message },
       ],
       stream: true,
-      reasoning_effort: "high",
+      reasoning_effort: "medium",
       max_completion_tokens: 64_000,
       response_format: {
         type: "json_schema",

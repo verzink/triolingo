@@ -15,7 +15,7 @@ vi.mock("../motion", () => ({ useReducedMotion: () => false }));
 
 const tiles = [
   ["Gemini 4 Carbon", "Smartest Coming soon"],
-  ["GPT-6.2 Astra", "Optimal"],
+  ["GPT-6.2 Sol", "Optimal"],
   ["Claude Sonnet 5.5", "Fastest"],
 ] as const;
 
@@ -59,7 +59,7 @@ test("lists the models smartest first, each with its note", () => {
   for (const [name, description] of tiles) {
     expect(screen.queryByRole("radio", { name, description })).not.toBeNull();
   }
-  expect(screen.getByRole("radio", { checked: true })).toBe(radio("GPT-6.2 Astra"));
+  expect(screen.getByRole("radio", { checked: true })).toBe(radio("GPT-6.2 Sol"));
 });
 
 test("shows Gemini 4 Carbon as coming soon, and it can't be picked", async () => {
@@ -86,19 +86,19 @@ test("saves the model picked", async () => {
 test("greys out a model without its key", async () => {
   serveModels(withoutAstra);
   const { save } = renderSection();
-  const astra = radio("GPT-6.2 Astra");
+  const sol = radio("GPT-6.2 Sol");
 
-  await vi.waitFor(() => expect(astra).toHaveProperty("disabled", true));
-  await userEvent.click(screen.getByText("GPT-6.2 Astra"));
+  await vi.waitFor(() => expect(sol).toHaveProperty("disabled", true));
+  await userEvent.click(screen.getByText("GPT-6.2 Sol"));
 
-  expect(screen.queryByRole("radio", { description: "Temporarily unavailable" })).toBe(astra);
+  expect(screen.queryByRole("radio", { description: "Temporarily unavailable" })).toBe(sol);
   expect(save).not.toHaveBeenCalled();
 });
 
 test("checks the stand-in for an unavailable saved model and says why", async () => {
   serveModels(withoutAstra);
   renderSection({ partnerModel: "gpt-6-astra" });
-  const note = "GPT-6.2 Astra is temporarily unavailable, so Claude Sonnet 5.5 takes its place.";
+  const note = "GPT-6.2 Sol is temporarily unavailable, so Claude Sonnet 5.5 takes its place.";
 
   await screen.findByText(note);
 
@@ -117,5 +117,5 @@ test("keeps every model open while the health check fails", async () => {
   expect(screen.getAllByRole("radio").filter((input) => input.hasAttribute("disabled"))).toEqual([
     radio("Gemini 4 Carbon"),
   ]);
-  expect(screen.getByRole("radio", { checked: true })).toBe(radio("GPT-6.2 Astra"));
+  expect(screen.getByRole("radio", { checked: true })).toBe(radio("GPT-6.2 Sol"));
 });

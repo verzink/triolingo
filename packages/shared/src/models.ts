@@ -5,7 +5,7 @@ export const partnerModelIds = ["gpt-6-astra", "claude-sonnet-5-5"] as const;
 export type PartnerModelId = (typeof partnerModelIds)[number];
 
 export const partnerModels: Record<PartnerModelId, { name: string; blurb: string }> = {
-  "gpt-6-astra": { name: "GPT-6.2 Astra", blurb: "Optimal" },
+  "gpt-6-astra": { name: "GPT-6.2 Sol", blurb: "Optimal" },
   "claude-sonnet-5-5": { name: "Claude Sonnet 5.5", blurb: "Fastest" },
 };
 

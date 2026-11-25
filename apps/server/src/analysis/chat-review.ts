@@ -8,7 +8,7 @@ function reviewParams({ system, message }: ReviewRequest) {
       { role: "system", content: system },
       { role: "user", content: message },
     ],
-    reasoning_effort: "high",
+    reasoning_effort: "medium",
     max_completion_tokens: 64_000,
     response_format: {
       type: "json_schema",

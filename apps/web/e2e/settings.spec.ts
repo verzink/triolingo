@@ -138,7 +138,7 @@ test("saves the partner model and keeps it after a reload", async ({ page }) => 
   const backend = await openSettings(page);
   const sonnet = page.getByRole("radio", { name: "Claude Sonnet 5.5" });
 
-  await expect(page.getByRole("radio", { name: "GPT-6.2 Astra" })).toBeChecked();
+  await expect(page.getByRole("radio", { name: "GPT-6.2 Sol" })).toBeChecked();
   await modelTile(page, "Claude Sonnet 5.5").click();
 
   await expect.poll(() => backend.patches).toEqual([{ partnerModel: "claude-sonnet-5-5" }]);
@@ -151,7 +151,7 @@ test("shows Gemini 4 Carbon as coming soon and skips it with the arrow keys", as
   const backend = await openSettings(page);
   const gemini = page.getByRole("radio", { name: "Gemini 4 Carbon" });
   const geminiTile = modelTile(page, "Gemini 4 Carbon");
-  const astra = page.getByRole("radio", { name: "GPT-6.2 Astra" });
+  const sol = page.getByRole("radio", { name: "GPT-6.2 Sol" });
 
   await expect(gemini).toBeDisabled();
   await expect(gemini).toHaveAccessibleDescription("Smartest Coming soon");
@@ -159,12 +159,12 @@ test("shows Gemini 4 Carbon as coming soon and skips it with the arrow keys", as
   await expect(geminiTile.locator("canvas")).toHaveCount(1);
   await geminiTile.click({ force: true });
   await expect(gemini).not.toBeChecked();
-  await astra.focus();
+  await sol.focus();
   await page.keyboard.press("ArrowLeft");
   await expect(page.getByRole("radio", { name: "Claude Sonnet 5.5" })).toBeChecked();
   await page.keyboard.press("ArrowRight");
 
-  await expect(astra).toBeChecked();
+  await expect(sol).toBeChecked();
   await expect
     .poll(() => backend.patches)
     .toEqual([{ partnerModel: "claude-sonnet-5-5" }, { partnerModel: "gpt-6-astra" }]);
@@ -174,25 +174,25 @@ test("greys out a model without its key", async ({ page }) => {
   const backend = await openSettings(page);
   await mockHealth(page, true, { ...allAvailable, "gpt-6-astra": false });
   await page.reload();
-  const astra = page.getByRole("radio", { name: "GPT-6.2 Astra" });
+  const sol = page.getByRole("radio", { name: "GPT-6.2 Sol" });
 
-  await expect(astra).toBeDisabled();
-  await expect(astra).toHaveAccessibleDescription("Temporarily unavailable");
-  await expect(modelTile(page, "GPT-6.2 Astra").locator("canvas")).toHaveCount(0);
-  await modelTile(page, "GPT-6.2 Astra").click({ force: true });
+  await expect(sol).toBeDisabled();
+  await expect(sol).toHaveAccessibleDescription("Temporarily unavailable");
+  await expect(modelTile(page, "GPT-6.2 Sol").locator("canvas")).toHaveCount(0);
+  await modelTile(page, "GPT-6.2 Sol").click({ force: true });
 
-  await expect(astra).not.toBeChecked();
+  await expect(sol).not.toBeChecked();
   expect(backend.patches).toEqual([]);
 });
 
 test("lets the snow drift and holds it still with reduced motion", async ({ page }) => {
   await openSettings(page);
-  const astra = modelTile(page, "GPT-6.2 Astra");
-  const first = await astra.screenshot();
+  const sol = modelTile(page, "GPT-6.2 Sol");
+  const first = await sol.screenshot();
 
-  await expect.poll(() => astra.screenshot()).not.toEqual(first);
+  await expect.poll(() => sol.screenshot()).not.toEqual(first);
   await page.getByRole("switch", { name: "Reduce motion" }).click();
-  await expectStill(astra);
+  await expectStill(sol);
 });
 
 test("saves the voice for the practice language and plays its sample", async ({ page }) => {
@@ -300,13 +300,13 @@ test("keeps states visible in forced colors", async ({ page }) => {
   const on = page.getByRole("switch", { name: "Memory" });
   const off = page.getByRole("switch", { name: "Reduce motion" });
   const tileBorders = await Promise.all(
-    ["Claude Sonnet 5.5", "GPT-6.2 Astra", "Gemini 4 Carbon"].map((name) =>
+    ["Claude Sonnet 5.5", "GPT-6.2 Sol", "Gemini 4 Carbon"].map((name) =>
       borderOf(modelTile(page, name)),
     ),
   );
 
   expect(new Set(tileBorders).size).toBe(3);
-  await expect(modelTile(page, "GPT-6.2 Astra").locator("canvas")).toBeHidden();
+  await expect(modelTile(page, "GPT-6.2 Sol").locator("canvas")).toBeHidden();
 
   await expect(on).not.toHaveCSS("background-color", await backgroundOf(off));
   await expect(on.locator("span")).not.toHaveCSS(

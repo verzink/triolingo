@@ -455,7 +455,7 @@ describe("POST /api/sessions/:id/reply", () => {
 
       const response = await postReply(app, sessionId, { learnerTurns: [hiking], wrapUp: true });
 
-      await expectError(response, 503, "GPT-6.2 Astra is not available");
+      await expectError(response, 503, "GPT-6.2 Sol is not available");
       expect(transcript(sessionId)).toEqual([]);
     });
 
